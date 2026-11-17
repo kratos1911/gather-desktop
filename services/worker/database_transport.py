@@ -54,7 +54,7 @@ class DatabaseConfig:
             raise ValueError('invalid_database_configuration')
 
 
-ADMISSION_FUNCTIONS = {'submit_text', 'submit_automatic_text', 'trial_query_usage'}
+ADMISSION_FUNCTIONS = {'submit_text', 'submit_automatic_text', 'submit_retrying_text', 'trial_query_usage'}
 
 
 class DatabaseRepository:

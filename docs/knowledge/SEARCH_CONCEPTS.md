@@ -584,3 +584,9 @@ Cache hits skip the reservation. See [[docs/TRIAL_MODEL_USAGE]].
 Auth and owned search reads can share the socket until the search ends. The
 next search verifies the session again. Measure cache hits, warm misses and
 cold startup separately. See [[docs/SEARCH_LATENCY]].
+
+## Retry the durable processing job
+
+A temporary failure keeps the original job and its completed passages. Wait
+until the stored retry deadline, then claim a new lease. Deleted, replaced or
+exhausted jobs cannot restart. See [[docs/AUTOMATIC_RETRIES]].

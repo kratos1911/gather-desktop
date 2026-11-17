@@ -265,26 +265,51 @@ function resultCitation(hit: SearchWindow) {
     ? `${location} · extracted characters ${offsets}`
     : `Characters ${offsets}`;
 }
+function processingLabel(
+  status: Pick<
+    LibrarySource,
+    "state" | "attempts" | "error_code" | "can_resume" | "processing_health"
+  >,
+) {
+  if (status.processing_health === "scheduled")
+    return status.attempts
+      ? "Automatic retry scheduled"
+      : "Queued for processing";
+  if (status.processing_health === "capacity")
+    return "Waiting for processing capacity";
+  if (
+    status.processing_health === "exhausted" ||
+    (status.state === "failed" && status.attempts === 3)
+  )
+    return "Processing failed · attempt limit reached";
+  if (
+    status.processing_health === "interrupted" ||
+    (status.state === "processing" && status.can_resume)
+  )
+    return status.can_resume
+      ? "Processing interrupted · ready to resume"
+      : "Processing interrupted · recovery unavailable";
+  if (status.state === "processing") return "Processing";
+  if (status.state === "queued" && status.attempts)
+    return status.can_resume === false
+      ? "Waiting before recovery is available"
+      : "Waiting for explicit recovery";
+  if (status.state === "failed") return "Processing failed";
+  if (status.state === "queued") return "Queued for processing";
+  if (status.state === "ready") return "Ready to search";
+  return "No published text";
+}
+
 function statusLabel(source: LibrarySource) {
   const replacement =
     source.published_version_id &&
     source.published_version_id !== source.processing_version_id;
+  if (replacement && source.processing_health)
+    return `Saved version available · ${processingLabel(source).toLowerCase()}`;
   if (replacement)
     return `Saved version available · replacement ${source.state ?? "pending"}`;
   if (source.published_version_id) return "Ready to search";
-  if (source.state === "processing")
-    return source.can_resume
-      ? "Processing interrupted · ready to resume"
-      : "Processing · no retry needed";
-  if (source.state === "queued" && source.attempts)
-    return source.can_resume === false
-      ? "Waiting before recovery is available"
-      : "Waiting for explicit recovery";
-  return source.state === "failed"
-    ? "Processing failed"
-    : source.state === "queued"
-      ? "Queued for processing"
-      : "No published text";
+  return processingLabel(source);
 }
 
 export default function Library() {
@@ -962,11 +987,13 @@ export default function Library() {
             {state.imported && (
               <div className="library-notice" role="status">
                 <span>
-                  Saved. Processing:{" "}
-                  <strong>{state.processing?.state ?? "not checked"}</strong>.{" "}
-                  {state.processing?.state === "ready"
-                    ? "Your file is available in this library."
-                    : "Saving starts automatic processing. Failed attempts need an explicit retry."}
+                  Saved.{" "}
+                  <strong>
+                    {state.processing
+                      ? processingLabel(state.processing)
+                      : "Waiting for processing status"}
+                  </strong>
+                  .
                 </span>
                 <button
                   className="quiet-button"

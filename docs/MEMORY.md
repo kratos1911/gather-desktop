@@ -113,9 +113,10 @@ accounts for Tauri's three-byte NSIS marker patch. Seven verifier tests and the
 frontend build passed. Clean-machine, upgrade, missing-WebView2, offline, signing
 and broader release/quality acceptance remain unverified; see WINDOWS_INSTALL_QA.md.
 
-The account's separate older job `caae0a28-c50c-4789-9eef-51e62c1fdd7b`
-last reported processing, attempts 2/3, timeout, no publication. That is stored
-state, not evidence of a live worker. Do not claim/retry/delete it implicitly.
+The older synthetic job `caae0a28-c50c-4789-9eef-51e62c1fdd7b` recovered on its
+explicitly approved third attempt and is now published/searchable. Automatic
+retries are enabled for new imports, within the user-retained three-attempt
+pilot limit. See [automatic retries](AUTOMATIC_RETRIES.md).
 
 DOCX is implemented and deployed through approved migration 15 and API revision
 00007-x4t (approved standard-Word style-part compatibility correction). Native selection/review/Save reached ready on attempt 1; one real query
@@ -168,7 +169,8 @@ signup/uploads, PPTX, photo object/scene retrieval and chat remain gated/deferre
 - Qwen/Qwen3-Embedding-0.6B, pinned revision/dimensions in the serving contracts;
   512-dimensional query/document space. No end-user weight downloads.
 - Private two-account TXT/Markdown/native-text PDF/DOCX/PNG/JPEG OCR pilot: input <=64 KiB, three processing
-  passages/model attempts; no automatic inference retries. Existing deadlines,
+  passages and up to three processing attempts. Enrolled imports retry temporary
+  failures automatically within the available model allowance. Existing deadlines,
   quotas and per-process counters are not billing meters.
 - Normal min0/max1; the approved pilot budget is INR500 and alerts are not a
   hard spending cap. No new paid provisioning or always-warm changes without approval.
@@ -177,7 +179,7 @@ signup/uploads, PPTX, photo object/scene retrieval and chat remain gated/deferre
 - Library API: approved CPU1/2GiB, max1/min0; application admission1, platform
   concurrency4, three model attempts per API instance, two allowed users only.
   Up to three readiness GETs within one 60s budget were explicitly approved;
-  embedding requests never retry automatically.
+  individual embedding HTTP requests are never replayed by their transport.
   Worker DB helpers remain capped at two, with separate heartbeat sockets and
   transaction reset/privilege checks; admission sessions remain fresh per user.
 - Models/caches/temp/build evidence on D:. No protected API/container/project

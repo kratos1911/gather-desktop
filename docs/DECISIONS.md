@@ -928,3 +928,11 @@ Reuse the Auth and read-only search connection within the existing verified
 session scope. Preserve per-call deadlines and killable transport. Discard the
 connection on scope exit and require fresh Auth on the next search. Keep the
 reuse flag independent of timing so rollout can compare the same search code.
+
+## 17 November 2026: retry temporary processing failures
+
+The user selected automatic retries with the existing three-attempt pilot limit.
+Use the same durable job and stored backoff so a temporary failure or expired
+lease can recover without a click. Keep terminal input errors and exhausted
+attempts visible. Preserve per-instance model capacity checks. Existing manual
+jobs require explicit enrollment, as approved for the older synthetic fixture.

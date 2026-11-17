@@ -1,22 +1,19 @@
-"""One bounded dispatcher over durable, opted-in jobs. No second job ledger.
-
-Wake on startup/import/explicit recovery; never poll to retry a failed model.
-Database requested-attempt markers and lease fences remain authoritative.
-"""
+"""Bounded dispatcher over durable, opted-in jobs and database retry deadlines."""
 import threading
 import time
 
 
 class AutomaticAdmission:
-    def __init__(self, repository):
+    def __init__(self, repository, *, auto_retry=False):
         self.repository = repository
+        self.submit = 'submit_retrying_text' if auto_retry else 'submit_automatic_text'
 
     def call(self, function, *args):
         if function == 'trial_query_usage':
             return self.repository.call(function, *args)
         if function != 'submit_text':
             raise ValueError('unsupported_repository_operation')
-        return self.repository.call('submit_automatic_text',*args)
+        return self.repository.call(self.submit,*args)
 
 
 class StartupProvider:
@@ -100,9 +97,10 @@ class StartupProvider:
 
 
 class AutomaticDispatcher:
-    def __init__(self, repository, worker_factory, available, record=lambda *_:None):
+    def __init__(self, repository, worker_factory, available, record=lambda *_:None, *, auto_retry=False):
         self.repository, self.worker_factory = repository, worker_factory
         self.available, self.record = available, record
+        self.auto_retry = auto_retry
         self.pending, self.stopping = threading.Event(), threading.Event()
         self.lock = threading.Lock()
         self.worker = None
@@ -129,33 +127,54 @@ class AutomaticDispatcher:
             if self.thread.is_alive(): raise RuntimeError('dispatcher_shutdown_incomplete')
 
     def _serve(self):
+        delay = None
         while True:
-            self.pending.wait()
+            self.pending.wait(delay)
             self.pending.clear()
-            if self.stopping.is_set(): return
-            # Existing worker lifecycle maximum; no unbounded drain/poll loop.
-            for _ in range(3):
-                if self.stopping.is_set() or not self.available(): break
-                try:
-                    selection_started=time.monotonic()
-                    job = self.repository.call('next_automatic_text_job')
-                    selection_ms=(time.monotonic()-selection_started)*1000
-                    if job is None: break
-                    with self.lock:
-                        if self.stopping.is_set(): return
-                        self.worker = self.worker_factory(job)
-                    result = self.worker.run()
-                    for outcome in result.get('outcomes',[]):
-                        if type(outcome) is dict and type(outcome.get('timing')) is dict:
-                            outcome['timing'].update(selection_ms=round(selection_ms,2),
-                                dispatch_total_ms=round((time.monotonic()-selection_started)*1000,2))
-                    startup_error = getattr(self.worker.provider,'startup_error',None)
-                    if isinstance(startup_error,str): result = dict(result,startup_error=startup_error)
-                    self.record(job,result)
-                    if not result['outcomes'] or result['outcomes'][-1]['state'] != 'ready': break
-                except Exception:
-                    # No exception text, content or credentials in operator output.
-                    self.record(None,{'outcomes':[{'state':'unavailable','error_code':'automatic_dispatch_unavailable'}]})
-                    break
-                finally:
-                    with self.lock: self.worker = None
+            if self.stopping.is_set():
+                return
+            try:
+                self._drain()
+                delay = self._next_delay()
+            except Exception:
+                self.record(None,{'outcomes':[{'state':'unavailable','error_code':'automatic_dispatch_unavailable'}]})
+                # Transient selection/commit failures retain the existing durable
+                # job. Wait before reading it again, including uncertain leases.
+                delay = 60 if self.auto_retry and not self.stopping.is_set() and self.available() else None
+
+    def _next_delay(self):
+        if not self.auto_retry or self.stopping.is_set() or not self.available():
+            return None
+        delay = self.repository.call('automatic_retry_delay')
+        if delay is not None and (type(delay) is not int or not 1 <= delay <= 60):
+            raise ValueError('invalid_retry_delay')
+        return delay
+
+    def _drain(self):
+        for _ in range(3):
+            if self.stopping.is_set() or not self.available():
+                return
+            selection_started = time.monotonic()
+            job = self.repository.call('next_automatic_text_job')
+            selection_ms = (time.monotonic()-selection_started)*1000
+            if job is None:
+                return
+            with self.lock:
+                if self.stopping.is_set():
+                    return
+                self.worker = self.worker_factory(job)
+            try:
+                result = self.worker.run()
+                for outcome in result.get('outcomes', []):
+                    if type(outcome) is dict and type(outcome.get('timing')) is dict:
+                        outcome['timing'].update(selection_ms=round(selection_ms,2),
+                            dispatch_total_ms=round((time.monotonic()-selection_started)*1000,2))
+                startup_error = getattr(self.worker.provider, 'startup_error', None)
+                if isinstance(startup_error, str):
+                    result = dict(result, startup_error=startup_error)
+                self.record(job, result)
+                if not result['outcomes'] or result['outcomes'][-1]['state'] != 'ready':
+                    return
+            finally:
+                with self.lock:
+                    self.worker = None

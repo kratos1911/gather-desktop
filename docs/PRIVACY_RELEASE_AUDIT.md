@@ -1,5 +1,10 @@
 # Privacy and release audit
 
+17 November automatic recovery uses the same reviewed file/model processors.
+Temporary processing failures may send the same incomplete passage again in
+a new job attempt. The pilot retains three attempts and existing model capacity.
+The in-app processing notice describes the change. See [automatic retries](AUTOMATIC_RETRIES.md).
+
 4 November query cache: [QUERY_EMBEDDING_CACHE](QUERY_EMBEDDING_CACHE.md) records
 the explicitly approved Upstash/Mumbai processor, application-encrypted vectors,
 600s active expiry, distinct document/query retention and fixed diagnostic events.

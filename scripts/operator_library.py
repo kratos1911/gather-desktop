@@ -62,8 +62,27 @@ class PilotSession(LibrarySession):
         calls=getattr(self._provider,'calls',None)
         if type(calls) is int and calls>=3: raise LibraryError('model_budget_exhausted')
 
+    def _retry_health(self, rows):
+        for row in rows:
+            if row.get('processing_health') == 'scheduled':
+                row['can_resume'] = False
+                if self.dispatcher.available():
+                    self.dispatcher.wake()
+                else:
+                    row['processing_health'] = 'capacity'
+
+    def status(self, source_id):
+        enabled = self.dispatcher is not None and self.dispatcher.auto_retry is True
+        result = super().status(source_id, include_health=enabled)
+        if enabled:
+            self._retry_health(result)
+        return result
+
     def list_sources(self, **values):
-        result=super().list_sources(**values)
+        enabled = self.dispatcher is not None and self.dispatcher.auto_retry is True
+        result=super().list_sources(**values,include_health=enabled)
+        if enabled:
+            self._retry_health(result['items'])
         if self.pdf_files: result=dict(result,pdf_enabled=True)
         if getattr(self,'docx_files',False): result=dict(result,docx_enabled=True)
         if getattr(self,'image_files',False): result=dict(result,image_enabled=True)
@@ -208,7 +227,8 @@ def run_ready_worker(worker, identity):
 
 def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,automatic=False,record=None,pdf_files=False,
                   reuse_worker=False,early_prepare=False,record_timings=False,docx_files=False,image_files=False,
-                  query_cache=None,search_previews=False,reuse_search_http=False,record_search=None,file_previews=False):
+                  query_cache=None,search_previews=False,reuse_search_http=False,record_search=None,file_previews=False,
+                  auto_retry=False):
     """Shared trusted composition for operator and explicit managed-cloud startup."""
     dispatcher=None
     if automatic:
@@ -226,11 +246,11 @@ def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,
                 'process_model_requests':getattr(provider,'calls',None)},indent=2),encoding='utf-8')
             print('Automatic processing: '+','.join(r['state'] for r in result['outcomes']),flush=True)
         dispatcher=AutomaticDispatcher(repository,create_worker,
-            lambda: isinstance(provider, TrialModel) or provider.calls < 3, record or local_record)
+            lambda: isinstance(provider, TrialModel) or provider.calls < 3, record or local_record,auto_retry=auto_retry)
     def session(token,cancel):
         def admission(owner):
             repo=DatabaseRepository(config,owner=owner,operation_timeout=15)
-            return AutomaticAdmission(repo) if dispatcher is not None else repo
+            return AutomaticAdmission(repo,auto_retry=auto_retry) if dispatcher is not None else repo
         return PilotSession(SessionClient(BASE,key,token,cancel=cancel,reuse_search_http=reuse_search_http),admission,provider,
             text_files=text_files,dispatcher=dispatcher,pdf_files=pdf_files,docx_files=docx_files,image_files=image_files,cancel=cancel,query_cache=query_cache,
             search_prepare=lambda cancelled:wait_for_automatic_startup(identity,cancel=cancelled),

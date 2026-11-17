@@ -39,6 +39,8 @@ export type ImportReceipt = {
   job_id: string;
   automatic_processing?: boolean;
 };
+export type ProcessingHealth =
+  "active" | "scheduled" | "interrupted" | "exhausted" | "capacity";
 export type ProcessingStatus = {
   job_id: string;
   version_id: string;
@@ -46,6 +48,7 @@ export type ProcessingStatus = {
   attempts: number;
   error_code: string | null;
   can_resume?: boolean;
+  processing_health?: ProcessingHealth;
 };
 export type LibrarySource = {
   source_id: string;
@@ -59,6 +62,7 @@ export type LibrarySource = {
   attempts: number | null;
   error_code: string | null;
   can_resume?: boolean;
+  processing_health?: ProcessingHealth;
   preview?: string | null;
 };
 export type SourcePage = {
@@ -175,6 +179,22 @@ function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new LibraryClientError("invalid_response");
   return value as Record<string, unknown>;
+}
+
+function processingHealth(value: Record<string, unknown>): {
+  processing_health?: ProcessingHealth;
+} {
+  const health = value.processing_health;
+  if (health === undefined || health === null) return {};
+  if (
+    typeof health !== "string" ||
+    !["active", "scheduled", "interrupted", "exhausted", "capacity"].includes(
+      health,
+    ) ||
+    !["queued", "processing"].includes(String(value.state))
+  )
+    throw new LibraryClientError("invalid_response");
+  return { processing_health: health as ProcessingHealth };
 }
 function id(value: unknown): string {
   if (typeof value !== "string" || !uuidPattern.test(value))
@@ -541,6 +561,7 @@ export class LibraryClient {
         state: state as ProcessingStatus["state"],
         attempts,
         error_code: value.error_code === null ? null : text(value.error_code),
+        ...processingHealth(value),
         ...(value.can_resume === undefined
           ? {}
           : { can_resume: value.can_resume as boolean }),
@@ -603,6 +624,7 @@ export class LibraryClient {
         state,
         attempts: value.attempts === null ? null : integer(value.attempts),
         error_code: value.error_code === null ? null : text(value.error_code),
+        ...processingHealth(value),
         ...(value.can_resume === undefined
           ? {}
           : { can_resume: value.can_resume as boolean }),

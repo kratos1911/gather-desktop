@@ -121,6 +121,60 @@ class AutomaticTests(unittest.TestCase):
         repo.call.assert_called_once_with('submit_automatic_text','fixture')
         with self.assertRaises(ValueError): AutomaticAdmission(repo).call('claim_text_job')
 
+    def test_opted_in_dispatcher_retries_on_database_deadline(self):
+        repo, worker = Mock(), Mock()
+        repo.call.side_effect = ['job', 1, 'job', None, None]
+        worker.run.side_effect = [{'outcomes':[{'state':'queued'}]}, {'outcomes':[{'state':'ready'}]}]
+        done = threading.Event()
+        observed = []
+
+        def record(job, result):
+            observed.append((job, result['outcomes'][0]['state'], time.monotonic()))
+            if observed[-1][1] == 'ready':
+                done.set()
+
+        dispatcher = AutomaticDispatcher(repo,lambda _:worker,lambda:True,record,auto_retry=True)
+        dispatcher.start()
+        try:
+            self.assertTrue(done.wait(3))
+            self.assertEqual([(job,state) for job,state,_ in observed],[('job','queued'),('job','ready')])
+            self.assertGreaterEqual(observed[1][2]-observed[0][2], .95)
+        finally:
+            dispatcher.stop()
+            dispatcher.join()
+
+    def test_retry_health_wakes_due_work_or_reports_exhausted_instance_capacity(self):
+        owner = next(iter(PILOT_USERS))
+        for available in (True, False):
+            with self.subTest(available=available):
+                row = {'processing_health':'scheduled','can_resume':True}
+                api = Mock(spec=SessionClient,side_effect=[{'id':owner},[row]])
+                dispatcher = Mock(auto_retry=True, available=Mock(return_value=available))
+                session = PilotSession(api,Mock(),Mock(),dispatcher=dispatcher)
+                self.assertEqual(session.status(owner),[{'processing_health':'scheduled' if available else 'capacity',
+                                                        'can_resume':False}])
+                self.assertEqual(api.call_args.args[1],'/rest/v1/rpc/source_processing_health')
+                self.assertEqual(dispatcher.wake.call_count,int(available))
+
+    def test_database_failure_schedules_a_delayed_retry_and_stop_interrupts_wait(self):
+        repo, worker = Mock(), Mock()
+        repo.call.side_effect = RuntimeError('private database exception')
+        delays = []
+        dispatcher = AutomaticDispatcher(repo,lambda _:worker,lambda:True,auto_retry=True)
+        wait = dispatcher.pending.wait
+
+        def observed_wait(delay=None):
+            delays.append(delay)
+            if delay == 60:
+                dispatcher.stop()
+            return wait(0)
+
+        dispatcher.pending.wait = observed_wait
+        dispatcher.start()
+        dispatcher.join()
+        self.assertEqual(delays,[None,60])
+        worker.run.assert_not_called()
+
     def test_unauthenticated_request_does_not_wake_dispatcher(self):
         dispatcher = Mock()
         api = Mock(spec=SessionClient,return_value={'id':'00000000-0000-0000-0000-000000000001'})

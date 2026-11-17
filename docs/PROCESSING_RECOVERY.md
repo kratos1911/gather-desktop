@@ -1,5 +1,9 @@
 # Recovery eligibility and startup handling
 
+The automatic retry extension is verified locally. Its current behavior,
+three-attempt limit and rollout status are in [automatic retries](AUTOMATIC_RETRIES.md).
+The manual-recovery path described below remains available for older imports.
+
 Follow-up to the private PDF slice. The owner-selected existing import reached
 ready after one explicitly approved recovery, using two model requests. Its text
 was not opened, searched or copied into development evidence. Metadata-only

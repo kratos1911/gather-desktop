@@ -92,6 +92,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-031 | Search timings and connection reuse deployed and measured | Six live cache hits per version reduced median from 4.17 s to 2.52 s. Cached p95 and warm-miss targets remain open. [Evidence](docs/SEARCH_LATENCY.md) |
 | TASK-032 | Reported unrelated result fixed and verified in Gather | Live Windows turtle search returns empty and the Orchard paraphrase finds its expected note. Local replay preserves 64 answerable outcomes. Topic-adjacent relevance remains part of TASK-005. [Evidence](docs/SEARCH_ACCEPTANCE.md) |
 | TASK-033 | Card previews and original opening verified in Gather | The live Windows preview made zero extra requests. Opening one synthetic Markdown original returned exact bytes and launched the Windows default app. [Evidence](docs/FILE_PREVIEWS.md) |
+| TASK-034 | Automatic retry and accurate processing health verified | Temporary failures retry under the three-attempt pilot limit. The explicitly enrolled older synthetic job published on its final attempt and passed live search. [Evidence](docs/AUTOMATIC_RETRIES.md) |
 
 ## Latest verification
 

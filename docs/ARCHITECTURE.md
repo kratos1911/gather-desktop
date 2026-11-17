@@ -33,7 +33,9 @@ do not grant access.
    hashes/offsets -> pinned cloud embedding -> private staging/validation ->
    one atomic publication. Deleted, stale or superseded workers cannot publish.
    Automatic workers perform one bounded startup check under lease renewal;
-   failures require explicit recovery bound to the observed job and attempt.
+   opted-in imports retry temporary failures at the stored backoff deadline,
+   up to three total processing attempts. Legacy recovery remains bound to the
+   observed job and attempt. See [automatic retries](AUTOMATIC_RETRIES.md).
    In the optimized private API, bounded readiness starts after the trusted
    claim/manifest/lease and overlaps reading/parsing/staging. Inference remains
    sequential and waits for readiness. Worker connections close at job end;

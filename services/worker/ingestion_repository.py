@@ -22,6 +22,7 @@ FUNCTIONS = {
     'completed_passages': 2,
     'claim_target_text_job': 1,
     'submit_automatic_text': 10, 'next_automatic_text_job': 0,
+    'submit_retrying_text': 10, 'automatic_retry_delay': 0,
     'claim_automatic_text_job': 1,
     'stage_pdf': 6, 'stage_docx': 6, 'stage_image': 6,
     'trial_query_usage': 1, 'charge_trial_document': 2,

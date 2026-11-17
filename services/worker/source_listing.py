@@ -51,7 +51,9 @@ def page(rows,limit=MAX_PAGE,cursor=None):
         raise ValueError('invalid_listing')
     previous = position(cursor)
     for row in rows:
-        if type(row) is not dict or set(row)-{'preview','can_resume'} != FIELDS:
+        if type(row) is not dict or set(row)-{'preview','can_resume','processing_health'} != FIELDS:
+            raise ValueError('invalid_listing')
+        if row.get('processing_health') not in (None, 'active', 'scheduled', 'interrupted', 'exhausted'):
             raise ValueError('invalid_listing')
         preview = row.get('preview')
         if preview is not None and (type(preview) is not str or not 1 <= len(preview) <= 240

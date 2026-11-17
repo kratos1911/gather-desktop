@@ -278,6 +278,58 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       send.mock.calls.map(([url]) => new URL(String(url)).pathname),
     ).toEqual(["/v1/list", "/v1/open-original"]);
   });
+  it("distinguishes a scheduled retry from an expired worker and an exhausted job", async () => {
+    const states = [
+      {
+        title: "active.txt",
+        state: "processing",
+        attempts: 1,
+        processing_health: "active",
+      },
+      {
+        title: "retry.txt",
+        state: "queued",
+        attempts: 1,
+        processing_health: "scheduled",
+      },
+      {
+        title: "interrupted.txt",
+        state: "processing",
+        attempts: 2,
+        processing_health: "interrupted",
+      },
+      {
+        title: "exhausted.txt",
+        state: "failed",
+        attempts: 3,
+        processing_health: null,
+      },
+    ];
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      page(
+        states.map((state, index) => ({
+          ...source,
+          ...state,
+          source_id: `00000000-0000-0000-0000-00000000000${index + 1}`,
+          published_version_id: null,
+          can_resume: false,
+        })),
+      ),
+    );
+    setup(send);
+    render(<Library />);
+    await login();
+    expect(screen.getByText("Processing")).toBeTruthy();
+    expect(screen.getByText("Automatic retry scheduled")).toBeTruthy();
+    expect(
+      screen.getByText("Processing interrupted · recovery unavailable"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Processing failed · attempt limit reached"),
+    ).toBeTruthy();
+    expect(screen.queryByText("Processing · no retry needed")).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
   it("adds reviewed files to the same grid and updates them after automatic processing, without inference on typing", async () => {
     const send = vi
       .fn<typeof fetch>()

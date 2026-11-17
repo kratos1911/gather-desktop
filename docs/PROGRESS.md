@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 17 November 2026: automatic retry within the pilot limit
+
+Added database-directed retry scheduling, exact attempt/lease recovery and
+processing-health labels. The user retained three total attempts. After the
+approved rollout, the older synthetic job reached ready on attempt three and
+passed real search with two model calls total. Focused backend, frontend and
+disposable SQL checks and Windows builds passed. See [automatic retries](AUTOMATIC_RETRIES.md).
+
 ## 17 November 2026: instant card previews and exact originals
 
 Added bounded listing excerpts, a short preview on card click and explicit

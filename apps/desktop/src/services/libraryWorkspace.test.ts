@@ -95,6 +95,41 @@ describe("library workspace (synthetic transport)", () => {
     ).toEqual(["/v1/list", "/v1/process"]);
     workspace.dispose();
   });
+  it("restores monitoring for a scheduled automatic retry after reconnect without a recovery request", async () => {
+    const { workspace, send } = setup();
+    send.mockResolvedValueOnce(
+      reply({
+        items: [
+          {
+            source_id: ID,
+            title: "recovery.txt",
+            kind: "file",
+            created_at: "2026-10-31T01:00:00.000001Z",
+            published_version_id: null,
+            processing_version_id: ID,
+            job_id: ID,
+            state: "queued",
+            attempts: 1,
+            error_code: "timeout",
+            can_resume: false,
+            processing_health: "scheduled",
+          },
+        ],
+        next_cursor: null,
+      }),
+    );
+    await workspace.loadSources();
+    expect(workspace.getSnapshot().imported).toEqual({
+      source_id: ID,
+      job_id: ID,
+      version_id: ID,
+      automatic_processing: true,
+    });
+    expect(
+      send.mock.calls.map(([url]) => new URL(String(url)).pathname),
+    ).toEqual(["/v1/list"]);
+    workspace.dispose();
+  });
   it("updates the matching library attempt from status without extra reads or automatic recovery", async () => {
     const { workspace, send } = setup();
     const row = {
@@ -230,7 +265,7 @@ describe("library workspace (synthetic transport)", () => {
     ).toEqual(["/v1/process", "/v1/list"]);
     workspace.dispose();
   });
-  it("watches an automatic import through ready without replaying import or inference", async () => {
+  it("watches processing and a scheduled retry through ready without submitting retries", async () => {
     vi.useFakeTimers();
     const { workspace, send } = setup();
     try {
@@ -255,16 +290,29 @@ describe("library workspace (synthetic transport)", () => {
       ];
       send
         .mockResolvedValueOnce(reply(row("processing")))
+        .mockResolvedValueOnce(
+          reply([
+            {
+              ...row("queued")[0],
+              processing_health: "scheduled",
+              error_code: "timeout",
+            },
+          ]),
+        )
         .mockResolvedValueOnce(reply(row("ready")));
       const stop = workspace.watchImport();
       await vi.advanceTimersByTimeAsync(1000);
       expect(workspace.getSnapshot().processing?.state).toBe("processing");
       await vi.advanceTimersByTimeAsync(10000);
+      expect(workspace.getSnapshot().processing?.processing_health).toBe(
+        "scheduled",
+      );
+      await vi.advanceTimersByTimeAsync(10000);
       expect(workspace.getSnapshot().processing?.state).toBe("ready");
       await vi.advanceTimersByTimeAsync(600000);
       expect(
         send.mock.calls.map(([url]) => new URL(String(url)).pathname),
-      ).toEqual(["/v1/import", "/v1/status", "/v1/status"]);
+      ).toEqual(["/v1/import", "/v1/status", "/v1/status", "/v1/status"]);
       stop();
     } finally {
       workspace.dispose();

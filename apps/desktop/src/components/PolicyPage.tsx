@@ -87,7 +87,7 @@ const pilotPages: typeof pages = {
       },
       {
         title: "Explicit actions and costs",
-        body: "Selection and local preview make no model calls. Saving starts processing when the operator enables automatic mode. Automatic processing and search share the server’s existing three-attempt model budget; calls count toward the cloud pilot budget. Failed-processing retries require an explicit action. There are no payments or subscriptions in the application.",
+        body: "Selection and local preview make no model calls. Saving starts processing when the operator enables automatic mode. Automatic processing and search share the server’s existing three-attempt model budget; calls count toward the cloud pilot budget. When automatic recovery is enabled, temporary processing failures retry with delays, up to three total processing attempts per file and within available model capacity. Older manual imports require explicit recovery. There are no payments or subscriptions in the application.",
       },
       {
         title: "Release terms pending",

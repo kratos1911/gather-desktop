@@ -25,6 +25,7 @@ reload the full conversation or historical snapshots for routine coding.
 - [[docs/PROCESSING_SPEED]]: stage profiling, bounded worker reuse and controlled latency evidence
 - [[docs/WINDOWS_INSTALL_QA]]: verified current-PC installer lifecycle; clean-machine acceptance pending
 - [[docs/AUTOMATIC_PROCESSING]]: opted-in automatic jobs, bounded startup and explicit recovery
+- [[docs/AUTOMATIC_RETRIES]]: delayed retries, processing health and three-attempt pilot limit
 - [[docs/PRIVATE_DESKTOP_DELIVERY]]: current native/cloud evidence, artifacts and remaining installer QA
 - [[docs/SAVED_LIBRARY]]: owner listing, pagination, reconnect state
 - [[docs/EMPTY_LIBRARY_SEARCH]]: no inference when publication is proven empty

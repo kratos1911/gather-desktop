@@ -247,6 +247,7 @@ export class LibraryWorkspace {
                   state: processing.state,
                   attempts: processing.attempts,
                   error_code: processing.error_code,
+                  processing_health: processing.processing_health,
                   ...(processing.can_resume === undefined
                     ? {}
                     : { can_resume: processing.can_resume }),
@@ -337,7 +338,12 @@ export class LibraryWorkspace {
         status.state === "ready" ||
         status.state === "failed" ||
         status.state === "cancelled" ||
-        (status.state === "queued" && status.attempts > 0)
+        status.processing_health === "capacity" ||
+        status.processing_health === "exhausted" ||
+        status.processing_health === "interrupted" ||
+        (status.state === "queued" &&
+          status.attempts > 0 &&
+          status.processing_health !== "scheduled")
       )
         return;
       timer = setTimeout(() => void tick(), 10000);
@@ -375,6 +381,12 @@ export class LibraryWorkspace {
       (page) => {
         const existing = append ? this.state.sources : [];
         const known = new Set(existing.map((source) => source.source_id));
+        const pending = page.items.find(
+          (source) =>
+            source.job_id &&
+            source.processing_version_id &&
+            ["active", "scheduled"].includes(source.processing_health ?? ""),
+        );
         this.update({
           sources: [
             ...existing,
@@ -389,6 +401,17 @@ export class LibraryWorkspace {
           imageEnabled: page.image_enabled === true,
           searchPreviewsEnabled: page.search_previews_enabled === true,
           originalOpenEnabled: page.original_open_enabled === true,
+          ...(pending && pending.job_id !== this.state.imported?.job_id
+            ? {
+                imported: {
+                  source_id: pending.source_id,
+                  job_id: pending.job_id!,
+                  version_id: pending.processing_version_id!,
+                  automatic_processing: true,
+                },
+                processing: null,
+              }
+            : {}),
         });
       },
       () => this.update({ libraryStatus: "error" }),

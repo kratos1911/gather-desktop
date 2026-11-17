@@ -109,9 +109,7 @@ it.each([false, true])(
     else expect(button).toBeNull();
     expect(
       screen.getByText(
-        canResume
-          ? "Processing interrupted · ready to resume"
-          : "Processing · no retry needed",
+        canResume ? "Processing interrupted · ready to resume" : "Processing",
       ),
     ).toBeTruthy();
     expect(send).toHaveBeenCalledTimes(1);
@@ -144,7 +142,7 @@ it("refreshes a rejected recovery once and removes the stale action", async () =
   fireEvent.click(
     screen.getByRole("button", { name: "Resume processing guide.pdf" }),
   );
-  await screen.findByText("Processing · no retry needed");
+  await screen.findByText("Processing");
   expect(
     screen.queryByRole("button", { name: "Resume processing guide.pdf" }),
   ).toBeNull();

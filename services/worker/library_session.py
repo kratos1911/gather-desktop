@@ -95,8 +95,9 @@ class LibrarySession:
         except Exception:
             raise LibraryError('library_operation_failed') from None
 
-    def status(self, source_id):
-        return self._rpc('source_processing_status_with_recovery', {'p_source':source_id})
+    def status(self, source_id, *, include_health=False):
+        name = 'source_processing_health' if include_health else 'source_processing_status_with_recovery'
+        return self._rpc(name, {'p_source':source_id})
 
     def model_status(self, *, cancel=None):
         owner = self._owner()  # Verify identity before any cloud probe.
@@ -109,11 +110,15 @@ class LibrarySession:
     def _model_status(self, owner, *, cancel):
         return self._provider.check_ready(cancel=cancel)
 
-    def list_sources(self, *, limit=20, cursor=None, include_previews=False):
+    def list_sources(self, *, limit=20, cursor=None, include_previews=False, include_health=False):
         self._owner()
         try:
             name = 'list_library_file_previews' if include_previews else 'list_library_sources_with_recovery'
-            rows = self._api('POST','/rest/v1/rpc/'+name,parameters(limit,cursor))
+            payload = parameters(limit,cursor)
+            if include_health:
+                name = 'list_library_processing_health'
+                payload['p_include_previews'] = include_previews
+            rows = self._api('POST','/rest/v1/rpc/'+name,payload)
             return page(rows,limit,cursor)
         except Exception:
             raise LibraryError('library_unavailable') from None

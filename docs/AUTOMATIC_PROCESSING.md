@@ -1,5 +1,10 @@
 # Automatic private text processing
 
+The current cloud pilot enables delayed retries for new imports within three
+processing attempts. See [automatic retries](AUTOMATIC_RETRIES.md) for the
+current scheduler, health labels and rollout. The original one-attempt behavior
+below remains the compatibility path for older automatic imports.
+
 Private two-account pilot only. The connected Windows app and hosted API now pass
 the selected native file flow. Clean-install/signing gates remain; see
 [delivery record](PRIVATE_DESKTOP_DELIVERY.md).
