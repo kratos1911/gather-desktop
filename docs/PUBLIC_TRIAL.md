@@ -104,6 +104,25 @@ The script verifies the native hash before packaging an isolated NSIS copy.
 image. Public trial mode serves the download page at `/` and the exact installer
 at `/download/Gather-Setup.exe`. The normal app API still requires a session.
 
+### Windows updates
+
+Gather 0.1.1 is the first build with the updater. Earlier installations
+need one manual upgrade. From 0.1.1 onward, the Windows app checks the
+public update feed at startup and every 30 minutes while open. The user
+selects **Update now** to download the installer, verify its signature,
+replace Gather in its existing install folder, and restart. Installation
+waits for active app work to finish.
+
+For each distributed build, increase the version in
+`apps/desktop/src-tauri/tauri.trial.conf.json`, then rebuild and package.
+Ship `release.json`, `Gather-Setup.exe`, and `Gather-Setup.exe.sig` together.
+Keep the same app identifier and updater public key across releases. The
+installer signature uses the publisher key protected by Windows DPAPI
+in `output/public-trial/update-signing`. Prepare a secure recovery copy
+before changing publisher machines.
+
+### Cloud release
+
 Apply `202611150001_trial_model_usage.sql` if absent, followed by
 `202611180001_public_trial.sql`, `202611180002_trial_quota_recovery.sql`,
 `202611280001_public_trial_adults.sql` and
@@ -141,5 +160,5 @@ could neither see, open nor delete the file. The owner deleted it and
 confirmed cleanup. The durable meters recorded two model attempts total.
 The four generated signup accounts and test file were removed.
 
-Signing and separate clean-machine verification remain open. Safe receipts
-are under `output/public-trial/`. Current status is in [MEMORY](MEMORY.md).
+Windows Authenticode and separate clean-machine verification remain open.
+Safe receipts are under `output/public-trial/`. Current status is in [MEMORY](MEMORY.md).

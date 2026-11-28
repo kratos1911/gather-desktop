@@ -1,4 +1,33 @@
 {
   "productName": "Gather",
-  "identifier": "dev.gather.trial"
+  "identifier": "dev.gather.trial",
+  "version": "0.1.1",
+  "app": {
+    "security": {
+      "capabilities": [
+        "default",
+        {
+          "identifier": "trial-updates",
+          "windows": ["main"],
+          "permissions": [
+            "updater:allow-check",
+            "updater:allow-download",
+            "updater:allow-install"
+          ]
+        }
+      ]
+    }
+  },
+  "bundle": {
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyQzcxNDkzNDdDNjk5MDcKUldRSG1jWkhreFRIMHREQjkvK3Q1Z1FId2R0cHM5dVJ1WWVnb2xUTGNPUXl2K2hra0gyL1l5NUMK",
+      "endpoints": [
+        "https://gather-library-pilot-119730530113.asia-south1.run.app/updates/windows-x86_64.json"
+      ],
+      "windows": { "installMode": "passive" }
+    }
+  }
 }

@@ -38,8 +38,7 @@ interrupted status check. These are individual samples from the test
 client. Desktop timing entries record the separate React measurements.
 
 Production is on revision `gather-library-pilot-trial-bc19019c`.
-The two synthetic PDFs passed app cleanup. Deletion of the two disposable
-accounts is pending after automatic review blocked execution.
+Both synthetic PDFs and both disposable accounts were removed.
 
 `GATHER_SEARCH_TIMING=1` records total backend search time, success or failure,
 route and cache outcome. Stage totals cover fresh Auth, database requests,

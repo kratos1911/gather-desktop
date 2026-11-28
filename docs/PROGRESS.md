@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 28 November 2026 — Signup toast and Windows updater
+
+Built Gather 0.1.1 with the verification toast above sign-in and a Windows
+update action backed by Tauri signature verification. Passed 99 desktop
+tests and 19 packaged API checks. Verified the installer signature and
+confirmed that changing one byte caused verification to fail. The bundled
+update feed matched the installer. Hosted publication requires approval.
+
 ## 28 November 2026 — Recruiter performance
 
 Published the Windows installer and the API revision for keyword previews,

@@ -96,7 +96,8 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-035 | 18+ recruiter trial live and verified | Hosted two-account isolation and the generated PDF lifecycle passed. The Windows download is verified. Code signing and a separate clean-machine install remain open. [Trial contract](docs/PUBLIC_TRIAL.md) |
 | TASK-036 | 24-hour trial live and verified | Verified active access, expiry on the same session, one pending request and restored access after operator approval. [Operator steps](docs/PUBLIC_TRIAL.md#24-hour-access-and-extensions) |
 | TASK-037 | Password recovery live and verified | The updated Windows installer adds a reset-link request. Hosted email delivery, single-use recovery, rejection of the old password and sign-in with the new password passed. [Trial contract](docs/PUBLIC_TRIAL.md) |
-| TASK-038 | Recruiter performance live and verified on targeted samples | Keyword search, progress polling, extraction reuse, original revalidation, and separate read capacity. Test PDF cleanup passed. Two disposable accounts remain pending deletion. [Performance evidence](docs/SEARCH_LATENCY.md#recruiter-performance-candidate) |
+| TASK-038 | Recruiter performance live and verified on targeted samples | Keyword search, progress polling, extraction reuse, original revalidation, and separate read capacity. Both test PDFs and accounts were removed. [Performance evidence](docs/SEARCH_LATENCY.md#recruiter-performance-candidate) |
+| TASK-039 | Verification toast and Windows updater packaged | Verification guidance appears above the sign-in form. Signed update feed and installer ready for hosted rollout. [Release steps](docs/PUBLIC_TRIAL.md#windows-updates) |
 
 ## Latest verification
 

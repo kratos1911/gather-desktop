@@ -530,6 +530,9 @@
   color: #ffcec1;
   border-color: #865e55;
 }
+.library-update {
+  justify-content: space-between;
+}
 .cleanup-list {
   margin-top: 32px;
   padding-top: 24px;

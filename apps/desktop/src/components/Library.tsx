@@ -33,6 +33,7 @@ import {
 import { TextFileImport } from "./TextFileImport";
 import { ModelConnection } from "./ModelConnection";
 import { PolicyPage, type PolicyKind } from "./PolicyPage";
+import AppUpdate from "./AppUpdate";
 import "./Library.css";
 
 const messages: Record<string, string> = {
@@ -515,7 +516,7 @@ export default function Library() {
           setRegistering(false);
           setBirthDate("");
           setAuthMessage(
-            "Check your email to confirm your account, then sign in here.",
+            "Check your email for the verification link, then return to Gather and sign in with your password.",
           );
         }
         return;
@@ -775,6 +776,15 @@ export default function Library() {
         <h1 className="sr-only">
           {state.signedIn ? "Your library" : "Sign in to Gather"}
         </h1>
+        <AppUpdate
+          disabled={
+            signingIn ||
+            state.busy ||
+            !!state.pendingImport ||
+            openingOriginal ||
+            panel === "import"
+          }
+        />
         {state.signedIn && (
           <>
             <form
@@ -884,6 +894,17 @@ export default function Library() {
           </>
         )}
         {!panel && !deleting && !state.opened && !previewFile && notice}
+        {authMessage && !state.signedIn && (
+          <div className="library-notice library-update">
+            <span role="status">{authMessage}</span>
+            <button
+              className="quiet-button"
+              onClick={() => setAuthMessage(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {!state.signedIn && trial ? (
           <section
             className="library-welcome"
@@ -1041,7 +1062,6 @@ export default function Library() {
                   Forgot password?
                 </button>
               )}
-              {authMessage && <p role="status">{authMessage}</p>}
               {publicTrial && (
                 <small>
                   Your 24-hour trial starts at your first confirmed sign-in.

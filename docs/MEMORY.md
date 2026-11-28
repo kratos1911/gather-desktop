@@ -60,7 +60,7 @@ and verification are tracked in [PUBLIC_TRIAL](PUBLIC_TRIAL.md).
 The production recruiter performance release adds owned keyword search,
 faster processing status checks, original revalidation, and separate read
 capacity. The hosted comparison used two generated accounts and PDFs.
-App cleanup removed both PDFs. Test account removal is pending.
+Both test PDFs and both test accounts were removed.
 See [Search latency](SEARCH_LATENCY.md#recruiter-performance-candidate).
 
 Native-text PDF support is implemented and deployed in the existing private API,

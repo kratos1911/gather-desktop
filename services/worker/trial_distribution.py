@@ -5,9 +5,42 @@ import json
 from pathlib import Path
 import re
 
+DOWNLOAD_PATH = '/download/Gather-Setup.exe'
+UPDATE_PATH = '/updates/windows-x86_64.json'
+DOWNLOAD_URL = 'https://gather-library-pilot-119730530113.asia-south1.run.app' + DOWNLOAD_PATH
+PUBLIC_PATHS = ('/', DOWNLOAD_PATH, UPDATE_PATH)
+
+
+async def serve_update(send, directory, metadata):
+    signature_file = directory / 'Gather-Setup.exe.sig'
+    if not signature_file.exists():
+        await send({'type': 'http.response.start', 'status': 204,
+                    'headers': [(b'cache-control', b'no-store')]})
+        await send({'type': 'http.response.body', 'body': b''})
+        return True
+    version = metadata.get('version')
+    if (not isinstance(version, str) or not re.fullmatch(r'(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){2}', version)
+            or not signature_file.is_file() or signature_file.is_symlink()
+            or not 1 <= signature_file.stat().st_size <= 8192):
+        return False
+    try:
+        signature = signature_file.read_text(encoding='ascii').strip()
+    except (OSError, UnicodeError):
+        return False
+    if not re.fullmatch(r'[A-Za-z0-9+/=]{40,8192}', signature):
+        return False
+    body = json.dumps({'version': version, 'platforms': {
+        'windows-x86_64': {'signature': signature, 'url': DOWNLOAD_URL},
+    }}).encode()
+    await send({'type': 'http.response.start', 'status': 200, 'headers': [
+        (b'content-type', b'application/json'), (b'cache-control', b'no-store'),
+        (b'x-content-type-options', b'nosniff')]})
+    await send({'type': 'http.response.body', 'body': body})
+    return True
+
 
 async def serve_download(scope, send, *, support, directory=Path('/app/release')):
-    if scope['method']!='GET' or scope.get('query_string') or scope['path'] not in ('/', '/download/Gather-Setup.exe'):
+    if scope['method']!='GET' or scope.get('query_string') or scope['path'] not in PUBLIC_PATHS:
         return False
     installer=directory/'Gather-Setup.exe'
     proof=directory/'release.json'
@@ -18,6 +51,8 @@ async def serve_download(scope, send, *, support, directory=Path('/app/release')
     digest=metadata.get('sha256')
     if not 1<=size<=20*1024*1024 or not isinstance(digest,str) or not re.fullmatch('[0-9a-fA-F]{64}',digest):
         return False
+    if scope['path'] == UPDATE_PATH:
+        return await serve_update(send, directory, metadata)
     if scope['path']=='/':
         raw=('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gather for Windows</title><style>body{margin:0;background:#11161d;color:#f4f4f1;font:17px/1.6 "Segoe UI",sans-serif}main{max-width:680px;margin:8vh auto;padding:24px}h1{font-size:36px;letter-spacing:-.03em;line-height:1.2}a{color:#ffad96}a.download{display:inline-block;background:#ffad96;color:#13171d;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:600}small{display:block;color:#bdc5d1;overflow-wrap:anywhere}details{margin-top:32px}summary{cursor:pointer}</style>

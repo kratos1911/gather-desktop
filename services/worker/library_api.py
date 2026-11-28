@@ -22,6 +22,7 @@ from services.worker.pdf_processing import validate_bytes as validate_pdf_bytes
 from services.worker.docx_processing import MEDIA as DOCX_MEDIA, validate_bytes as validate_docx_bytes, ERRORS as DOCX_ERRORS
 from services.worker.image_processing import MEDIA as IMAGE_MEDIA, validate_bytes as validate_image_bytes, ERRORS as IMAGE_ERRORS
 from services.worker.upload_limits import REQUEST_BYTES
+from services.worker.trial_distribution import PUBLIC_PATHS
 
 ROUTES = {
     '/v1/import': ({'request_id', 'title', 'media', 'content_base64'}, {'source_id','confirm_cloud_storage'}),
@@ -143,7 +144,7 @@ class LibraryAPI:
             await send({'type':'http.response.body', 'body':raw})
 
         path = scope.get('path')
-        if self.public_trial and path in ('/','/download/Gather-Setup.exe'):
+        if self.public_trial and path in PUBLIC_PATHS:
             from services.worker.trial_distribution import serve_download
             if scope['method']=='GET' and not scope.get('query_string'):
                 scope.get('gather.body_complete',lambda:None)()
