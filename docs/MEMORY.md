@@ -57,6 +57,9 @@ limits and a 24-hour access window. Extension requests require operator
 approval. Public trial users can reset their password by email. Distribution
 and verification are tracked in [PUBLIC_TRIAL](PUBLIC_TRIAL.md).
 
+Gather 0.1.1 is the first signed updater release. Existing Windows users
+install it once to enable in-app updates for later releases.
+
 The production recruiter performance release adds owned keyword search,
 faster processing status checks, original revalidation, and separate read
 capacity. The hosted comparison used two generated accounts and PDFs.

@@ -9,7 +9,9 @@ Built Gather 0.1.1 with the verification toast above sign-in and a Windows
 update action backed by Tauri signature verification. Passed 99 desktop
 tests and 19 packaged API checks. Verified the installer signature and
 confirmed that changing one byte caused verification to fail. The bundled
-update feed matched the installer. Hosted publication requires approval.
+update feed matched the installer. Published 0.1.1 on Gather’s existing
+service and verified the live version, signature, and downloaded installer.
+The first live in-app upgrade can be tested when a newer version is published.
 
 ## 28 November 2026 — Recruiter performance
 
