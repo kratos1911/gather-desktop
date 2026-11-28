@@ -126,6 +126,61 @@ async function login() {
 }
 
 describe("unified authenticated library (synthetic HTTP fixtures)", () => {
+  it.each([false, true])(
+    "renders the same Orchard hit with keyword support %s",
+    async (keywords) => {
+      const send = vi.fn<typeof fetch>();
+      let releaseModel!: (response: Response) => void;
+      const model = new Promise<Response>((resolve) => {
+        releaseModel = resolve;
+      });
+      const result = {
+        ...(await results().json()),
+        version: "search-previews-v1",
+      };
+      send.mockImplementation(async (url) => {
+        const route = new URL(String(url)).pathname;
+        if (route === "/v1/list")
+          return reply({
+            items: [source],
+            next_cursor: null,
+            search_previews_enabled: true,
+            keyword_search_enabled: keywords,
+          });
+        if (route === "/v1/search-keywords") return reply(result);
+        if (route === "/v1/search-previews") return model;
+        throw new Error("Unexpected fixture request");
+      });
+      setup(send);
+      render(<Library />);
+      await login();
+      fireEvent.change(screen.getByLabelText("Search your library"), {
+        target: { value: "Orchard" },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Search saved files" }),
+      );
+      if (keywords) {
+        await screen.findByRole("list", { name: "Search results" });
+        expect(
+          send.mock.calls.some(([url]) =>
+            String(url).endsWith("/search-previews"),
+          ),
+        ).toBe(false);
+      } else {
+        expect(
+          screen.queryByRole("list", { name: "Search results" }),
+        ).toBeNull();
+        releaseModel(reply(result));
+        await screen.findByRole("list", { name: "Search results" });
+      }
+      expect(
+        within(screen.getByRole("list", { name: "Search results" })).getByText(
+          "notes.md",
+        ),
+      ).toBeTruthy();
+    },
+  );
   it("shows only sign-in and branding before authentication without library requests", () => {
     const send = vi.fn<typeof fetch>();
     setup(send);

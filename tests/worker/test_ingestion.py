@@ -4,7 +4,7 @@ import threading
 import unittest
 from unittest.mock import Mock, MagicMock
 
-from services.worker.ingestion import (submit, run_once, Lease, RuntimeProvider,
+from services.worker.ingestion import (AdmittedExtractions, parser_version, submit, run_once, Lease, RuntimeProvider,
     MODEL, REVISION, DIMENSIONS, VERSION, PARSER_VERSION)
 from services.worker.ingestion_repository import PostgresRepository, RepositoryError
 from services.inference.runtime import InferenceError
@@ -40,6 +40,20 @@ class MemoryRepository:
 
 
 class IngestionTests(unittest.TestCase):
+    def test_admitted_extraction_is_owned_job_version_and_digest_bound(self):
+        cache = AdmittedExtractions()
+        raw = b'PDF fixture'
+        receipt = {'job_id': 'job', 'version_id': 'version'}
+        parsed = {'source_sha256': hashlib.sha256(raw).hexdigest()}
+        job = dict(id='job', version_id='version', owner_id='owner',
+                   parser_version=parser_version('application/pdf'))
+        cache.remember('owner', receipt, 'application/pdf', parsed)
+        self.assertIsNone(cache.take(dict(job, owner_id='different'), raw))
+        self.assertIsNone(cache.take(dict(job, version_id='different'), raw))
+        self.assertIsNone(cache.take(job, b'replaced input'))
+        cache.remember('owner', receipt, 'application/pdf', parsed)
+        self.assertEqual(cache.take(job, raw), parsed)
+        self.assertIsNone(cache.take(job, raw))
     def test_staging_failure_has_safe_reason_and_never_embeds_or_publishes(self):
         repo = MemoryRepository()
         original = repo.call

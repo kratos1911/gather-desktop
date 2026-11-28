@@ -945,3 +945,9 @@ writes. Confirm email before admitting trial users. See [public trial](PUBLIC_TR
 28 November: give confirmed recruiter accounts 24 hours from first Library
 sign-in. A pending extension needs a dated, operator-only approval and starts
 a new 24-hour window. Keep expiry separate from account and document deletion.
+
+28 November: serve exact keyword matches from the current owned publication
+before invoking semantic search. Give quick reads a bounded slot so a slow
+search can coexist with another user's read. Reuse verified file bytes only
+after a fresh publication check and keep extraction reuse scoped to one
+process and the exact admitted job.

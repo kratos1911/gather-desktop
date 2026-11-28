@@ -12,7 +12,7 @@ import time
 from urllib.parse import urlsplit
 
 from services.worker.service_transport import (
-    MAX_REQUEST, MAX_RESPONSE, ROOT, TransportError, _SLOT, origin, strict_json,
+    MAX_REQUEST, MAX_RESPONSE, ROOT, TransportError, SESSION_SLOTS, origin, strict_json,
 )
 
 SEARCH_PATHS = frozenset('/rest/v1/rpc/'+name for name in (
@@ -86,7 +86,7 @@ class SearchHTTP:
         deadline = time.monotonic() + timeout
         if self.cancel is not None and self.cancel.is_set():
             raise TransportError('cancelled')
-        if not _SLOT.acquire(blocking=False):
+        if not SESSION_SLOTS.acquire(blocking=False):
             raise TransportError('busy')
         try:
             if self.process is None:
@@ -135,7 +135,7 @@ class SearchHTTP:
                 raise
             raise TransportError('service_unavailable') from None
         finally:
-            _SLOT.release()
+            SESSION_SLOTS.release()
 
 
 def exchange_http(connection, path, body, headers):

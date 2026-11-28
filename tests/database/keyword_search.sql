@@ -75,6 +75,22 @@ select pg_temp.assert_true(
    where r->>'source_id'=:'second_sid'),
   'late keyword preview is bounded and retains exact Unicode offsets');
 select pg_temp.expect_error(format('select public.search_published_previews(%L,%L,%L,%L,256,21)','cedar',:'vector','synthetic','v1'),'22023','preview candidate cap enforced');
+select public.search_published_previews('CEDAR',null,'synthetic','v1',256) as fast \gset
+select pg_temp.assert_true(jsonb_array_length(:'fast'::jsonb->'semantic')=0
+  and jsonb_array_length(:'fast'::jsonb->'keywords')=2
+  and (select bool_and(r->>'source_id' in (:'own_sid',:'second_sid') and position('Cedar' in r->>'body')>0)
+       from jsonb_array_elements(:'fast'::jsonb->'keywords') r),
+  'keyword previews require no vector and return only owned current citations');
+select pg_temp.assert_true(jsonb_array_length(public.search_published_previews('cedars',null,'synthetic','v1',256)->'keywords')=0
+  and jsonb_array_length(public.search_published_previews('the',null,'synthetic','v1',256)->'keywords')=0
+  and jsonb_array_length(public.search_published_previews('Cedar archive',null,'synthetic','v1',256)->'keywords')=1,
+  'fast search distinguishes phrases, stop words and adjacent but different terms');
+select pg_temp.assert_true(jsonb_array_length(public.search_published_previews('Keyword fixture',null,'synthetic','v1',256)->'keywords')=2,
+  'title matches can show a cited passage without a model call');
+select pg_temp.assert_true(public.published_original_identity(:'own_sid',:'own_vid')->>'source_sha256' =
+  public.read_published_original(:'own_sid',:'own_vid')->>'source_sha256'
+  and public.published_original_identity(:'foreign_sid',:'foreign_vid') is null,
+  'lightweight original revalidation supplies only owned publication metadata');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000702',true);
 select pg_temp.assert_true((select count(*)=1 and bool_and(source_id=:'foreign_sid'::uuid) from public.search_published_keywords('cedar',:'vector','synthetic','v1',256)),'second owner independently scoped');
 select set_config('request.jwt.claim.sub','',true);
@@ -105,4 +121,8 @@ select pg_temp.assert_true(jsonb_array_length(public.search_published_previews('
 select pg_temp.assert_true(public.read_published_original(:'second_sid',:'second_vid') is null
   and not exists(select 1 from public.list_library_file_previews() where source_id=:'second_sid'::uuid),
   'deletion hides the original and the library excerpt immediately');
+select pg_temp.assert_true(public.published_original_identity(:'own_sid',:'own_vid') is null
+    and public.published_original_identity(:'second_sid',:'second_vid') is null
+    and jsonb_array_length(public.search_published_previews('cedar',null,'synthetic','v1',256)->'keywords')=0,
+    'revalidation and fast search reject superseded or deleted publications');
 rollback;

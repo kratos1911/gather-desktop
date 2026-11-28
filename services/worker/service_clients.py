@@ -7,7 +7,7 @@ from uuid import UUID
 
 from services.inference.runtime import validate_request, InferenceError
 from services.worker.service_transport import (
-    TransportError, credential, origin, request_json, strict_json,
+    TransportError, SESSION_SLOTS, credential, origin, request_json, strict_json,
 )
 from services.worker.model_availability import ModelServiceError, transport_failure
 from services.worker.search_http import SearchHTTP, SEARCH_PATHS
@@ -96,6 +96,7 @@ class SessionClient:
             '/rest/v1/rpc/read_published_image': ('POST', {'p_source','p_version'}),
             '/rest/v1/rpc/read_published_image_original': ('POST', {'p_source','p_version'}),
             '/rest/v1/rpc/read_published_original': ('POST', {'p_source','p_version'}),
+            '/rest/v1/rpc/published_original_identity': ('POST', {'p_source','p_version'}),
             '/rest/v1/rpc/read_published_pdf': ('POST', {'p_source','p_version'}),
             '/rest/v1/rpc/source_processing_status': ('POST', {'p_source'}),
             '/rest/v1/rpc/source_processing_status_with_recovery': ('POST', {'p_source'}),
@@ -122,7 +123,7 @@ class SessionClient:
             result = scope['http'].request(path, payload)
         else:
             result = request_json(self._base, path, self._headers, payload,
-                                  timeout=5, cancel=self._cancel)
+                                  timeout=5, cancel=self._cancel, slot=SESSION_SLOTS)
         self._search_binding()
         if path == '/auth/v1/user' and scope is not None:
             # Retain only a canonical verified user ID, never Auth profile data.

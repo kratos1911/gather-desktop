@@ -74,7 +74,9 @@ export type SourcePage = {
   docx_enabled?: boolean;
   image_enabled?: boolean;
   search_previews_enabled?: boolean;
+  keyword_search_enabled?: boolean;
   original_open_enabled?: boolean;
+  original_revalidation_enabled?: boolean;
 };
 export type SearchWindow = {
   source_id: string;
@@ -392,6 +394,11 @@ export class LibraryClient {
   private readonly send: typeof fetch;
   private token: string | null = null;
   private generation = 0;
+  private cachedOriginal: {
+    key: string;
+    digest: string;
+    file: SavedOriginal;
+  } | null = null;
   private active: AbortController | null = null;
   private prepared = new WeakMap<PreparedImport, number>();
 
@@ -429,6 +436,7 @@ export class LibraryClient {
     )
       throw new LibraryClientError("invalid_session");
     this.active?.abort();
+    this.cachedOriginal = null;
     this.generation++;
     this.prepared = new WeakMap();
     this.token = token;
@@ -693,8 +701,12 @@ export class LibraryClient {
         typeof result.image_enabled !== "boolean") ||
       (result.search_previews_enabled !== undefined &&
         typeof result.search_previews_enabled !== "boolean") ||
+      (result.keyword_search_enabled !== undefined &&
+        typeof result.keyword_search_enabled !== "boolean") ||
       (result.original_open_enabled !== undefined &&
-        typeof result.original_open_enabled !== "boolean")
+        typeof result.original_open_enabled !== "boolean") ||
+      (result.original_revalidation_enabled !== undefined &&
+        typeof result.original_revalidation_enabled !== "boolean")
     )
       throw new LibraryClientError("invalid_response");
     return {
@@ -713,6 +725,14 @@ export class LibraryClient {
       ...(result.search_previews_enabled === undefined
         ? {}
         : { search_previews_enabled: result.search_previews_enabled }),
+      ...(result.keyword_search_enabled === undefined
+        ? {}
+        : { keyword_search_enabled: result.keyword_search_enabled }),
+      ...(result.original_revalidation_enabled === undefined
+        ? {}
+        : {
+            original_revalidation_enabled: result.original_revalidation_enabled,
+          }),
       ...(result.original_open_enabled === undefined
         ? {}
         : { original_open_enabled: result.original_open_enabled }),
@@ -723,12 +743,14 @@ export class LibraryClient {
     query: string,
     signal?: AbortSignal,
     compact = false,
+    keywords = false,
   ): Promise<SearchResult> {
+    compact = compact || keywords;
     if (!query.trim() || encoder.encode(query).length > 8192)
       throw new LibraryClientError("invalid_query");
     const result = record(
       await this.request(
-        compact ? "search-previews" : "search",
+        keywords ? "search-keywords" : compact ? "search-previews" : "search",
         { query, limit: 20 },
         signal,
       ),
@@ -819,23 +841,41 @@ export class LibraryClient {
     sourceId: string,
     versionId: string,
     signal?: AbortSignal,
+    revalidate = false,
   ): Promise<SavedOriginal | null> {
     const generation = this.generation;
+    const key = `${id(sourceId)}/${id(versionId)}`;
+    const cached =
+      revalidate && this.cachedOriginal?.key === key
+        ? this.cachedOriginal
+        : null;
     const reply = await this.request(
       "open-original",
-      { source_id: id(sourceId), version_id: id(versionId) },
+      {
+        source_id: sourceId,
+        version_id: versionId,
+        ...(cached ? { known_sha256: cached.digest } : {}),
+      },
       signal,
     );
-    if (reply === null) return null;
+    if (reply === null) {
+      if (cached) this.cachedOriginal = null;
+      return null;
+    }
     const value = record(reply);
     const title = text(value.title);
+    if (!title.trim() || Array.from(title).length > 500)
+      throw new LibraryClientError("invalid_response");
+    if (value.unchanged === true) {
+      if (!cached || cached.digest !== value.source_sha256)
+        throw new LibraryClientError("invalid_response");
+      return { ...cached.file, title, bytes: cached.file.bytes.slice() };
+    }
     const media = text(value.media_type) as DocumentMedia;
     const encoded = text(value.content_base64);
     if (
       value.source_id !== sourceId ||
       value.version_id !== versionId ||
-      !title.trim() ||
-      Array.from(title).length > 500 ||
       ![
         "text/plain",
         "text/markdown",
@@ -862,7 +902,14 @@ export class LibraryClient {
       ) !== value.source_sha256
     )
       throw new LibraryClientError("invalid_response");
-    return { title, media, bytes };
+    const file = { title, media, bytes };
+    if (revalidate)
+      this.cachedOriginal = {
+        key,
+        digest: hash(value.source_sha256),
+        file: { ...file, bytes: bytes.slice() },
+      };
+    return file;
   }
 
   async open(
@@ -1001,6 +1048,8 @@ export class LibraryClient {
     );
     if (typeof value !== "boolean")
       throw new LibraryClientError("invalid_response");
+    if (value && this.cachedOriginal?.key.startsWith(`${sourceId}/`))
+      this.cachedOriginal = null;
     return value;
   }
 
@@ -1054,7 +1103,11 @@ export class LibraryClient {
         timedOut = true;
         controller.abort();
       },
-      route === "search" || route === "search-previews" ? 95000 : 30000,
+      route === "search" || route === "search-previews"
+        ? 95000
+        : route === "search-keywords"
+          ? 5000
+          : 30000,
     );
     const abort = () => controller.abort();
     signal?.addEventListener("abort", abort, { once: true });

@@ -7,7 +7,7 @@ it must never be supplied by a desktop request. Hosted DB composition is separat
 from uuid import UUID
 
 from services.worker.ingestion import submit
-from services.worker.search import search, SearchError
+from services.worker.search import keyword_previews, search, SearchError
 from services.worker.service_clients import SessionClient
 from services.worker.service_transport import TransportError
 from services.worker.source_listing import parameters, page
@@ -27,11 +27,13 @@ def identifier(value):
 
 
 class LibrarySession:
-    def __init__(self, api, admission_factory, provider, *, query_cache=None, search_prepare=None, hybrid_search=False):
+    def __init__(self, api, admission_factory, provider, *, query_cache=None, search_prepare=None,
+                 hybrid_search=False, admitted_extractions=None):
         if not isinstance(api, SessionClient) or not callable(admission_factory):
             raise ValueError('invalid_library_configuration')
         self._api, self._admission, self._provider = api, admission_factory, provider
         self._query_cache = query_cache
+        self._admitted_extractions = admitted_extractions
         if (search_prepare is not None and not callable(search_prepare)) or type(hybrid_search) is not bool:
             raise ValueError('invalid_library_configuration')
         self._search_prepare, self._hybrid_search = search_prepare, hybrid_search
@@ -57,8 +59,11 @@ class LibrarySession:
         document=self._validate_import_scope(original,media,confirm_cloud_storage)
         try:
             # No owner parameter exists on the user-facing method.
-            return submit(self._admission(owner), request_id=request_id, title=title,
+            receipt = submit(self._admission(owner), request_id=request_id, title=title,
                           original=original, media=media, source_id=source_id,document=document)
+            if self._admitted_extractions is not None:
+                self._admitted_extractions.remember(owner, receipt, media, document)
+            return receipt
         except RepositoryError as error:
             if error.code in ('trial_storage_exhausted','source_quota_exceeded'):
                 raise LibraryError(error.code) from None
@@ -68,6 +73,13 @@ class LibrarySession:
 
     def search_previews(self, query, *, limit=20, cancel=None):
         return self.search(query, limit=limit, cancel=cancel, compact=True)
+
+    def search_keywords(self, query, *, limit=20):
+        self._owner()
+        try:
+            return keyword_previews(query, limit, self._api)
+        except Exception:
+            raise LibraryError('search_failed') from None
 
     def search(self, query, *, limit=20, cancel=None, compact=False, timing=None):
         try:
@@ -136,8 +148,15 @@ class LibrarySession:
                 enrich_published(self._api,source_id,version_id,documents))
         except Exception: raise LibraryError('library_operation_failed') from None
 
-    def open_original(self, source_id, version_id):
-        original = self._rpc('read_published_original', {'p_source': source_id, 'p_version': version_id})
+    def open_original(self, source_id, version_id, known_sha256=None):
+        payload = {'p_source': source_id, 'p_version': version_id}
+        if known_sha256 is not None:
+            identity = self._rpc('published_original_identity', payload)
+            if identity is None:
+                return None
+            if identity.get('source_sha256') == known_sha256:
+                return {'unchanged': True, 'source_sha256': known_sha256, 'title': identity['title']}
+        original = self._rpc('read_published_original', payload)
         try:
             return checked_original(source_id, version_id, original)
         except Exception:

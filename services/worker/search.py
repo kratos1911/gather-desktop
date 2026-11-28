@@ -120,6 +120,18 @@ def _preview_response(batch, limit, query):
             'utf8_bytes': sum(len(item['text'].encode('utf-8')) for item in windows)}
 
 
+def keyword_previews(query, limit, api):
+    if type(query) is not str or not query.strip() or len(query.encode('utf-8')) > 8192:
+        raise ValueError('invalid_query')
+    if type(limit) is not int or not 1 <= limit <= 20:
+        raise ValueError('invalid_query')
+    batch = api('POST', '/rest/v1/rpc/search_published_previews', {
+        'p_text': query, 'p_query': None, 'p_model': MODEL, 'p_revision': REVISION,
+        'p_dimensions': DIMENSIONS, 'p_limit': limit,
+    })
+    return _preview_response(batch, limit, query)
+
+
 def search(query, *, api, provider, limit=20, cancel=None, query_cache=None, hybrid=False, compact=False,
            timing=None):
     """Owned metadata preflight, at most one embedding/ranking and five reads.

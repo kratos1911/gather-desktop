@@ -18,12 +18,13 @@ class WorkerStartError(Exception):
 
 
 class WorkerRun:
-    def __init__(self, repository, provider, *, record_timings=False):
+    def __init__(self, repository, provider, *, record_timings=False, admitted_extractions=None):
         if type(record_timings) is not bool:raise ValueError('invalid_timing_mode')
         self.repository, self.provider = repository, provider
         self.cancel = threading.Event()
         self._slot = threading.BoundedSemaphore(1)
         self.record_timings=record_timings
+        self.admitted_extractions=admitted_extractions
 
     def stop(self):
         self.cancel.set()
@@ -47,6 +48,8 @@ class WorkerRun:
                         try:
                             options={'cancel':self.cancel}
                             if clock is not None:options['timing']=clock
+                            if self.admitted_extractions is not None:
+                                options['admitted_extractions'] = self.admitted_extractions
                             result = run_once(self.repository, self.provider, **options)
                         finally:
                             if callable(getattr(type(self.provider),'close_preparation',None)):

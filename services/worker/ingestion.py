@@ -7,6 +7,8 @@ import base64
 import json
 import threading
 import time
+from collections import OrderedDict
+from hashlib import sha256
 from uuid import UUID
 
 from services.inference.chunking import chunk_document, VERSION, MAX_TOKENS
@@ -23,6 +25,32 @@ from services.worker.image_processing import (MEDIA as IMAGE_MEDIA, PARSER_VERSI
 
 MAX_JOB_REQUESTS = 16  # Preserve the embedding client's default request budget.
 MAX_JOB_TOKENS = MAX_JOB_REQUESTS * MAX_TOKENS
+
+
+class AdmittedExtractions:
+    """Small, one-use process cache for validated binary-file extractions."""
+
+    def __init__(self):
+        self._entries = OrderedDict()
+        self._lock = threading.Lock()
+
+    def remember(self, owner, receipt, media, document):
+        if document is None or media not in ('application/pdf', DOCX_MEDIA, *IMAGE_MEDIA):
+            return
+        key = (owner, receipt['job_id'], receipt['version_id'], parser_version(media))
+        with self._lock:
+            self._entries[key] = document
+            self._entries.move_to_end(key)
+            if len(self._entries) > 4:
+                self._entries.popitem(last=False)
+
+    def take(self, job, raw):
+        key = (job['owner_id'], job['id'], job['version_id'], job['parser_version'])
+        with self._lock:
+            document = self._entries.pop(key, None)
+        if document is not None and document['source_sha256'] == sha256(raw).hexdigest():
+            return document
+        return None
 
 
 class ProviderFailure(EmbeddingError):
@@ -154,7 +182,7 @@ class Lease:
             self.thread.join(wait)  # Includes the explicitly selected repository bound.
 
 
-def run_once(repository, provider, *, cancel=None, timing=None):
+def run_once(repository, provider, *, cancel=None, timing=None, admitted_extractions=None):
     """Provider supplies count_tokens(text), infer(request, cancel=event).
 
     The tokenizer must match the pinned Qwen revision. An already-started Runtime
@@ -187,7 +215,9 @@ def run_once(repository, provider, *, cancel=None, timing=None):
             stage('read_original')
             raw = bytes.fromhex(repository.call('read_job_original', *args))
             stage('parse_original')
-            document = parse(raw, job['media_type'],cancel=lease.cancelled)
+            document = admitted_extractions.take(job, raw) if admitted_extractions is not None else None
+            if document is None:
+                document = parse(raw, job['media_type'], cancel=lease.cancelled)
             if len(raw) != job['input_bytes'] or document['source_sha256'] != job['content_sha256']:
                 raise ValueError('invalid_input')
 

@@ -7,6 +7,7 @@ import asyncio
 import base64
 import binascii
 import json
+import re
 import sys
 import threading
 import time
@@ -26,9 +27,10 @@ ROUTES = {
     '/v1/import': ({'request_id', 'title', 'media', 'content_base64'}, {'source_id','confirm_cloud_storage'}),
     '/v1/search': ({'query'}, {'limit'}),
     '/v1/search-previews': ({'query'}, {'limit'}),
+    '/v1/search-keywords': ({'query'}, {'limit'}),
     '/v1/status': ({'source_id'}, set()),
     '/v1/open': ({'source_id', 'version_id'}, set()),
-    '/v1/open-original': ({'source_id', 'version_id'}, set()),
+    '/v1/open-original': ({'source_id', 'version_id'}, {'known_sha256'}),
     '/v1/delete': ({'source_id'}, set()),
     '/v1/list': (set(), {'limit','cursor'}),
     '/v1/model-status': (set(), set()),
@@ -36,6 +38,8 @@ ROUTES = {
     '/v1/cleanup': ({'source_id'}, set()),
 }
 SEARCH_ROUTES = ('/v1/search','/v1/search-previews')
+PREVIEW_ROUTES = ('/v1/search-previews', '/v1/search-keywords')
+READ_ROUTES = frozenset(('/v1/list', '/v1/status', '/v1/open', '/v1/open-original', '/v1/search-keywords'))
 
 
 def validate(path, value):
@@ -63,7 +67,10 @@ def validate(path, value):
         elif value['media']=='application/pdf': validate_pdf_bytes(raw)
         else: parse(raw, value['media'])
         value['original'] = raw
-    if path in SEARCH_ROUTES:
+    if 'known_sha256' in value and (type(value['known_sha256']) is not str
+            or not re.fullmatch('[0-9a-f]{64}', value['known_sha256'])):
+        raise ValueError()
+    if path in (*SEARCH_ROUTES, '/v1/search-keywords'):
         if (not isinstance(value['query'], str) or not value['query'].strip()
                 or len(value['query'].encode('utf-8')) > 8192
                 or type(value.get('limit', 20)) is not int
@@ -73,7 +80,7 @@ def validate(path, value):
 
 
 class LibraryAPI:
-    """Single-flight HTTP; trusted composition may attach a separate dispatcher."""
+    """Bounded read and work admission with an optional background dispatcher."""
     def __init__(self, session_factory, *, dispatcher=None, search_previews=False, file_previews=False,public_trial=False):
         if not callable(session_factory) or type(search_previews) is not bool or type(file_previews) is not bool:
             raise ValueError('invalid_configuration')
@@ -85,6 +92,7 @@ class LibraryAPI:
         self.max_request_bytes=REQUEST_BYTES if public_trial else MAX_REQUEST_BYTES
         self.max_response_bytes=4*1024*1024 if public_trial else MAX_RESPONSE_BYTES
         self.slot = threading.BoundedSemaphore(1)
+        self.read_slot = threading.BoundedSemaphore(1)
         self.stopping = threading.Event()
         self._active = set()
         self._operations = set()
@@ -159,7 +167,7 @@ class LibraryAPI:
             return
         if self.stopping.is_set():
             return await reply(503, {'error':'server_stopping'})
-        if (path not in ROUTES or (path == '/v1/search-previews' and not self.search_previews)
+        if (path not in ROUTES or (path in PREVIEW_ROUTES and not self.search_previews)
                 or (path == '/v1/open-original' and not self.file_previews)):
             return await reply(404, {'error':'not_found'})
         if scope['method'] != 'POST':
@@ -190,7 +198,8 @@ class LibraryAPI:
             expected = int(lengths[0])
         except (ValueError, TypeError, RecursionError):
             return await reply(400, {'error':'invalid_request'})
-        if not self.slot.acquire(blocking=False):
+        slot = self.read_slot if path in READ_ROUTES else self.slot
+        if not slot.acquire(blocking=False):
             return await reply(429, {'error':'busy'})
         cancel = threading.Event()
         self._active.add(cancel)
@@ -227,6 +236,7 @@ class LibraryAPI:
                     raise LibraryError('cancelled')
                 method = getattr(session, {'/v1/import':'import_text','/v1/list':'list_sources',
                     '/v1/model-status':'model_status','/v1/search-previews':'search_previews',
+                    '/v1/search-keywords':'search_keywords',
                     '/v1/open-original':'open_original'}.get(path, path[4:]))
                 if path in (*SEARCH_ROUTES,'/v1/model-status'):
                     return method(**value, cancel=cancel)
@@ -244,7 +254,7 @@ class LibraryAPI:
             watcher = asyncio.create_task(disconnected())
             # Search alone may spend 60s in the existing startup gate, followed
             # by its existing 30s operation allowance. Inference stays at 15s.
-            operation_timeout = 90 if path in SEARCH_ROUTES else 30
+            operation_timeout = 90 if path in SEARCH_ROUTES else 5 if path == '/v1/search-keywords' else 30
             done, _ = await asyncio.wait([operation, watcher], timeout=operation_timeout,
                                          return_when=asyncio.FIRST_COMPLETED)
             if watcher in done:
@@ -279,9 +289,9 @@ class LibraryAPI:
             except Exception:
                 return await reply(503, {'error':'operation_failed'})
             if path == '/v1/list' and self.search_previews:
-                result = dict(result, search_previews_enabled=True)
+                result = dict(result, search_previews_enabled=True, keyword_search_enabled=True)
             if path == '/v1/list' and self.file_previews:
-                result = dict(result, original_open_enabled=True)
+                result = dict(result, original_open_enabled=True, original_revalidation_enabled=True)
             await reply(202 if path == '/v1/import' else 200, result)
         finally:
             cancel.set()
@@ -295,11 +305,11 @@ class LibraryAPI:
                     self._active.discard(cancel)
                     if not task.cancelled():
                         task.exception()
-                    self.slot.release()
+                    slot.release()
                 operation.add_done_callback(release)
             else:
                 self._active.discard(cancel)
-                self.slot.release()
+                slot.release()
 
 
 

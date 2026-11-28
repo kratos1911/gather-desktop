@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock
 
-from services.worker.search import SearchError, search
+from services.worker.search import SearchError, keyword_previews, search
 from tests.worker.test_search import Provider, Session
 
 
@@ -35,6 +35,19 @@ class SearchPreviewTests(unittest.TestCase):
         self.assertEqual(hit['text'], self.batch['keywords'][0]['body'])
         self.assertEqual(result['utf8_bytes'], len(hit['text'].encode('utf-8')))
         self.assertNotIn('owner_id', hit)
+
+    def test_keyword_previews_preserve_citations_across_file_formats(self):
+        from services.worker.docx_processing import MEDIA as DOCX_MEDIA
+        for media, citation in (('application/pdf', 'pages'),
+                                (DOCX_MEDIA, 'paragraphs'), ('image/png', 'ocr_regions')):
+            with self.subTest(media=media):
+                first = dict(self.batch['keywords'][0], media_type=media, locations=[2], similarity=0)
+                self.batch = {'semantic': [], 'keywords': [first]}
+                result = keyword_previews('cedar', 12, self.api)
+                self.assertEqual(result['windows'][0][citation], [2])
+                self.assertIsNone(self.session.calls[-1][2]['p_query'])
+                self.assertEqual(result['windows'][0]['similarity'], 0)
+        self.assertEqual(self.provider.calls, [])
 
     def test_invalid_citation_does_not_return_a_partial_response(self):
         self.batch['keywords'][0]['locations'] = [2, 2]

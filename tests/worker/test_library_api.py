@@ -65,6 +65,30 @@ class APITests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('cancel', self.session.search_previews.call_args.kwargs)
         self.session.search.assert_not_called()
 
+    async def test_owned_reads_can_finish_while_another_account_waits_for_search(self):
+        started, finish = threading.Event(), threading.Event()
+        self.session.search.side_effect = lambda **kwargs: (
+            started.set(), finish.wait(2), {'windows': []})[-1]
+        self.session.search_keywords.return_value = {'windows': []}
+        self.app = LibraryAPI(self.factory, search_previews=True)
+        searching = asyncio.create_task(self.request('/v1/search', {'query': 'archive queue'}))
+        try:
+            self.assertTrue(await asyncio.to_thread(started.wait, 1))
+            raw = b'{"query":"Cedar"}'
+            result = await self.request('/v1/search-keywords', raw=raw, headers=[
+                (b'authorization', b'Bearer other-synthetic-token'),
+                (b'content-type', b'application/json'),
+                (b'content-length', str(len(raw)).encode()),
+            ])
+            self.assertEqual(result[0]['status'], 200)
+            self.assertFalse(searching.done())
+            self.assertEqual(self.factory.call_args.args[0], 'other-synthetic-token')
+            self.session.search.assert_called_once()
+            self.assertEqual((await self.request('/v1/search', {'query': 'new work'}))[0]['status'], 429)
+        finally:
+            finish.set()
+            await searching
+
     async def test_listing_rejects_invalid_cursor_limits_and_owner_before_work(self):
         for value in ({'owner':ID},{'limit':True},{'limit':21},{'cursor':'x'*257},{'cursor':'not-json'}):
             self.assertEqual((await self.request('/v1/list',value=value))[0]['status'],400)

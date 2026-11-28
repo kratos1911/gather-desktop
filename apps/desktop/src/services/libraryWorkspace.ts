@@ -22,6 +22,11 @@ export type LibraryState = Readonly<{
   processing: ProcessingStatus | null;
   results: SearchResult | null;
   searchTiming: Readonly<{ started: number; received: number }> | null;
+  importTiming: Readonly<{
+    started: number;
+    accepted: number;
+    ready?: number;
+  }> | null;
   opened: SourceText | null;
   cleanupSourceId: string | null;
   cleanupSources: string[];
@@ -35,7 +40,9 @@ export type LibraryState = Readonly<{
   docxEnabled: boolean;
   imageEnabled: boolean;
   searchPreviewsEnabled: boolean;
+  keywordSearchEnabled: boolean;
   originalOpenEnabled: boolean;
+  originalRevalidationEnabled: boolean;
 }>;
 const initial = (): LibraryState => ({
   signedIn: false,
@@ -47,6 +54,7 @@ const initial = (): LibraryState => ({
   processing: null,
   results: null,
   searchTiming: null,
+  importTiming: null,
   opened: null,
   cleanupSourceId: null,
   cleanupSources: [],
@@ -60,7 +68,9 @@ const initial = (): LibraryState => ({
   docxEnabled: false,
   imageEnabled: false,
   searchPreviewsEnabled: false,
+  keywordSearchEnabled: false,
   originalOpenEnabled: false,
+  originalRevalidationEnabled: false,
 });
 
 export class LibraryWorkspace {
@@ -153,6 +163,7 @@ export class LibraryWorkspace {
   async retryImport(): Promise<void> {
     const prepared = this.state.pendingImport;
     if (!prepared) throw new LibraryClientError("no_pending_import");
+    const started = performance.now();
     await this.perform(
       (signal) => this.client.importText(prepared, signal),
       (receipt) => {
@@ -161,6 +172,7 @@ export class LibraryWorkspace {
           pendingImport: null,
           imported: receipt,
           processing: null,
+          importTiming: { started, accepted: performance.now() },
         });
       },
       () => {
@@ -233,6 +245,16 @@ export class LibraryWorkspace {
           ) ?? null;
         this.update({
           processing,
+          ...(processing?.state === "ready" &&
+          this.state.importTiming &&
+          this.state.importTiming.ready === undefined
+            ? {
+                importTiming: {
+                  ...this.state.importTiming,
+                  ready: performance.now(),
+                },
+              }
+            : {}),
           // Reuse the owned status read so recovery never uses an older
           // attempt from the initial library page. Ready still reloads the
           // publication metadata instead of guessing its active version.
@@ -313,6 +335,13 @@ export class LibraryWorkspace {
     const deadline = Date.now() + 300000;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      const elapsed = Date.now() - (deadline - 300000);
+      timer = setTimeout(
+        () => void tick(),
+        elapsed < 12000 ? 2500 : elapsed < 45000 ? 5000 : 10000,
+      );
+    };
     const tick = async () => {
       if (
         stopped ||
@@ -323,7 +352,7 @@ export class LibraryWorkspace {
       )
         return;
       if (this.state.busy) {
-        timer = setTimeout(() => void tick(), 10000);
+        schedule();
         return;
       }
       await this.refreshStatus();
@@ -334,8 +363,12 @@ export class LibraryWorkspace {
       )
         return;
       const status = this.state.processing;
+      if (this.state.error === "busy") {
+        schedule();
+        return;
+      }
       if (
-        (this.state.error && this.state.error !== "busy") ||
+        this.state.error ||
         !status ||
         status.state === "ready" ||
         status.state === "failed" ||
@@ -349,7 +382,7 @@ export class LibraryWorkspace {
           status.processing_health !== "scheduled")
       )
         return;
-      timer = setTimeout(() => void tick(), 10000);
+      schedule();
     };
     timer = setTimeout(() => void tick(), 1000);
     return () => {
@@ -403,7 +436,10 @@ export class LibraryWorkspace {
           docxEnabled: page.docx_enabled === true,
           imageEnabled: page.image_enabled === true,
           searchPreviewsEnabled: page.search_previews_enabled === true,
+          keywordSearchEnabled: page.keyword_search_enabled === true,
           originalOpenEnabled: page.original_open_enabled === true,
+          originalRevalidationEnabled:
+            page.original_revalidation_enabled === true,
           ...(pending && pending.job_id !== this.state.imported?.job_id
             ? {
                 imported: {
@@ -413,6 +449,7 @@ export class LibraryWorkspace {
                   automatic_processing: true,
                 },
                 processing: null,
+                importTiming: null,
               }
             : {}),
         });
@@ -425,6 +462,10 @@ export class LibraryWorkspace {
     if (this.state.busy) throw new LibraryClientError("busy");
     if (!this.state.signedIn) throw new LibraryClientError("session_required");
     const started = performance.now();
+    const generation = this.generation;
+    const exactQuery =
+      /^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(query) &&
+      query.trim().split(/\s+/).length <= 3;
     this.update({
       results: null,
       opened: null,
@@ -432,13 +473,55 @@ export class LibraryWorkspace {
       searchTiming: null,
     });
     await this.perform(
-      (signal) =>
-        this.client.search(query, signal, this.state.searchPreviewsEnabled),
+      async (signal) => {
+        let matches: SearchResult | null = null;
+        if (this.state.keywordSearchEnabled && !query.trimEnd().endsWith("?")) {
+          try {
+            matches = await this.client.search(query, signal, true, true);
+          } catch (error) {
+            if (
+              signal.aborted ||
+              (error instanceof LibraryClientError &&
+                [
+                  "authentication_required",
+                  "session_unavailable",
+                  "session_changed",
+                  "trial_access_denied",
+                ].includes(error.code))
+            )
+              throw error;
+          }
+          if (
+            matches?.windows.length &&
+            generation === this.generation &&
+            !signal.aborted
+          ) {
+            this.update({
+              results: matches,
+              searchTiming: { started, received: performance.now() },
+            });
+            if (exactQuery) return matches;
+          }
+        }
+        const results = await this.client.search(
+          query,
+          signal,
+          this.state.searchPreviewsEnabled,
+        );
+        return results.windows.length
+          ? results
+          : matches?.windows.length
+            ? matches
+            : results;
+      },
       (results) =>
         this.update({
           results,
           searching: false,
-          searchTiming: { started, received: performance.now() },
+          searchTiming: this.state.searchTiming ?? {
+            started,
+            received: performance.now(),
+          },
         }),
       () => this.update({ searching: false }),
     );
@@ -470,12 +553,14 @@ export class LibraryWorkspace {
     deliver: (file: SavedOriginal) => Promise<void>,
   ): Promise<boolean> {
     let opened = false;
+    const started = performance.now();
     await this.perform(
       async (signal) => {
         const original = await this.client.original(
           sourceId,
           versionId,
           signal,
+          this.state.originalRevalidationEnabled,
         );
         if (signal.aborted) throw new LibraryClientError("cancelled");
         if (!original) throw new LibraryClientError("source_unavailable");
@@ -483,6 +568,8 @@ export class LibraryWorkspace {
       },
       () => {
         opened = true;
+        performance.clearMeasures("gather-open-original");
+        performance.measure("gather-open-original", { start: started });
       },
     );
     return opened;

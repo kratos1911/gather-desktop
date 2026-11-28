@@ -387,6 +387,7 @@ export default function Library() {
   const search = useRef<HTMLInputElement>(null);
   const auth = useRef<AbortController | null>(null);
   const trialToken = useRef<string | null>(null);
+  const signInStarted = useRef<number | null>(null);
   const epoch = useRef(0);
   const refreshedJob = useRef<string | null>(null);
   const key = import.meta.env.VITE_GATHER_PILOT_PUBLIC_KEY as
@@ -394,6 +395,30 @@ export default function Library() {
   const textFiles =
     connectedPilot || import.meta.env.VITE_GATHER_PILOT_TEXT_FILES === "1";
   const searchTiming = state.results ? state.searchTiming : null;
+  const importTiming = state.importTiming;
+  useLayoutEffect(() => {
+    if (state.libraryStatus !== "ready" || signInStarted.current === null)
+      return;
+    performance.clearMeasures("gather-sign-in-to-library");
+    performance.measure("gather-sign-in-to-library", {
+      start: signInStarted.current,
+    });
+    signInStarted.current = null;
+  }, [state.libraryStatus]);
+  useLayoutEffect(() => {
+    if (!importTiming) return;
+    performance.clearMeasures("gather-upload-to-accepted");
+    performance.measure("gather-upload-to-accepted", {
+      start: importTiming.started,
+      end: importTiming.accepted,
+    });
+    if (importTiming.ready !== undefined) {
+      performance.clearMeasures("gather-upload-to-searchable");
+      performance.measure("gather-upload-to-searchable", {
+        start: importTiming.started,
+      });
+    }
+  }, [importTiming]);
   useLayoutEffect(() => {
     if (!searchTiming || typeof performance.measure !== "function") return;
     const end = performance.now();
@@ -409,6 +434,13 @@ export default function Library() {
       performance.clearMeasures("gather-search-render");
     };
   }, [searchTiming]);
+  useLayoutEffect(() => {
+    if (state.searching || !searchTiming) return;
+    performance.clearMeasures("gather-search-complete");
+    performance.measure("gather-search-complete", {
+      start: searchTiming.started,
+    });
+  }, [state.searching, searchTiming]);
   useEffect(
     () => () => {
       epoch.current++;
@@ -466,6 +498,8 @@ export default function Library() {
     setSigningIn(true);
     setLocalError(null);
     setAuthMessage(null);
+    signInStarted.current =
+      !recovering && !registering ? performance.now() : null;
     try {
       if (publicTrial && recovering) {
         await requestPasswordReset(email, key, controller.signal);
@@ -516,6 +550,14 @@ export default function Library() {
     }
   }
   const clearLibrary = useCallback(() => {
+    signInStarted.current = null;
+    for (const name of [
+      "gather-sign-in-to-library",
+      "gather-upload-to-accepted",
+      "gather-upload-to-searchable",
+      "gather-search-complete",
+    ])
+      performance.clearMeasures(name);
     workspace.setSession(null);
     setPanel(null);
     setDeleting(null);
@@ -744,7 +786,8 @@ export default function Library() {
                   state.busy ||
                   !query.trim() ||
                   knownEmpty ||
-                  state.modelStatus?.state === "model_budget_exhausted"
+                  (!state.keywordSearchEnabled &&
+                    state.modelStatus?.state === "model_budget_exhausted")
                 )
                   return;
                 setSubmitted(query.trim());
@@ -772,7 +815,8 @@ export default function Library() {
                   state.busy ||
                   !query.trim() ||
                   knownEmpty ||
-                  state.modelStatus?.state === "model_budget_exhausted"
+                  (!state.keywordSearchEnabled &&
+                    state.modelStatus?.state === "model_budget_exhausted")
                 }
               >
                 <Icon kind="search" />
@@ -781,8 +825,9 @@ export default function Library() {
             </form>
             {state.searching && (
               <p className="library-search-status" role="status">
-                Searching your library. After idle, the search service can take
-                up to a minute to start.
+                {state.results
+                  ? "Showing keyword matches. Looking for related results…"
+                  : "Searching your library. After idle, the search service can take up to a minute to start."}
               </p>
             )}
             <div className="library-controls">

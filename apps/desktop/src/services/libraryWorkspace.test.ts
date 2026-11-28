@@ -17,6 +17,109 @@ const setup = () => {
   return { workspace, send };
 };
 describe("library workspace (synthetic transport)", () => {
+  it("finishes a short exact search without waiting for an embedding", async () => {
+    const { workspace, send } = setup();
+    send.mockResolvedValueOnce(
+      reply({
+        items: [],
+        next_cursor: null,
+        search_previews_enabled: true,
+        keyword_search_enabled: true,
+      }),
+    );
+    await workspace.loadSources();
+    send.mockResolvedValueOnce(
+      reply({
+        version: "search-previews-v1",
+        utf8_bytes: 5,
+        omitted_sources: [],
+        windows: [
+          {
+            source_id: ID,
+            version_id: ID,
+            source_sha256: "a".repeat(64),
+            title: "Archive note",
+            text: "Cedar",
+            offset_unit: "unicode_code_point",
+            start: 0,
+            end: 5,
+            passage_ids: ["p1"],
+            seed_rank: 1,
+            similarity: 0,
+          },
+        ],
+      }),
+    );
+    await workspace.search("Cedar");
+    expect(workspace.getSnapshot().results?.windows[0]?.text).toBe("Cedar");
+    expect(workspace.getSnapshot().searching).toBe(false);
+    expect(
+      send.mock.calls.map(([url]) => new URL(String(url)).pathname),
+    ).toEqual(["/v1/list", "/v1/search-keywords"]);
+  });
+
+  it("runs semantic search when a keyword query has no exact result", async () => {
+    const { workspace, send } = setup();
+    send.mockResolvedValueOnce(
+      reply({
+        items: [],
+        next_cursor: null,
+        search_previews_enabled: true,
+        keyword_search_enabled: true,
+      }),
+    );
+    await workspace.loadSources();
+    const empty = () =>
+      reply({
+        version: "search-previews-v1",
+        windows: [],
+        omitted_sources: [],
+        utf8_bytes: 0,
+      });
+    send.mockResolvedValueOnce(empty()).mockResolvedValueOnce(empty());
+    await workspace.search("Where to send archival requests");
+    expect(workspace.getSnapshot().results?.windows).toEqual([]);
+    expect(
+      send.mock.calls.map(([url]) => new URL(String(url)).pathname),
+    ).toEqual(["/v1/list", "/v1/search-keywords", "/v1/search-previews"]);
+  });
+
+  it("revalidates cached originals and clears the copy on account change", async () => {
+    const send = vi.fn<typeof fetch>();
+    const client = new LibraryClient("https://library.example.invalid", {
+      fetch: send,
+    });
+    const digest =
+      "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+    const original = {
+      source_id: ID,
+      version_id: ID,
+      title: "Note",
+      media_type: "text/plain",
+      source_sha256: digest,
+      content_base64: "aGVsbG8=",
+    };
+    client.setSession("first-account");
+    send
+      .mockResolvedValueOnce(reply(original))
+      .mockResolvedValueOnce(
+        reply({ unchanged: true, source_sha256: digest, title: "Renamed" }),
+      )
+      .mockResolvedValueOnce(reply(null));
+    const first = await client.original(ID, ID, undefined, true);
+    first?.bytes.fill(0);
+    const second = await client.original(ID, ID, undefined, true);
+    expect(new TextDecoder().decode(second?.bytes)).toBe("hello");
+    expect(second?.title).toBe("Renamed");
+    expect(JSON.parse(String(send.mock.calls[1][1]?.body)).known_sha256).toBe(
+      digest,
+    );
+    client.setSession("second-account");
+    expect(await client.original(ID, ID, undefined, true)).toBeNull();
+    expect(JSON.parse(String(send.mock.calls[2][1]?.body))).not.toHaveProperty(
+      "known_sha256",
+    );
+  });
   it("uses compact search only when advertised and never replays a failed request", async () => {
     const { workspace, send } = setup();
     const searchReply = (version: string) =>
@@ -303,11 +406,11 @@ describe("library workspace (synthetic transport)", () => {
       const stop = workspace.watchImport();
       await vi.advanceTimersByTimeAsync(1000);
       expect(workspace.getSnapshot().processing?.state).toBe("processing");
-      await vi.advanceTimersByTimeAsync(10000);
+      await vi.advanceTimersByTimeAsync(2500);
       expect(workspace.getSnapshot().processing?.processing_health).toBe(
         "scheduled",
       );
-      await vi.advanceTimersByTimeAsync(10000);
+      await vi.advanceTimersByTimeAsync(2500);
       expect(workspace.getSnapshot().processing?.state).toBe("ready");
       await vi.advanceTimersByTimeAsync(600000);
       expect(

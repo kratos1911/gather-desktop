@@ -21,7 +21,7 @@ from services.worker.library_api import LibraryAPI
 from services.worker.library_session import LibrarySession, LibraryError, identifier
 from services.worker.service_clients import SessionClient
 from services.worker.worker_lifecycle import WorkerRun, WorkerStartError
-from services.worker.ingestion import parse
+from services.worker.ingestion import AdmittedExtractions, parse
 from services.inference.chunking import chunk_document
 from services.worker.automatic_processing import AutomaticAdmission, AutomaticDispatcher, StartupProvider
 from services.worker.pdf_processing import PDFError
@@ -36,8 +36,9 @@ PILOT_USERS = frozenset(('8b8de9a3-6600-465d-9ae6-8a0f2271c1dc',
 
 
 class PilotSession(LibrarySession):
-    def __init__(self, *args, text_files=False, dispatcher=None,pdf_files=False,docx_files=False,image_files=False,cancel=None,query_cache=None,search_prepare=None,hybrid_search=False,record_search=None,public_trial=False):
-        super().__init__(*args,query_cache=query_cache,search_prepare=search_prepare,hybrid_search=hybrid_search)
+    def __init__(self, *args, text_files=False, dispatcher=None,pdf_files=False,docx_files=False,image_files=False,cancel=None,query_cache=None,search_prepare=None,hybrid_search=False,record_search=None,public_trial=False,admitted_extractions=None):
+        super().__init__(*args,query_cache=query_cache,search_prepare=search_prepare,hybrid_search=hybrid_search,
+                         admitted_extractions=admitted_extractions)
         self.text_files = text_files
         self.dispatcher = dispatcher
         self.pdf_files=pdf_files
@@ -134,6 +135,13 @@ class PilotSession(LibrarySession):
         if type(calls) is int and len(chunks)>3-calls:
             raise LibraryError('model_budget_exhausted')
         return document
+
+    def search_keywords(self, query, *, limit=20):
+        with self._api.search_authentication():
+            if not self.text_files and query != QUERY:
+                self._owner()
+                raise LibraryError('pilot_fixture_only')
+            return super().search_keywords(query, limit=limit)
 
     def search(self, query, *, limit=20, cancel=None, compact=False):
         timing = SearchTiming() if self.record_search is not None else None
@@ -240,6 +248,7 @@ def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,
     if public_trial and (not isinstance(provider,TrialModel) or not automatic or not auto_retry or not file_previews):
         raise ValueError('public_trial_requires_complete_metered_pipeline')
     dispatcher=None
+    admitted_extractions = AdmittedExtractions() if automatic else None
     if automatic:
         repository=DatabaseRepository(worker_config,operation_timeout=15,reuse_worker=reuse_worker)
         def create_worker(job):
@@ -247,7 +256,8 @@ def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,
             model = provider.bind(worker.charge_trial_document) if isinstance(provider, TrialModel) else provider
             return WorkerRun(worker,
                 StartupProvider(model,lambda cancel:wait_for_automatic_startup(identity,cancel=cancel),
-                                background=early_prepare),record_timings=record_timings)
+                                background=early_prepare),record_timings=record_timings,
+                admitted_extractions=admitted_extractions)
         def local_record(job,result):
             target=ROOT/'output/operator-pilot'/('automatic-'+uuid4().hex+'.json')
             target.parent.mkdir(parents=True,exist_ok=True)
@@ -267,7 +277,8 @@ def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,
         return session_type(SessionClient(BASE,key,token,cancel=cancel,reuse_search_http=reuse_search_http),admission,provider,
             text_files=text_files,dispatcher=dispatcher,pdf_files=pdf_files,docx_files=docx_files,image_files=image_files,cancel=cancel,query_cache=query_cache,
             search_prepare=lambda cancelled:wait_for_automatic_startup(identity,cancel=cancelled),
-            hybrid_search=True,record_search=record_search,public_trial=public_trial)
+            hybrid_search=True,record_search=record_search,public_trial=public_trial,
+            admitted_extractions=admitted_extractions)
     return LibraryAPI(session,dispatcher=dispatcher,search_previews=search_previews,file_previews=file_previews,public_trial=public_trial)
 
 

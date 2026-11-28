@@ -1,5 +1,46 @@
 # Search latency
 
+## Recruiter performance candidate
+
+The desktop now records local User Timing entries for sign-in to Library,
+upload acceptance, upload to searchable, first rendered search results,
+search completion, and opening an original. Measurements end at the React
+commit or the successful handoff to the file viewer.
+
+Short queries with an exact match can finish after an owned keyword read.
+Longer exact matches can appear while semantic ranking continues. Questions
+ending with a question mark go straight to semantic search. The keyword
+query returns one cited passage per current published file, with title
+matches ranked first. The original can be reopened from session memory
+after the server verifies ownership, current publication, and file digest.
+
+Search and mutations share one bounded admission slot. Listing, status,
+keyword search, and file reads use a separate slot. Auth and database
+requests have two transport slots, and model work retains its own bound.
+The upload watcher polls sooner during active processing. The worker reuses
+validated PDF, Word, and image extraction from admission when the same
+process handles the exact job and original bytes.
+
+A controlled Windows frontend fixture showed the same Orchard result on
+both paths, with the keyword result visible before the model response was
+released. In the hosted comparison, the same Aquamarine query against the
+same owned PDF took 7.766 s on the previous revision and 2.265 s on the
+candidate. Reopening took 4.141 s and 3.985 s respectively. The second open
+used a publication check and transferred no original bytes.
+
+While the candidate's semantic search ran, a second account's library read
+finished in 5.391 s with HTTP 200 and no cross-account results. The baseline
+status check received HTTP 429 after upload. The candidate showed the
+identical PDF as searchable in 33.437 s. The worker's parse stage dropped
+from 974.02 ms to 0.09 ms. Model readiness took 30.178 s and 0.744 s,
+respectively. The baseline end-to-end ready time is unavailable after the
+interrupted status check. These are individual samples from the test
+client. Desktop timing entries record the separate React measurements.
+
+Production is on revision `gather-library-pilot-trial-bc19019c`.
+The two synthetic PDFs passed app cleanup. Deletion of the two disposable
+accounts is pending after automatic review blocked execution.
+
 `GATHER_SEARCH_TIMING=1` records total backend search time, success or failure,
 route and cache outcome. Stage totals cover fresh Auth, database requests,
 legacy full-source reads, tokenization, cache read/write, model readiness and

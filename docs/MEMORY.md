@@ -57,6 +57,12 @@ limits and a 24-hour access window. Extension requests require operator
 approval. Public trial users can reset their password by email. Distribution
 and verification are tracked in [PUBLIC_TRIAL](PUBLIC_TRIAL.md).
 
+The production recruiter performance release adds owned keyword search,
+faster processing status checks, original revalidation, and separate read
+capacity. The hosted comparison used two generated accounts and PDFs.
+App cleanup removed both PDFs. Test account removal is pending.
+See [Search latency](SEARCH_LATENCY.md#recruiter-performance-candidate).
+
 Native-text PDF support is implemented and deployed in the existing private API,
 with migration13 explicitly approved and applied. The Windows PDF build passes
 focused checks. Pilot B's generated two-page hosted-pilot.pdf reached ready after

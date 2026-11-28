@@ -119,7 +119,7 @@ and worker-performance flags remain required. Supabase must keep email
 confirmation enabled, use the configured SMTP sender and allow the Gather
 `/confirmed` URL as its signup destination. The live [Windows download page](https://gather-library-pilot-119730530113.asia-south1.run.app/)
 serves the release with installer SHA-256
-`7349E1FEC7E639BFCBF6BEC33E62B1489CC1C2456510E3AA1B465E138AAEBC48`.
+`662D3F2265CD9EFE49E0821AA9CB1E01431FC70AA7A229446AFBFEBEA4FAE674`.
 
 Rollback closes registration in both Auth and trial policy before routing to
 the previous API revision. Preserve memberships, counters and saved data.
@@ -133,7 +133,7 @@ resumption. All 89 frontend checks passed. The live test PDF exposed a timeout
 in the subprocess input pipe. The correction passed 24 PDF/DOCX checks and
 parsed that 68,889-byte fixture locally in 1.2 seconds under a one-CPU limit.
 
-The active API revision is `gather-library-pilot-trial-3d46876e`.
+The active API revision is `gather-library-pilot-trial-bc19019c`.
 Hosted confirmation and metadata checks passed with two generated accounts.
 The PDF reached ready on its first processing attempt. One account could
 search its passage and retrieve the exact original. The second account

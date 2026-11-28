@@ -3,6 +3,15 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 28 November 2026 — Recruiter performance
+
+Published the Windows installer and the API revision for keyword previews,
+original revalidation, earlier progress checks and bounded concurrent reads.
+Passed 96 desktop tests, 131 packaged backend tests, and 36 isolated SQL
+checks. Compared the same synthetic PDF before and after release, confirmed
+read and ownership behavior, and removed both test PDFs. Automatic review
+blocked account cleanup. [Performance evidence](SEARCH_LATENCY.md#recruiter-performance-candidate)
+
 ## 28 November 2026: password recovery
 
 Published the Windows installer and the hosted recovery form. One disposable
