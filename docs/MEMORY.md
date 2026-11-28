@@ -54,7 +54,8 @@ the Orchard paraphrase. See [native search acceptance](SEARCH_ACCEPTANCE.md).
 The 18+ recruiter trial is live with confirmed-email signup and a downloadable
 Windows installer. Supabase and the existing Mumbai API enforce the trial
 limits and a 24-hour access window. Extension requests require operator
-approval. Distribution and verification are tracked in [PUBLIC_TRIAL](PUBLIC_TRIAL.md).
+approval. Public trial users can reset their password by email. Distribution
+and verification are tracked in [PUBLIC_TRIAL](PUBLIC_TRIAL.md).
 
 Native-text PDF support is implemented and deployed in the existing private API,
 with migration13 explicitly approved and applied. The Windows PDF build passes

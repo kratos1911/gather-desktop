@@ -46,6 +46,14 @@ returns to `/confirmed`; the user returns to Gather to sign in. The page clears
 the URL fragment. Selected files go to the existing API and Supabase storage,
 and the existing original-file flow opens verified bytes in Windows.
 
+**Forgot password?** requests a transactional email through Supabase Auth.
+The recovery template in `supabase/templates/recovery.html` links to
+`/reset-password` with a one-use token in the URL fragment. The browser
+clears the fragment and exchanges the token only when the user submits a new
+password. The form sends the password directly to Supabase. Trial deadlines
+and library access continue from the existing account. Publish the recovery route before
+applying the template in Supabase Authentication → Emails → Reset password.
+
 ## 24-hour access and extensions
 
 A verified first Library sign-in starts one 24-hour window. Existing
@@ -111,7 +119,7 @@ and worker-performance flags remain required. Supabase must keep email
 confirmation enabled, use the configured SMTP sender and allow the Gather
 `/confirmed` URL as its signup destination. The live [Windows download page](https://gather-library-pilot-119730530113.asia-south1.run.app/)
 serves the release with installer SHA-256
-`A91E4266E457E3A7956B7D6BC8D5919F17AC918039D4BFA3BD900A3836381A00`.
+`7349E1FEC7E639BFCBF6BEC33E62B1489CC1C2456510E3AA1B465E138AAEBC48`.
 
 Rollback closes registration in both Auth and trial policy before routing to
 the previous API revision. Preserve memberships, counters and saved data.
@@ -125,13 +133,13 @@ resumption. All 89 frontend checks passed. The live test PDF exposed a timeout
 in the subprocess input pipe. The correction passed 24 PDF/DOCX checks and
 parsed that 68,889-byte fixture locally in 1.2 seconds under a one-CPU limit.
 
-The active API revision is `gather-library-pilot-trial-da40ebb5`.
+The active API revision is `gather-library-pilot-trial-3d46876e`.
 Hosted confirmation and metadata checks passed with two generated accounts.
 The PDF reached ready on its first processing attempt. One account could
 search its passage and retrieve the exact original. The second account
 could neither see, open nor delete the file. The owner deleted it and
 confirmed cleanup. The durable meters recorded two model attempts total.
-Four generated signup accounts remain registered; the test file was removed.
+The four generated signup accounts and test file were removed.
 
 Signing and separate clean-machine verification remain open. Safe receipts
 are under `output/public-trial/`. Current status is in [MEMORY](MEMORY.md).

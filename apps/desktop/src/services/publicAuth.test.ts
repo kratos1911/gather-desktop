@@ -1,10 +1,36 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkTrialAccess, signInPublic, signUpPublic } from "./publicAuth";
+import {
+  checkTrialAccess,
+  requestPasswordReset,
+  signInPublic,
+  signUpPublic,
+} from "./publicAuth";
 const key = "sb_publishable_synthetic";
 const signal = () => new AbortController().signal;
 afterEach(() => vi.unstubAllGlobals());
 describe("public confirmation flow", () => {
+  it("requests recovery using only the normalized email and gives the same result for throttling", async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response("{}", {
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 429 }));
+    vi.stubGlobal("fetch", send);
+    await expect(
+      requestPasswordReset(" Test@Example.invalid ", key, signal()),
+    ).resolves.toBeUndefined();
+    await expect(
+      requestPasswordReset("test@example.invalid", key, signal()),
+    ).resolves.toBeUndefined();
+    const [url, request] = send.mock.calls[0];
+    expect(url).toMatch(/\/auth\/v1\/recover$/);
+    expect(JSON.parse(request.body)).toEqual({ email: "test@example.invalid" });
+    expect(request.headers.Authorization).toBeUndefined();
+  });
   it("uses the server clock for the trial and requests extensions for the signed-in account", async () => {
     const reply = (value: object) =>
       new Response(JSON.stringify(value), {

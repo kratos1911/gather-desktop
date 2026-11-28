@@ -95,6 +95,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-034 | Automatic retry and accurate processing health verified | Temporary failures retry under the three-attempt pilot limit. The explicitly enrolled older synthetic job published on its final attempt and passed live search. [Evidence](docs/AUTOMATIC_RETRIES.md) |
 | TASK-035 | 18+ recruiter trial live and verified | Hosted two-account isolation and the generated PDF lifecycle passed. The Windows download is verified. Code signing and a separate clean-machine install remain open. [Trial contract](docs/PUBLIC_TRIAL.md) |
 | TASK-036 | 24-hour trial live and verified | Verified active access, expiry on the same session, one pending request and restored access after operator approval. [Operator steps](docs/PUBLIC_TRIAL.md#24-hour-access-and-extensions) |
+| TASK-037 | Password recovery live and verified | The updated Windows installer adds a reset-link request. Hosted email delivery, single-use recovery, rejection of the old password and sign-in with the new password passed. [Trial contract](docs/PUBLIC_TRIAL.md) |
 
 ## Latest verification
 

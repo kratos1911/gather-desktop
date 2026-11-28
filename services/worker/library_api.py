@@ -141,6 +141,10 @@ class LibraryAPI:
                 scope.get('gather.body_complete',lambda:None)()
             if await serve_download(scope,send,support=getattr(self,'support_email','')):
                 return
+        if self.public_trial and path == '/reset-password':
+            from services.worker.password_reset import serve_password_reset
+            if await serve_password_reset(scope,send,getattr(self,'password_reset_key',None)):
+                return
         if self.public_trial and path == '/confirmed' and scope['method']=='GET' and not scope.get('query_string'):
             scope.get('gather.body_complete',lambda:None)()
             from hashlib import sha256

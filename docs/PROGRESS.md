@@ -3,6 +3,13 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 28 November 2026: password recovery
+
+Published the Windows installer and the hosted recovery form. One disposable
+account received the reset email, changed its password, could no longer sign
+in with its old password and signed in with the new one. Supabase rejected a
+second use of the reset token. Removed the disposable account after verification.
+
 ## 28 November 2026: 24-hour trial and operator extensions
 
 Published the updated installer. One hosted synthetic account lost Library

@@ -25,6 +25,7 @@ import { MODEL_MESSAGES } from "../services/modelAvailability";
 import { publicTrial, supportEmail } from "../services/trialConfiguration";
 import {
   checkTrialAccess,
+  requestPasswordReset,
   signInPublic,
   signUpPublic,
   type TrialAccess,
@@ -46,6 +47,8 @@ const messages: Record<string, string> = {
     "Gather could not check your access. Try again or sign in again.",
   signup_failed:
     "Account creation could not finish. Check your details or try again later.",
+  reset_request_failed:
+    "Gather couldn’t request a reset email. Check your connection and try again in a minute.",
   signup_age: "Gather’s public trial is available to people aged 18 and over.",
   upload_size: publicTrial
     ? "Choose a PDF or DOCX up to 2 MiB, an image up to 1 MiB, or text up to 64 KiB."
@@ -359,6 +362,7 @@ export default function Library() {
     publicTrial ? "" : PILOT_EMAILS[0],
   );
   const [registering, setRegistering] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [birthDate, setBirthDate] = useState("");
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
@@ -463,6 +467,14 @@ export default function Library() {
     setLocalError(null);
     setAuthMessage(null);
     try {
+      if (publicTrial && recovering) {
+        await requestPasswordReset(email, key, controller.signal);
+        if (!controller.signal.aborted && epoch.current === started)
+          setAuthMessage(
+            "If an account exists for that email, you’ll receive a password reset link.",
+          );
+        return;
+      }
       if (publicTrial && registering) {
         await signUpPublic(email, value, birthDate, key, controller.signal);
         if (!controller.signal.aborted && epoch.current === started) {
@@ -911,16 +923,22 @@ export default function Library() {
                   ))}
                 </select>
               )}
-              <label htmlFor="library-password">Password</label>
-              <input
-                id="library-password"
-                ref={password}
-                type="password"
-                autoComplete={registering ? "new-password" : "current-password"}
-                minLength={registering ? 12 : undefined}
-                required
-                disabled={signingIn}
-              />
+              {!recovering && (
+                <>
+                  <label htmlFor="library-password">Password</label>
+                  <input
+                    id="library-password"
+                    ref={password}
+                    type="password"
+                    autoComplete={
+                      registering ? "new-password" : "current-password"
+                    }
+                    minLength={registering ? 12 : undefined}
+                    required
+                    disabled={signingIn}
+                  />
+                </>
+              )}
               {publicTrial && registering && (
                 <>
                   <label htmlFor="library-birth-date">Date of birth</label>
@@ -941,9 +959,11 @@ export default function Library() {
               <button className="add-file" disabled={signingIn || !key}>
                 {signingIn
                   ? "Please wait…"
-                  : registering
-                    ? "Create account"
-                    : "Sign in"}
+                  : recovering
+                    ? "Send reset link"
+                    : registering
+                      ? "Create account"
+                      : "Sign in"}
               </button>
               {publicTrial && (
                 <button
@@ -951,12 +971,29 @@ export default function Library() {
                   className="quiet-button"
                   disabled={signingIn}
                   onClick={() => {
-                    setRegistering(!registering);
+                    if (recovering) setRecovering(false);
+                    else setRegistering(!registering);
                     setLocalError(null);
                     setAuthMessage(null);
                   }}
                 >
-                  {registering ? "Back to sign in" : "Create an account"}
+                  {registering || recovering
+                    ? "Back to sign in"
+                    : "Create an account"}
+                </button>
+              )}
+              {publicTrial && !registering && !recovering && (
+                <button
+                  type="button"
+                  className="quiet-button"
+                  disabled={signingIn}
+                  onClick={() => {
+                    setRecovering(true);
+                    setLocalError(null);
+                    setAuthMessage(null);
+                  }}
+                >
+                  Forgot password?
                 </button>
               )}
               {authMessage && <p role="status">{authMessage}</p>}

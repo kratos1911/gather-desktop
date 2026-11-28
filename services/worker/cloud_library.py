@@ -88,6 +88,7 @@ def main():
             reuse_search_http=os.environ.get('GATHER_SEARCH_HTTP_REUSE')=='1',
             record_search=search_log if os.environ.get('GATHER_SEARCH_TIMING')=='1' else None)
         app.support_email=support
+        app.password_reset_key=key
         create_cloud_server(app,os.environ).run()
     finally: identity.invalidate()
 

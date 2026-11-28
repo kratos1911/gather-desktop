@@ -34,6 +34,7 @@ async function authRequest(
         cache: "no-store",
       },
     );
+    if (path === "/recover" && response.status === 429) return {};
     if (
       !response.ok ||
       response.headers.get("content-type")?.split(";")[0] !==
@@ -65,9 +66,11 @@ async function authRequest(
         ? "cancelled"
         : bearer
           ? "trial_status_unavailable"
-          : path === "/signup"
-            ? "signup_failed"
-            : "pilot_signin_failed",
+          : path === "/recover"
+            ? "reset_request_failed"
+            : path === "/signup"
+              ? "signup_failed"
+              : "pilot_signin_failed",
     );
   } finally {
     controller.abort();
@@ -75,6 +78,17 @@ async function authRequest(
     clearTimeout(timer);
     signal.removeEventListener("abort", abort);
   }
+}
+
+export async function requestPasswordReset(
+  email: string,
+  key: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const normalized = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) || normalized.length > 254)
+    throw new LibraryClientError("reset_request_failed");
+  await authRequest("/recover", { email: normalized }, key, signal);
 }
 
 export type TrialAccess =

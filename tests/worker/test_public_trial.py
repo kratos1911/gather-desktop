@@ -7,6 +7,7 @@ from services.worker.library_session import LibraryError
 from services.worker.model_availability import ModelServiceError
 from services.worker.ingestion import run_once
 from services.worker.library_api import LibraryAPI
+from services.worker.password_reset import RESET_PATH
 from scripts.operator_library import PilotWorker
 from tests.worker.test_search_auth import client
 from tests.worker.test_search import Provider
@@ -16,6 +17,31 @@ OWNER='00000000-0000-0000-0000-000000000801'
 
 
 class PublicTrialTests(unittest.TestCase):
+    def test_public_password_reset_page_limits_scripts_and_keeps_tokens_in_browser(self):
+        import base64
+        import hashlib
+        factory=Mock()
+        app=LibraryAPI(factory,public_trial=True)
+        app.password_reset_key='sb_publishable_fixture'
+        send=unittest.mock.AsyncMock()
+        complete=Mock()
+        scope={'type':'http','method':'GET','path':RESET_PATH,
+               'query_string':b'','gather.body_complete':complete}
+        asyncio.run(app(scope,Mock(),send))
+        factory.assert_not_called()
+        complete.assert_called_once_with()
+        start,body=(call.args[0] for call in send.await_args_list)
+        self.assertEqual(start['status'],200)
+        headers=dict(start['headers'])
+        self.assertEqual(headers[b'referrer-policy'],b'no-referrer')
+        self.assertEqual(headers[b'cache-control'],b'no-store')
+        script=body['body'].split(b'<script>')[1].split(b'</script>')[0]
+        digest=base64.b64encode(hashlib.sha256(script).digest())
+        self.assertIn(b"'sha256-"+digest+b"'",headers[b'content-security-policy'])
+        self.assertIn(b'form-action \'none\'',headers[b'content-security-policy'])
+        self.assertIn(b'history.replaceState',script)
+        self.assertNotIn(b'localStorage',script)
+
     def test_public_download_cancels_the_completed_request_body_deadline_before_streaming(self):
         factory=Mock()
         app=LibraryAPI(factory,public_trial=True)
