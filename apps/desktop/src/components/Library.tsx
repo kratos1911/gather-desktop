@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -22,7 +23,12 @@ import {
 import { PILOT_EMAILS, signInPilot } from "../services/pilotAuth";
 import { MODEL_MESSAGES } from "../services/modelAvailability";
 import { publicTrial, supportEmail } from "../services/trialConfiguration";
-import { signInPublic, signUpPublic } from "../services/publicAuth";
+import {
+  checkTrialAccess,
+  signInPublic,
+  signUpPublic,
+  type TrialAccess,
+} from "../services/publicAuth";
 import { TextFileImport } from "./TextFileImport";
 import { ModelConnection } from "./ModelConnection";
 import { PolicyPage, type PolicyKind } from "./PolicyPage";
@@ -36,6 +42,8 @@ const messages: Record<string, string> = {
     "Your library has reached its file limit. Delete an unneeded file and finish its cleanup to free a slot.",
   trial_access_denied:
     "Confirm your email before signing in. The trial may also be full or closed.",
+  trial_status_unavailable:
+    "Gather could not check your access. Try again or sign in again.",
   signup_failed:
     "Account creation could not finish. Check your details or try again later.",
   signup_age: "Gather’s public trial is available to people aged 18 and over.",
@@ -354,6 +362,7 @@ export default function Library() {
   const [birthDate, setBirthDate] = useState("");
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [trial, setTrial] = useState<TrialAccess | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
@@ -373,6 +382,7 @@ export default function Library() {
   const password = useRef<HTMLInputElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const auth = useRef<AbortController | null>(null);
+  const trialToken = useRef<string | null>(null);
   const epoch = useRef(0);
   const refreshedJob = useRef<string | null>(null);
   const key = import.meta.env.VITE_GATHER_PILOT_PUBLIC_KEY as
@@ -470,9 +480,16 @@ export default function Library() {
         key,
         controller.signal,
       );
+      const access = publicTrial
+        ? await checkTrialAccess(token, key, controller.signal)
+        : null;
       if (!controller.signal.aborted && epoch.current === started) {
-        workspace.setSession(token);
-        await workspace.loadSources();
+        trialToken.current = publicTrial ? token : null;
+        setTrial(access);
+        if (!access || access.state === "active" || access.state === "pilot") {
+          workspace.setSession(token);
+          await workspace.loadSources();
+        }
       }
     } catch (error) {
       if (!controller.signal.aborted && epoch.current === started)
@@ -486,9 +503,7 @@ export default function Library() {
         setSigningIn(false);
     }
   }
-  function logout() {
-    epoch.current++;
-    auth.current?.abort();
+  const clearLibrary = useCallback(() => {
     workspace.setSession(null);
     setPanel(null);
     setDeleting(null);
@@ -497,9 +512,58 @@ export default function Library() {
     setQuery("");
     setSubmitted(null);
     setFilter("Everything");
+    refreshedJob.current = null;
+  }, [workspace]);
+  useEffect(() => {
+    if (trial?.state !== "active") return;
+    const timer = window.setTimeout(() => {
+      clearLibrary();
+      setTrial({ state: "expired" });
+    }, trial.remainingMs);
+    return () => window.clearTimeout(timer);
+  }, [trial, clearLibrary]);
+  function logout() {
+    epoch.current++;
+    auth.current?.abort();
+    trialToken.current = null;
+    setTrial(null);
+    clearLibrary();
     setLocalError(null);
     setSigningIn(false);
-    refreshedJob.current = null;
+  }
+  async function refreshTrial(requestExtension: boolean) {
+    const token = trialToken.current;
+    if (!key || !token || signingIn) return;
+    const controller = new AbortController();
+    auth.current?.abort();
+    auth.current = controller;
+    const started = ++epoch.current;
+    setSigningIn(true);
+    setLocalError(null);
+    try {
+      const access = await checkTrialAccess(
+        token,
+        key,
+        controller.signal,
+        requestExtension,
+      );
+      if (controller.signal.aborted || epoch.current !== started) return;
+      setTrial(access);
+      if (access.state === "active" || access.state === "pilot") {
+        workspace.setSession(token);
+        await workspace.loadSources();
+      }
+    } catch (error) {
+      if (!controller.signal.aborted && epoch.current === started)
+        setLocalError(
+          error instanceof LibraryClientError
+            ? error.code
+            : "trial_status_unavailable",
+        );
+    } finally {
+      if (!controller.signal.aborted && epoch.current === started)
+        setSigningIn(false);
+    }
   }
   function everything() {
     if (state.busy) return;
@@ -763,7 +827,48 @@ export default function Library() {
           </>
         )}
         {!panel && !deleting && !state.opened && !previewFile && notice}
-        {!state.signedIn ? (
+        {!state.signedIn && trial ? (
+          <section
+            className="library-welcome"
+            aria-labelledby="trial-access-heading"
+          >
+            <div>
+              <h2 id="trial-access-heading">
+                {trial.state === "unavailable"
+                  ? "Trial access unavailable"
+                  : "Your trial has ended"}
+              </h2>
+              <p role="status">
+                {trial.state === "pending"
+                  ? "Your request is waiting for approval. Check back for access."
+                  : trial.state === "unavailable"
+                    ? "Gather could not grant access to this account."
+                    : "Request another 24 hours of access to your library."}
+              </p>
+            </div>
+            <div className="library-auth">
+              {trial.state === "expired" && (
+                <button
+                  className="add-file"
+                  disabled={signingIn}
+                  onClick={() => void refreshTrial(true)}
+                >
+                  Request more access
+                </button>
+              )}
+              <button
+                className="quiet-button"
+                disabled={signingIn}
+                onClick={() => void refreshTrial(false)}
+              >
+                {signingIn ? "Checking…" : "Check access"}
+              </button>
+              <button className="quiet-button" onClick={logout}>
+                Sign out
+              </button>
+            </div>
+          </section>
+        ) : !state.signedIn ? (
           <section
             className="library-welcome"
             aria-labelledby="welcome-heading"
@@ -855,6 +960,11 @@ export default function Library() {
                 </button>
               )}
               {authMessage && <p role="status">{authMessage}</p>}
+              {publicTrial && (
+                <small>
+                  Your 24-hour trial starts at your first confirmed sign-in.
+                </small>
+              )}
               {publicTrial && supportEmail && (
                 <small>Account help · {supportEmail}</small>
               )}
@@ -1206,6 +1316,12 @@ export default function Library() {
                   ? "Public trial · ages 18+"
                   : "Private testing · two existing accounts"}
               </p>
+              {trial?.state === "active" && (
+                <p>
+                  Trial access ends {new Date(trial.expiresAt).toLocaleString()}
+                  .
+                </p>
+              )}
               {state.imageEnabled && (
                 <p>
                   PNG/JPEG images with printed English text are supported

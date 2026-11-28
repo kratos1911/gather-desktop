@@ -1,10 +1,41 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { signInPublic, signUpPublic } from "./publicAuth";
+import { checkTrialAccess, signInPublic, signUpPublic } from "./publicAuth";
 const key = "sb_publishable_synthetic";
 const signal = () => new AbortController().signal;
 afterEach(() => vi.unstubAllGlobals());
 describe("public confirmation flow", () => {
+  it("uses the server clock for the trial and requests extensions for the signed-in account", async () => {
+    const reply = (value: object) =>
+      new Response(JSON.stringify(value), {
+        headers: { "Content-Type": "application/json" },
+      });
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(
+        reply({
+          state: "active",
+          expires_at: "2026-11-29T12:00:00Z",
+          server_at: "2026-11-28T12:00:00Z",
+        }),
+      )
+      .mockResolvedValueOnce(reply({ state: "pending" }));
+    vi.stubGlobal("fetch", send);
+    await expect(
+      checkTrialAccess("test-token", key, signal()),
+    ).resolves.toEqual({
+      state: "active",
+      expiresAt: Date.parse("2026-11-29T12:00:00Z"),
+      remainingMs: 86400000,
+    });
+    await expect(
+      checkTrialAccess("test-token", key, signal(), true),
+    ).resolves.toEqual({ state: "pending" });
+    const [url, request] = send.mock.calls[1];
+    expect(url).toContain("/rest/v1/rpc/gather_trial_access");
+    expect(request.headers.Authorization).toBe("Bearer test-token");
+    expect(JSON.parse(request.body)).toEqual({ p_request_extension: true });
+  });
   it("requires minimum age before sending a request", async () => {
     const send = vi.fn();
     vi.stubGlobal("fetch", send);

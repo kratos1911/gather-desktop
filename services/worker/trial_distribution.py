@@ -23,7 +23,7 @@ async def serve_download(scope, send, *, support, directory=Path('/app/release')
 <title>Gather for Windows</title><style>body{margin:0;background:#11161d;color:#f4f4f1;font:17px/1.6 "Segoe UI",sans-serif}main{max-width:680px;margin:8vh auto;padding:24px}h1{font-size:36px;letter-spacing:-.03em;line-height:1.2}a{color:#ffad96}a.download{display:inline-block;background:#ffad96;color:#13171d;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:600}small{display:block;color:#bdc5d1;overflow-wrap:anywhere}details{margin-top:32px}summary{cursor:pointer}</style>
 <main><h1>Gather for Windows</h1><p>Save documents, find a passage, and open the exact source.</p>
 <a class="download" href="/download/Gather-Setup.exe">Download Windows installer</a>
-<p>Public trial for ages 18+. Create an account in Gather and confirm your email.</p>
+<p>Free 24-hour trial for ages 18+. Confirm your email and sign in to start. You can request more access in Gather after the trial ends.</p>
 <small>Windows x64 · pre-release · unsigned installer</small>
 <details><summary>Files, privacy and trial limits</summary><p>PDF and Word originals up to 2 MiB, PNG/JPEG images up to 1 MiB, and UTF-8 text up to 64 KiB. Extraction and account usage limits apply. Saving sends selected files to Supabase in Sydney, and extracted text to Gather’s private embedding service in Mumbai. Encrypted query embeddings can be cached in Upstash, Mumbai, for ten minutes.</p>
 <p>Passwords are handled by Supabase Authentication. Your date of birth is checked for signup eligibility and removed from the new profile. Sessions stay in the app’s memory. Delete saved files through the Library.</p></details>

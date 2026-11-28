@@ -7,6 +7,7 @@ async function authRequest(
   body: object,
   key: string,
   signal: AbortSignal,
+  bearer?: string,
 ) {
   if (!key.startsWith("sb_publishable_") || key.length > 8192 || /\s/.test(key))
     throw new LibraryClientError("invalid_configuration");
@@ -17,15 +18,22 @@ async function authRequest(
   const timer = setTimeout(abort, 10000);
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   try {
-    const response = await fetch(BASE + path, {
-      method: "POST",
-      headers: { apikey: key, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-      credentials: "omit",
-      redirect: "error",
-      cache: "no-store",
-    });
+    const response = await fetch(
+      (bearer ? BASE.replace("/auth/v1", "/rest/v1") : BASE) + path,
+      {
+        method: "POST",
+        headers: {
+          apikey: key,
+          "Content-Type": "application/json",
+          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+      },
+    );
     if (
       !response.ok ||
       response.headers.get("content-type")?.split(";")[0] !==
@@ -55,9 +63,11 @@ async function authRequest(
     throw new LibraryClientError(
       signal.aborted
         ? "cancelled"
-        : path === "/signup"
-          ? "signup_failed"
-          : "pilot_signin_failed",
+        : bearer
+          ? "trial_status_unavailable"
+          : path === "/signup"
+            ? "signup_failed"
+            : "pilot_signin_failed",
     );
   } finally {
     controller.abort();
@@ -65,6 +75,46 @@ async function authRequest(
     clearTimeout(timer);
     signal.removeEventListener("abort", abort);
   }
+}
+
+export type TrialAccess =
+  | { state: "active"; expiresAt: number; remainingMs: number }
+  | { state: "pilot" | "expired" | "pending" | "unavailable" };
+
+export async function checkTrialAccess(
+  token: string,
+  key: string,
+  signal: AbortSignal,
+  requestExtension = false,
+): Promise<TrialAccess> {
+  if (!/^[\x21-\x7e]{1,8192}$/.test(token))
+    throw new LibraryClientError("invalid_session");
+  const result = await authRequest(
+    "/rpc/gather_trial_access",
+    { p_request_extension: requestExtension },
+    key,
+    signal,
+    token,
+  );
+  const state = result?.state;
+  if (state === "active") {
+    const expiresAt = Date.parse(result.expires_at);
+    const remainingMs = expiresAt - Date.parse(result.server_at);
+    if (
+      Number.isFinite(remainingMs) &&
+      remainingMs > 0 &&
+      remainingMs <= 86400000
+    )
+      return { state, expiresAt, remainingMs };
+  }
+  if (
+    state === "pilot" ||
+    state === "expired" ||
+    state === "pending" ||
+    state === "unavailable"
+  )
+    return { state };
+  throw new LibraryClientError("trial_status_unavailable");
 }
 
 export async function signInPublic(

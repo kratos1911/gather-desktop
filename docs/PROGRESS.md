@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 28 November 2026: 24-hour trial and operator extensions
+
+Published the updated installer. One hosted synthetic account lost Library
+and direct Data API access after expiry, requested an extension and regained
+access after the operator approved it. The hosted check used zero model calls.
+Frontend tests, the Windows build and the isolated database checks passed.
+See [public trial](PUBLIC_TRIAL.md#24-hour-access-and-extensions).
+
 ## 28 November 2026: public 18+ recruiter trial
 
 Applied the trial quota, signup and recovery migrations, set up confirmed-email

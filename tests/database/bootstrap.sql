@@ -1,6 +1,8 @@
 -- TEST ONLY: minimum Supabase auth contract, not JWT or Auth verification.
 create role anon nologin;
 create role authenticated nologin;
+create role authenticator nologin;
+create role service_role nologin;
 create schema auth;
 create table auth.users (id uuid primary key, raw_user_meta_data jsonb not null default '{}',
   email_confirmed_at timestamptz);

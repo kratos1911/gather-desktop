@@ -46,6 +46,44 @@ returns to `/confirmed`; the user returns to Gather to sign in. The page clears
 the URL fragment. Selected files go to the existing API and Supabase storage,
 and the existing original-file flow opens verified bytes in Windows.
 
+## 24-hour access and extensions
+
+A verified first Library sign-in starts one 24-hour window. Existing
+self-signup members receive 24 hours from migration rollout. The two operator
+test accounts retain their access. After expiry, Gather hides the library
+and offers **Request more access**. Users can sign in again to check whether
+you have approved it. A new window lasts 24 hours from approval.
+
+The server gates the Library API, direct Supabase Data API and original
+storage reads. The Data API uses its [pre-request hook](https://supabase.com/docs/guides/api/securing-your-api#configure-a-pre-request-function).
+The migration stops if a hook is already configured. Workers skip expired
+accounts and cannot reserve new model calls for them. Trial expiry leaves
+stored documents and quotas in place. Copies previously opened in Windows
+remain on that computer.
+
+Review pending extensions with the Gather project’s Supabase SQL Editor.
+
+```sql
+select u.email, m.owner_id, m.extension_requested_at
+from gather_private.public_trial_members m
+join auth.users u on u.id = m.owner_id
+where m.extension_requested_at is not null
+order by m.extension_requested_at;
+```
+
+To approve a request, copy the matching owner ID and exact displayed request
+timestamp into this statement. A stale or repeated approval returns null.
+
+```sql
+select gather_private.approve_trial_extension(
+  '<owner_id>'::uuid,
+  '<extension_requested_at>'::timestamptz
+);
+```
+
+Trial requests stay in the approval queue. Account help and account deletion
+requests use the existing published email address.
+
 ## Packaging and release
 
 ```powershell
@@ -63,6 +101,9 @@ Apply `202611150001_trial_model_usage.sql` if absent, followed by
 `202611280001_public_trial_adults.sql` and
 `202611280002_trial_birth_date_minimization.sql`. Keep signup closed while
 verifying the age and metadata rules.
+The 24-hour release additionally uses
+`202611280003_trial_access_windows.sql`. Apply it before publishing the new
+installer. Older installers still obey the server deadline.
 Review and configure model and registration policy before setting
 `GATHER_PUBLIC_TRIAL=1`, `GATHER_TRIAL_MODEL_USAGE=1` and
 `GATHER_SUPPORT_EMAIL=kpanigrahi5602@gmail.com`. Existing preview, retry, format
@@ -70,7 +111,7 @@ and worker-performance flags remain required. Supabase must keep email
 confirmation enabled, use the configured SMTP sender and allow the Gather
 `/confirmed` URL as its signup destination. The live [Windows download page](https://gather-library-pilot-119730530113.asia-south1.run.app/)
 serves the release with installer SHA-256
-`2864CBDFE6F3E282379160954E55067E17C43667FDC8449731915D626052AE0E`.
+`A91E4266E457E3A7956B7D6BC8D5919F17AC918039D4BFA3BD900A3836381A00`.
 
 Rollback closes registration in both Auth and trial policy before routing to
 the previous API revision. Preserve memberships, counters and saved data.
@@ -84,7 +125,7 @@ resumption. All 89 frontend checks passed. The live test PDF exposed a timeout
 in the subprocess input pipe. The correction passed 24 PDF/DOCX checks and
 parsed that 68,889-byte fixture locally in 1.2 seconds under a one-CPU limit.
 
-The active API revision is `gather-library-pilot-trial-03ea99e5`.
+The active API revision is `gather-library-pilot-trial-da40ebb5`.
 Hosted confirmation and metadata checks passed with two generated accounts.
 The PDF reached ready on its first processing attempt. One account could
 search its passage and retrieve the exact original. The second account

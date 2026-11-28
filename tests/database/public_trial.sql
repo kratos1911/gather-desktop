@@ -104,4 +104,55 @@ reset role;
 select pg_temp.check_it(not has_function_privilege('anon','public.enroll_public_trial()','execute')
   and not has_function_privilege('authenticated','gather_private.pause_trial_job(uuid,uuid,text)','execute'),
   'anonymous admission and direct client quota changes denied');
+
+select pg_temp.check_it((select expires_at>clock_timestamp()+interval '23 hours 59 minutes'
+    and expires_at<=clock_timestamp()+interval '24 hours' from gather_private.public_trial_members
+    where owner_id='00000000-0000-0000-0000-000000000802'),'first enrollment starts a bounded 24-hour window');
+update gather_private.public_trial_members set expires_at=statement_timestamp()-interval '1 second'
+  where owner_id='00000000-0000-0000-0000-000000000802';
+set local role gather_ingestion_worker;
+select pg_temp.check_it(gather_private.next_automatic_text_job() is null
+    and gather_private.claim_automatic_text_job((:'saved_item'::jsonb->>'job_id')::uuid) is null
+    and not gather_private.authorize_trial_job((:'final_item'::jsonb->>'id')::uuid,
+      (:'final_item'::jsonb->>'lease_token')::uuid),
+  'expired owners cannot start new worker work');
+select pg_temp.denied(format('select gather_private.charge_trial_document(%L,%L)',
+    :'final_item'::jsonb->>'id',:'final_item'::jsonb->>'lease_token'),
+  'a live lease cannot spend on behalf of an expired owner');
+reset role;
+set local role authenticated;
+select pg_temp.check_it(public.enroll_public_trial()='{"enabled":false}'::jsonb,
+  'old clients cannot use an expired trial');
+select set_config('request.path','/rpc/read_published_original',true);
+select pg_temp.denied('select public.gather_check_trial_request()','Data API rejects expired access with the same identity');
+select pg_temp.check_it(not public.gather_current_trial_allowed(),'Storage access predicate denies expired owners');
+select set_config('request.path','/rpc/gather_trial_access',true);
+select public.gather_check_trial_request();
+select pg_temp.check_it(public.gather_trial_access(false)->>'state'='expired','expiry status remains available');
+select pg_temp.check_it(public.gather_trial_access(true)->>'state'='pending','expired user can request an extension');
+select pg_temp.check_it(public.gather_trial_access(true)->>'state'='pending',
+  'duplicate requests stay pending');
+select pg_temp.denied(
+  $$select gather_private.approve_trial_extension('00000000-0000-0000-0000-000000000802',clock_timestamp())$$,
+  'approval is operator-only');
+reset role;
+select extension_requested_at as at from gather_private.public_trial_members
+  where owner_id='00000000-0000-0000-0000-000000000802' \gset extension_
+select pg_temp.check_it(gather_private.approve_trial_extension(
+  '00000000-0000-0000-0000-000000000802',(:'extension_at')::timestamptz-interval '1 second') is null,
+  'stale approval cannot renew an account');
+select pg_temp.check_it(gather_private.approve_trial_extension(
+  '00000000-0000-0000-0000-000000000802',:'extension_at') is not null,'operator can approve a pending request');
+select pg_temp.check_it(gather_private.approve_trial_extension(
+  '00000000-0000-0000-0000-000000000802',:'extension_at') is null,'replaying approval cannot extend the window');
+set local role authenticated;
+select pg_temp.check_it(public.enroll_public_trial()='{"enabled":true}'::jsonb
+    and public.gather_current_trial_allowed(),'same owner regains access after approval');
+reset role;
+insert into gather_private.public_trial_members(owner_id) values('00000000-0000-0000-0000-000000000801');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000801',true);
+set local role authenticated;
+select pg_temp.check_it(public.gather_trial_access(false)='{"state":"pilot"}'::jsonb
+    and public.gather_current_trial_allowed(),'existing pilot accounts remain eligible without an expiry');
+reset role;
 rollback;

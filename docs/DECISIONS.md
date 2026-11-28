@@ -941,3 +941,7 @@ jobs require explicit enrollment, as approved for the older synthetic fixture.
 date of birth during Auth creation and preserve only the eligibility result.
 Strip it from Auth profiles and email identities, including later metadata
 writes. Confirm email before admitting trial users. See [public trial](PUBLIC_TRIAL.md).
+
+28 November: give confirmed recruiter accounts 24 hours from first Library
+sign-in. A pending extension needs a dated, operator-only approval and starts
+a new 24-hour window. Keep expiry separate from account and document deletion.
