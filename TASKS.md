@@ -98,6 +98,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-037 | Password recovery live and verified | The updated Windows installer adds a reset-link request. Hosted email delivery, single-use recovery, rejection of the old password and sign-in with the new password passed. [Trial contract](docs/PUBLIC_TRIAL.md) |
 | TASK-038 | Recruiter performance live and verified on targeted samples | Keyword search, progress polling, extraction reuse, original revalidation, and separate read capacity. Both test PDFs and accounts were removed. [Performance evidence](docs/SEARCH_LATENCY.md#recruiter-performance-candidate) |
 | TASK-039 | Gather 0.1.1 published and verified | Verification toast, signed update feed, and Windows installer are live. A second live version is needed for an in-app upgrade smoke test. [Release steps](docs/PUBLIC_TRIAL.md#windows-updates) |
+| TASK-040 | Photo search benchmark passed locally | SigLIP 2 ranked the correct category first on 16 local queries. Label calibration, photo import, and Windows thumbnail checks remain open. [Photo search benchmark](docs/PHOTO_SEARCH_BENCHMARK.md) |
 
 ## Latest verification
 

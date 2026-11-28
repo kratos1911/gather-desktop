@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 29 November 2026 — Photo search benchmark
+
+Verified the pinned SigLIP 2 checkpoint and benchmarked it on 15 images.
+Measured an 85 ms warm CPU search p95 and 0.002 ms saved-label lookup p95.
+The confidence sweep exposed missed labels at the initial cutoff. Photo
+import and desktop thumbnail latency still require integration checks.
+[Benchmark results](PHOTO_SEARCH_BENCHMARK.md)
+
 ## 28 November 2026 — Signup toast and Windows updater
 
 Built Gather 0.1.1 with the verification toast above sign-in and a Windows
