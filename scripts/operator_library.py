@@ -29,13 +29,14 @@ from services.worker.docx_processing import DOCXError, MEDIA as DOCX_MEDIA
 from services.worker.image_processing import ImageError, MEDIA as IMAGE_MEDIA
 from services.worker.trial_usage import TrialModel
 from services.worker.search_timing import SearchTiming, timed
+from services.worker.upload_limits import file_limit
 
 PILOT_USERS = frozenset(('8b8de9a3-6600-465d-9ae6-8a0f2271c1dc',
                          '903b7ed0-9d21-467c-907a-4032d589f4c4'))
 
 
 class PilotSession(LibrarySession):
-    def __init__(self, *args, text_files=False, dispatcher=None,pdf_files=False,docx_files=False,image_files=False,cancel=None,query_cache=None,search_prepare=None,hybrid_search=False,record_search=None):
+    def __init__(self, *args, text_files=False, dispatcher=None,pdf_files=False,docx_files=False,image_files=False,cancel=None,query_cache=None,search_prepare=None,hybrid_search=False,record_search=None,public_trial=False):
         super().__init__(*args,query_cache=query_cache,search_prepare=search_prepare,hybrid_search=hybrid_search)
         self.text_files = text_files
         self.dispatcher = dispatcher
@@ -44,6 +45,7 @@ class PilotSession(LibrarySession):
         self.image_files=image_files
         self.cancel=cancel
         self.record_search=record_search
+        self.public_trial=public_trial
 
     def import_text(self, **values):
         try:
@@ -104,6 +106,9 @@ class PilotSession(LibrarySession):
         return owner
 
     def _validate_import_scope(self, original, media, confirm_cloud_storage):
+        trial=getattr(self,'public_trial',False)
+        if len(original)>file_limit(media,trial=trial):
+            raise LibraryError('upload_size')
         if original == RAW and media == 'text/plain' and confirm_cloud_storage is False:
             return
         if not self.text_files:
@@ -123,7 +128,7 @@ class PilotSession(LibrarySession):
             raise LibraryError('file_invalid') from None
         # The operator provider already permits only three calls per process.
         # Reject before storing a file that cannot fit a fresh worker's budget.
-        if len(chunks)>3:
+        if len(chunks)>(16 if trial else 3):
             raise LibraryError('file_exceeds_pilot_budget')
         calls=getattr(self._provider,'calls',None)
         if type(calls) is int and len(chunks)>3-calls:
@@ -162,10 +167,11 @@ class PilotSession(LibrarySession):
 
 
 class PilotWorker(ExpectedWorker):
-    def __init__(self, *args, text_files=False, automatic=False):
+    def __init__(self, *args, text_files=False, automatic=False, public_trial=False):
         super().__init__(*args)
         self.text_files = text_files
         self.automatic = automatic
+        self.public_trial = public_trial
         self.cleanup_wait_seconds = getattr(self.worker,'cleanup_wait_seconds',6)
         self._trial_ticket = None
 
@@ -180,7 +186,8 @@ class PilotWorker(ExpectedWorker):
             if value.get('id') != self.job_id:
                 raise WorkerStartError('different_job_claimed')
             if value.get('owner_id') not in PILOT_USERS:
-                raise WorkerStartError('pilot_user_only')
+                if not self.public_trial or self.worker.call('authorize_trial_job',value['id'],value['lease_token']) is not True:
+                    raise WorkerStartError('pilot_user_only')
             self._trial_ticket = (value['id'], value['lease_token'])
         if function == 'read_job_original' and not self.text_files and value != RAW.hex():
             raise ValueError('pilot_fixture_only')
@@ -228,13 +235,15 @@ def run_ready_worker(worker, identity):
 def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,automatic=False,record=None,pdf_files=False,
                   reuse_worker=False,early_prepare=False,record_timings=False,docx_files=False,image_files=False,
                   query_cache=None,search_previews=False,reuse_search_http=False,record_search=None,file_previews=False,
-                  auto_retry=False):
+                  auto_retry=False,public_trial=False):
     """Shared trusted composition for operator and explicit managed-cloud startup."""
+    if public_trial and (not isinstance(provider,TrialModel) or not automatic or not auto_retry or not file_previews):
+        raise ValueError('public_trial_requires_complete_metered_pipeline')
     dispatcher=None
     if automatic:
         repository=DatabaseRepository(worker_config,operation_timeout=15,reuse_worker=reuse_worker)
         def create_worker(job):
-            worker = PilotWorker(repository,job,text_files=text_files,automatic=True)
+            worker = PilotWorker(repository,job,text_files=text_files,automatic=True,public_trial=public_trial)
             model = provider.bind(worker.charge_trial_document) if isinstance(provider, TrialModel) else provider
             return WorkerRun(worker,
                 StartupProvider(model,lambda cancel:wait_for_automatic_startup(identity,cancel=cancel),
@@ -251,11 +260,15 @@ def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,
         def admission(owner):
             repo=DatabaseRepository(config,owner=owner,operation_timeout=15)
             return AutomaticAdmission(repo,auto_retry=auto_retry) if dispatcher is not None else repo
-        return PilotSession(SessionClient(BASE,key,token,cancel=cancel,reuse_search_http=reuse_search_http),admission,provider,
+        session_type=PilotSession
+        if public_trial:
+            from services.worker.public_trial import PublicTrialSession
+            session_type=PublicTrialSession
+        return session_type(SessionClient(BASE,key,token,cancel=cancel,reuse_search_http=reuse_search_http),admission,provider,
             text_files=text_files,dispatcher=dispatcher,pdf_files=pdf_files,docx_files=docx_files,image_files=image_files,cancel=cancel,query_cache=query_cache,
             search_prepare=lambda cancelled:wait_for_automatic_startup(identity,cancel=cancelled),
-            hybrid_search=True,record_search=record_search)
-    return LibraryAPI(session,dispatcher=dispatcher,search_previews=search_previews,file_previews=file_previews)
+            hybrid_search=True,record_search=record_search,public_trial=public_trial)
+    return LibraryAPI(session,dispatcher=dispatcher,search_previews=search_previews,file_previews=file_previews,public_trial=public_trial)
 
 
 def main():

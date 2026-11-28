@@ -13,7 +13,8 @@ import sys
 
 PYPDF_VERSION = '6.21.4'
 PARSER_VERSION = 'pdf-pypdf6.21.4-text-v1'
-MAX_BYTES = 65536
+MAX_BYTES = 2 * 1024 * 1024
+MAX_TEXT_BYTES = 65536
 MAX_PAGES = 20
 MAX_STREAM_BYTES = 262144
 MAX_REPLY_BYTES = 524288
@@ -33,7 +34,7 @@ def validate_bytes(raw):
 
 def validate_text(body,pages,text_sha256):
     if (not isinstance(body,str)
-            or not body.strip() or len(body.encode('utf-8')) > MAX_BYTES
+            or not body.strip() or len(body.encode('utf-8')) > MAX_TEXT_BYTES
             or any((ord(c)<32 and c not in '\t\r\n') or 127<=ord(c)<=159 for c in body)
             or text_sha256 != hashlib.sha256(body.encode('utf-8')).hexdigest()):
         raise PDFError('pdf_invalid_output')
@@ -102,7 +103,7 @@ def _extract(raw):
         parts.append(text)
         pages.append({'number':number,'start':length,'end':length+len(text)})
         length += len(text)
-        if sum(len(part.encode('utf-8')) for part in parts)>MAX_BYTES:
+        if sum(len(part.encode('utf-8')) for part in parts)>MAX_TEXT_BYTES:
             raise PDFError('pdf_text_limit')
     body = ''.join(parts)
     return validate_document({'source_sha256':hashlib.sha256(raw).hexdigest(),

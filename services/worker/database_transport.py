@@ -20,8 +20,8 @@ from services.worker.ingestion_repository import FUNCTIONS, PostgresRepository, 
 from services.worker.service_transport import strict_json
 
 ROOT = Path(__file__).resolve().parents[2]
-MAX_WIRE = 2 * 1024 * 1024
-MAX_REPLY = 1024 * 1024
+MAX_WIRE = 12 * 1024 * 1024
+MAX_REPLY = 6 * 1024 * 1024
 DEADLINE = 5
 SLOTS = threading.BoundedSemaphore(2)  # One operation plus lease heartbeat.
 
@@ -136,7 +136,7 @@ class DatabaseRepository:
             measurements.update(validated_timing(value.pop('timing',{})))
             if set(value)=={'result'}:
                 return value['result']
-            if set(value) in ({'error'},{'error','reason'}) and value['error'] in ('stale_lease','invalid_input','temporarily_unavailable'):
+            if set(value) in ({'error'},{'error','reason'}) and value['error'] in ('stale_lease','invalid_input','temporarily_unavailable','trial_storage_exhausted','source_quota_exceeded'):
                 raise RepositoryError(value['error'],reason=value.get('reason'))
             raise RepositoryError('temporarily_unavailable')
         except subprocess.TimeoutExpired:

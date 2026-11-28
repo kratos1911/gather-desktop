@@ -16,7 +16,8 @@ PARSER_VERSION = 'image-tesseract-5.5.0-eng-v1'
 ENGINE = 'tesseract-5.5.0-lstm'
 MODEL_SHA256 = '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'
 PILLOW_VERSION = '13.0.0'
-MAX_BYTES = 65536
+MAX_BYTES = 1024 * 1024
+MAX_TEXT_BYTES = 65536
 MAX_PIXELS = 1048576
 MAX_SIDE = 4096
 MAX_REGIONS = 128
@@ -50,7 +51,7 @@ def dimensions(width, height):
 
 def validate_text(body, regions, text_sha256, width, height):
     dimensions(width, height)
-    if (type(body) is not str or not body.strip() or len(body.encode('utf-8')) > MAX_BYTES
+    if (type(body) is not str or not body.strip() or len(body.encode('utf-8')) > MAX_TEXT_BYTES
             or any((ord(c) < 32 and c not in '\t\r\n') or 127 <= ord(c) <= 159 for c in body)
             or hashlib.sha256(body.encode('utf-8')).hexdigest() != text_sha256):
         raise ImageError('image_invalid_output')
@@ -239,7 +240,7 @@ def from_tsv(tsv, raw, width, height):
         parts.append(part)
         offset += len(part)
     body = ''.join(parts)
-    if len(body.encode('utf-8')) > MAX_BYTES:
+    if len(body.encode('utf-8')) > MAX_TEXT_BYTES:
         raise ImageError('image_text_limit')
     return validate_document(dict(source_sha256=hashlib.sha256(raw).hexdigest(),
         text_sha256=hashlib.sha256(body.encode('utf-8')).hexdigest(), parser_version=PARSER_VERSION,

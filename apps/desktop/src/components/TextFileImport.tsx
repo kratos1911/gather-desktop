@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { LibraryClientError } from "../services/libraryClient";
 import { readTextFile, type SelectedTextFile } from "../services/textFile";
+import { publicTrial } from "../services/trialConfiguration";
 
 const messages: Record<string, string> = {
   file_type: "Choose a TXT or Markdown file (.txt, .md or .markdown).",
-  file_size: "Choose a nonempty file no larger than 64 KiB.",
+  file_size: publicTrial
+    ? "Use PDF or DOCX up to 2 MiB, PNG/JPEG up to 1 MiB, or UTF-8 text up to 64 KiB."
+    : "Choose a nonempty file no larger than 64 KiB.",
   file_encoding: "Save this file as UTF-8, then select it again.",
   file_controls: "This file contains binary or unsupported control characters.",
   file_empty: "This file has no searchable text.",
@@ -116,7 +119,8 @@ export function TextFileImport({
         onChange={(event) => void choose(event.target.files?.[0])}
       />
       <p>
-        Private testing only. {allowImages && "PNG/JPEG printed English text, "}
+        {publicTrial ? "Public trial. " : "Private testing only. "}
+        {allowImages && "PNG/JPEG printed English text, "}
         {allowDocx
           ? allowPdf
             ? "DOCX body text, PDF with selectable text or UTF-8 text,"
@@ -124,8 +128,11 @@ export function TextFileImport({
           : allowPdf
             ? "PDF with selectable text, or UTF-8 text,"
             : "UTF-8,"}{" "}
-        at most 64 KiB. Choosing a file reads it locally; nothing is uploaded
-        until you confirm and save.
+        {publicTrial
+          ? "up to 2 MiB for PDF/DOCX, 1 MiB for images, and 64 KiB for text."
+          : "at most 64 KiB."}{" "}
+        Choosing a file reads it locally; nothing is uploaded until you confirm
+        and save.
       </p>
       {reading && <p role="status">Reading selected file locally…</p>}
       {selected && (

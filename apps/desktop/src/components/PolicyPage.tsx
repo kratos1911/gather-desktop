@@ -1,4 +1,5 @@
 import { pilotAvailable } from "../services/pilotConfiguration";
+import { publicTrial, supportEmail } from "../services/trialConfiguration";
 export type PolicyKind = "privacy" | "terms" | "copyright";
 const pages: Record<
   PolicyKind,
@@ -109,16 +110,71 @@ const pilotPages: typeof pages = {
     ],
   },
 };
+const trialPages: typeof pages = {
+  privacy: {
+    title: "Privacy in the Gather trial",
+    sections: [
+      {
+        title: "Your account",
+        body: "The public trial accepts confirmed email accounts for people aged 18 and over. Supabase handles passwords and email confirmation. The signup server checks your date of birth, records eligibility and removes the birthday from the new profile. Sessions stay in application memory.",
+      },
+      {
+        title: "Your files and processing",
+        body: "Saving sends the file and filename through Gather’s Google Cloud API in Mumbai to Supabase in Sydney. Extracted text is sent to Gather’s private embedding model in Mumbai. Encrypted query embeddings may be cached for ten minutes in Upstash, Mumbai. The app shows your account’s files and checks current ownership on each operation.",
+      },
+      {
+        title: "Deletion and local copies",
+        body: "Delete hides a saved source immediately. Cleanup removes the active cloud original, extracted text, vectors and processing records, while retaining a minimal replay guard. Opening an original saves a separate copy in Downloads → Gather. You manage that local copy. Application logs omit file contents and credentials. Provider logs and backups follow each provider’s retention policies.",
+      },
+      {
+        title: "Contact",
+        body: `For account help, privacy questions or account deletion requests, contact ${supportEmail}.`,
+      },
+    ],
+  },
+  terms: {
+    title: "Gather trial limits",
+    sections: [
+      {
+        title: "Supported documents",
+        body: "PDF and DOCX files can be up to 2 MiB. PNG/JPEG images can be up to 1 MiB and one megapixel. UTF-8 TXT and Markdown can be up to 64 KiB. Extracted text, page and passage limits also apply. Encrypted PDFs, scanned PDFs without selectable text and some Word features are unsupported.",
+      },
+      {
+        title: "Processing and allowance",
+        body: "Saving starts processing. Temporary failures retry within three processing attempts. A daily account allowance and a shared monthly model allowance bound usage. Exhaustion pauses processing until reset. Files become searchable only after publication. You can open and delete saved files while the model allowance is exhausted.",
+      },
+      {
+        title: "Evaluation release",
+        body: "This is an unsigned Windows trial installer. Keep your original files and use documents you own or have permission to process. The trial has limited places, storage and usage. Search may return incomplete or unrelated matches. You can inspect the original source to assess a result.",
+      },
+    ],
+  },
+  copyright: {
+    title: "Copyright and content",
+    sections: [
+      {
+        title: "Permission to process",
+        body: "Upload only documents you own or are permitted to use. The trial does not offer public file sharing.",
+      },
+      {
+        title: "Report a concern",
+        body: `Contact ${supportEmail} with the work, the file or location concerned, your contact details and the reason for your request. Requests are reviewed by the Gather operator.`,
+      },
+    ],
+  },
+};
 export function PolicyPage({ kind }: { kind: PolicyKind }) {
   const pilot = pilotAvailable;
-  const page = (pilot ? pilotPages : pages)[kind];
+  const page = (publicTrial ? trialPages : pilot ? pilotPages : pages)[kind];
   return (
     <section className="content policy-page">
       <h1>{page.title}</h1>
       <p className="subtitle">
-        {pilot
-          ? "Private evaluation build · Updated 31 October 2026"
-          : "Current development build · Updated 26 September 2026"}
+        {publicTrial
+          ? "Public evaluation trial · Updated 18 November 2026"
+          : pilot
+            ? "Private evaluation build · Updated 31 October 2026"
+            : "Current development build · Updated 26 September 2026"}
       </p>
       {page.sections.map((section) => (
         <section key={section.title}>

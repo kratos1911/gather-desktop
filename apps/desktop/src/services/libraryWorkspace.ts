@@ -173,6 +173,8 @@ export class LibraryWorkspace {
             "access_denied",
             "session_required",
             "busy",
+            "trial_storage_exhausted",
+            "source_quota_exceeded",
             "image_size",
             "image_invalid",
             "image_dimensions",
@@ -339,6 +341,7 @@ export class LibraryWorkspace {
         status.state === "failed" ||
         status.state === "cancelled" ||
         status.processing_health === "capacity" ||
+        status.processing_health === "quota" ||
         status.processing_health === "exhausted" ||
         status.processing_health === "interrupted" ||
         (status.state === "queued" &&

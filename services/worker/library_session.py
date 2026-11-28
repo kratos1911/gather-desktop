@@ -13,6 +13,7 @@ from services.worker.service_transport import TransportError
 from services.worker.source_listing import parameters, page
 from services.worker.model_availability import MODEL_HTTP, status_reply
 from services.worker.document_metadata import checked_original, enrich_published
+from services.worker.ingestion_repository import RepositoryError
 
 
 class LibraryError(Exception):
@@ -58,6 +59,10 @@ class LibrarySession:
             # No owner parameter exists on the user-facing method.
             return submit(self._admission(owner), request_id=request_id, title=title,
                           original=original, media=media, source_id=source_id,document=document)
+        except RepositoryError as error:
+            if error.code in ('trial_storage_exhausted','source_quota_exceeded'):
+                raise LibraryError(error.code) from None
+            raise LibraryError('import_failed') from None
         except Exception:
             raise LibraryError('import_failed') from None
 

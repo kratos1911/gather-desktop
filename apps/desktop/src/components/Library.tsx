@@ -21,6 +21,8 @@ import {
 } from "../services/pilotConfiguration";
 import { PILOT_EMAILS, signInPilot } from "../services/pilotAuth";
 import { MODEL_MESSAGES } from "../services/modelAvailability";
+import { publicTrial, supportEmail } from "../services/trialConfiguration";
+import { signInPublic, signUpPublic } from "../services/publicAuth";
 import { TextFileImport } from "./TextFileImport";
 import { ModelConnection } from "./ModelConnection";
 import { PolicyPage, type PolicyKind } from "./PolicyPage";
@@ -28,6 +30,18 @@ import "./Library.css";
 
 const messages: Record<string, string> = {
   ...MODEL_MESSAGES,
+  trial_storage_exhausted:
+    "Your trial storage is full. Delete an unneeded file and finish its cleanup before saving another.",
+  source_quota_exceeded:
+    "Your library has reached its file limit. Delete an unneeded file and finish its cleanup to free a slot.",
+  trial_access_denied:
+    "Confirm your email before signing in. The trial may also be full or closed.",
+  signup_failed:
+    "Account creation could not finish. Check your details or try again later.",
+  signup_age: "Gather’s public trial is available to people aged 18 and over.",
+  upload_size: publicTrial
+    ? "Choose a PDF or DOCX up to 2 MiB, an image up to 1 MiB, or text up to 64 KiB."
+    : "Choose a file up to 64 KiB.",
   network_unavailable:
     "The library is unreachable. Check your connection, then retry the same action.",
   service_unavailable:
@@ -71,8 +85,12 @@ const messages: Record<string, string> = {
     "This pilot accepts at most 128 nonempty extracted paragraphs.",
   docx_invalid_output:
     "DOCX validation failed. The document was not published.",
-  docx_size: "Choose a nonempty DOCX of at most 64 KiB.",
-  image_size: "Choose a nonempty PNG/JPEG image of at most 64 KiB.",
+  docx_size: publicTrial
+    ? "Choose a nonempty DOCX of at most 2 MiB."
+    : "Choose a nonempty DOCX of at most 64 KiB.",
+  image_size: publicTrial
+    ? "Choose a nonempty PNG/JPEG image of at most 1 MiB."
+    : "Choose a nonempty PNG/JPEG image of at most 64 KiB.",
   image_invalid:
     "This image could not be safely decoded. Choose an original PNG or JPEG.",
   image_dimensions:
@@ -106,7 +124,9 @@ const messages: Record<string, string> = {
   pdf_invalid:
     "The PDF could not be safely parsed. Choose a valid PDF with selectable text.",
   pdf_invalid_output: "PDF validation failed. The file was not published.",
-  pdf_size: "Choose a nonempty PDF of at most 64 KiB.",
+  pdf_size: publicTrial
+    ? "Choose a nonempty PDF of at most 2 MiB."
+    : "Choose a nonempty PDF of at most 64 KiB.",
   pdf_timeout:
     "PDF extraction reached its deadline. It was not retried automatically.",
   pdf_busy: "Another PDF is being checked. Wait before trying again.",
@@ -277,6 +297,8 @@ function processingLabel(
       : "Queued for processing";
   if (status.processing_health === "capacity")
     return "Waiting for processing capacity";
+  if (status.processing_health === "quota")
+    return "Allowance reached · resumes after reset";
   if (
     status.processing_health === "exhausted" ||
     (status.state === "failed" && status.attempts === 3)
@@ -325,7 +347,12 @@ export default function Library() {
     workspace.subscribe,
     workspace.getSnapshot,
   );
-  const [email, setEmail] = useState<string>(PILOT_EMAILS[0]);
+  const [email, setEmail] = useState<string>(
+    publicTrial ? "" : PILOT_EMAILS[0],
+  );
+  const [registering, setRegistering] = useState(false);
+  const [birthDate, setBirthDate] = useState("");
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -424,8 +451,25 @@ export default function Library() {
     const started = ++epoch.current;
     setSigningIn(true);
     setLocalError(null);
+    setAuthMessage(null);
     try {
-      const token = await signInPilot(email, value, key, controller.signal);
+      if (publicTrial && registering) {
+        await signUpPublic(email, value, birthDate, key, controller.signal);
+        if (!controller.signal.aborted && epoch.current === started) {
+          setRegistering(false);
+          setBirthDate("");
+          setAuthMessage(
+            "Check your email to confirm your account, then sign in here.",
+          );
+        }
+        return;
+      }
+      const token = await (publicTrial ? signInPublic : signInPilot)(
+        email,
+        value,
+        key,
+        controller.signal,
+      );
       if (!controller.signal.aborted && epoch.current === started) {
         workspace.setSession(token);
         await workspace.loadSources();
@@ -740,28 +784,80 @@ export default function Library() {
               onSubmit={(event) => void login(event)}
             >
               <label htmlFor="library-account">Account</label>
-              <select
-                id="library-account"
-                value={email}
-                disabled={signingIn}
-                onChange={(event) => setEmail(event.target.value)}
-              >
-                {PILOT_EMAILS.map((account) => (
-                  <option key={account}>{account}</option>
-                ))}
-              </select>
+              {publicTrial ? (
+                <input
+                  id="library-account"
+                  type="email"
+                  value={email}
+                  required
+                  autoComplete="email"
+                  disabled={signingIn}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              ) : (
+                <select
+                  id="library-account"
+                  value={email}
+                  disabled={signingIn}
+                  onChange={(event) => setEmail(event.target.value)}
+                >
+                  {PILOT_EMAILS.map((account) => (
+                    <option key={account}>{account}</option>
+                  ))}
+                </select>
+              )}
               <label htmlFor="library-password">Password</label>
               <input
                 id="library-password"
                 ref={password}
                 type="password"
-                autoComplete="current-password"
+                autoComplete={registering ? "new-password" : "current-password"}
+                minLength={registering ? 12 : undefined}
                 required
                 disabled={signingIn}
               />
+              {publicTrial && registering && (
+                <>
+                  <label htmlFor="library-birth-date">Date of birth</label>
+                  <input
+                    id="library-birth-date"
+                    type="date"
+                    value={birthDate}
+                    required
+                    disabled={signingIn}
+                    onChange={(event) => setBirthDate(event.target.value)}
+                  />
+                  <small>
+                    For ages 18+. The server checks eligibility and removes your
+                    birthday from the new profile.
+                  </small>
+                </>
+              )}
               <button className="add-file" disabled={signingIn || !key}>
-                {signingIn ? "Signing in…" : "Sign in"}
+                {signingIn
+                  ? "Please wait…"
+                  : registering
+                    ? "Create account"
+                    : "Sign in"}
               </button>
+              {publicTrial && (
+                <button
+                  type="button"
+                  className="quiet-button"
+                  disabled={signingIn}
+                  onClick={() => {
+                    setRegistering(!registering);
+                    setLocalError(null);
+                    setAuthMessage(null);
+                  }}
+                >
+                  {registering ? "Back to sign in" : "Create an account"}
+                </button>
+              )}
+              {authMessage && <p role="status">{authMessage}</p>}
+              {publicTrial && supportEmail && (
+                <small>Account help · {supportEmail}</small>
+              )}
               {!key && (
                 <p role="status">
                   Public connection configuration is missing. Open the
@@ -1106,7 +1202,9 @@ export default function Library() {
           ) : panel === "settings" ? (
             <>
               <p className="library-footnote">
-                Private testing · two existing accounts
+                {publicTrial
+                  ? "Public trial · ages 18+"
+                  : "Private testing · two existing accounts"}
               </p>
               {state.imageEnabled && (
                 <p>
@@ -1123,8 +1221,9 @@ export default function Library() {
                   : state.pdfEnabled
                     ? "PDF, TXT and Markdown. Text files use UTF-8;"
                     : "TXT and Markdown only, UTF-8,"}{" "}
-                up to 64 KiB and three processing passages per file. This pilot
-                has two source slots per account.
+                {publicTrial
+                  ? "PDF/DOCX up to 2 MiB, images up to 1 MiB and text up to 64 KiB. Processing supports up to 16 passages. New trial accounts can save five files within their storage allowance."
+                  : "up to 64 KiB and three processing passages per file. This pilot has two source slots per account."}
               </p>
               <p>
                 Stored text and authentication use Supabase in Sydney.

@@ -29,7 +29,7 @@ pub fn open_saved_original(
     bytes: Vec<u8>,
 ) -> Result<bool, String> {
     let failed = || "original_save_failed".to_owned();
-    if !(1..=65_536).contains(&bytes.len()) {
+    if !(1..=2_097_152).contains(&bytes.len()) {
         return Err(failed());
     }
     let extension = extension(&media, &bytes).ok_or_else(failed)?;

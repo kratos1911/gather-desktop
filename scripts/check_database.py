@@ -18,6 +18,7 @@ def run(*args, input=None, timeout=60):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--public-trial-only', action='store_true', help='Check signup, storage and quota recovery in an isolated database.')
     parser.add_argument('--trial-usage-only', action='store_true', help='Verify trial model quotas without model calls.')
     parser.add_argument('--keyword-only',action='store_true',help='Verify owned published keyword retrieval with synthetic vectors only.')
     parser.add_argument('--listing-only',action='store_true',help='Apply schema and run only source listing acceptance checks.')
@@ -50,8 +51,9 @@ def main():
                  *sorted((ROOT / 'supabase/migrations').glob('*.sql')),
                  ROOT / ('tests/database/image_publication.sql' if args.image_only else 'tests/database/docx_publication.sql' if args.docx_only else 'tests/database/recovery_readiness.sql' if args.recovery_only else 'tests/database/pdf_publication.sql' if args.pdf_only else 'tests/database/owned_cleanup.sql' if args.cleanup_only else 'tests/database/automatic_processing.sql' if args.automatic_only else 'tests/database/source_listing.sql')]
         if args.keyword_only: files[-1]=ROOT/'tests/database/keyword_search.sql'
+        if args.public_trial_only: files[-1]=ROOT/'tests/database/public_trial.sql'
         if args.trial_usage_only: files[-1]=ROOT/'tests/database/trial_model_usage.sql'
-        files += ([] if args.trial_usage_only or args.keyword_only or args.image_only or args.listing_only or args.automatic_only or args.cleanup_only or args.pdf_only or args.recovery_only or args.docx_only else [
+        files += ([] if args.public_trial_only or args.trial_usage_only or args.keyword_only or args.image_only or args.listing_only or args.automatic_only or args.cleanup_only or args.pdf_only or args.recovery_only or args.docx_only else [
                  ROOT / 'tests/database/ownership.sql',
                  ROOT / 'tests/database/lifecycle.sql',
                  ROOT / 'tests/database/ingestion_jobs.sql'])
@@ -63,6 +65,9 @@ def main():
         for line in result.stderr.splitlines():
             if 'PASS:' in line:
                 print(line)
+        if args.public_trial_only:
+            print('Public trial SQL checks passed using synthetic accounts and vectors.')
+            return
         if args.trial_usage_only:
             trial_usage_concurrency(name)
             return

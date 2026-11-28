@@ -936,3 +936,8 @@ Use the same durable job and stored backoff so a temporary failure or expired
 lease can recover without a click. Keep terminal input errors and exhausted
 attempts visible. Preserve per-instance model capacity checks. Existing manual
 jobs require explicit enrollment, as approved for the older synthetic fixture.
+
+28 November: start the worldwide recruiter trial at 18+. Check the stated
+date of birth during Auth creation and preserve only the eligibility result.
+Strip it from Auth profiles and email identities, including later metadata
+writes. Confirm email before admitting trial users. See [public trial](PUBLIC_TRIAL.md).

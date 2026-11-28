@@ -26,6 +26,7 @@ FUNCTIONS = {
     'claim_automatic_text_job': 1,
     'stage_pdf': 6, 'stage_docx': 6, 'stage_image': 6,
     'trial_query_usage': 1, 'charge_trial_document': 2,
+    'authorize_trial_job': 2, 'pause_trial_job': 3,
 }
 
 
@@ -63,8 +64,11 @@ class PostgresRepository:
                 except Exception:
                     pass
             state = getattr(error, 'sqlstate', None) or getattr(error, 'pgcode', None)
+            message = getattr(getattr(error, 'diag', None), 'message_primary', None)
             code = 'stale_lease' if state == '55000' else (
                 'invalid_input' if state and state[:2] in ('22', '23', '42') else 'temporarily_unavailable')
+            if state == 'P0001' and message in ('trial_storage_exhausted','source_quota_exceeded'):
+                code = message
             raise RepositoryError(code,reason='sqlstate_'+state if isinstance(state,str) else None) from None
         finally:
             if connection is not None and self.close_connection:

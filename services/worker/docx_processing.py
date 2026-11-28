@@ -11,7 +11,8 @@ import xml.etree.ElementTree as ET
 
 MEDIA = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 PARSER_VERSION = 'docx-ooxml-body-v1'
-MAX_BYTES = 65536
+MAX_BYTES = 2 * 1024 * 1024
+MAX_TEXT_BYTES = 65536
 MAX_MEMBERS = 128
 MAX_PART_BYTES = 524288
 MAX_EXPANDED_BYTES = 1048576
@@ -40,7 +41,7 @@ def validate_bytes(raw):
 
 
 def validate_text(body, paragraphs, text_sha256):
-    if (type(body) is not str or not body.strip() or len(body.encode('utf-8')) > MAX_BYTES
+    if (type(body) is not str or not body.strip() or len(body.encode('utf-8')) > MAX_TEXT_BYTES
             or any((ord(c) < 32 and c not in '\t\r\n') or 127 <= ord(c) <= 159 for c in body)
             or hashlib.sha256(body.encode('utf-8')).hexdigest() != text_sha256):
         raise DOCXError('docx_invalid_output')
@@ -201,7 +202,7 @@ def _extract(raw):
                 paragraphs.append(dict(number=number, start=offset, end=offset + len(text)))
                 offset += len(text)
             body = ''.join(result)
-            if len(body.encode('utf-8')) > MAX_BYTES:
+            if len(body.encode('utf-8')) > MAX_TEXT_BYTES:
                 raise DOCXError('docx_text_limit')
             return validate_document(dict(source_sha256=hashlib.sha256(raw).hexdigest(),
                 text_sha256=hashlib.sha256(body.encode('utf-8')).hexdigest(),

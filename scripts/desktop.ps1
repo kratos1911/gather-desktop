@@ -1,4 +1,4 @@
-param([ValidateSet('preview', 'desktop', 'build', 'test', 'install', 'lint', 'typecheck', 'format-check', 'native-pilot', 'installer-pilot')][string]$Action = 'preview')
+param([ValidateSet('preview', 'desktop', 'build', 'test', 'install', 'lint', 'typecheck', 'format-check', 'native-pilot', 'installer-pilot', 'native-trial', 'installer-trial')][string]$Action = 'preview')
 $ErrorActionPreference = 'Stop'
 $appPath = Join-Path $PSScriptRoot '../apps/desktop'
 $nodeCandidates = @()
@@ -35,6 +35,8 @@ try {
         'preview' { & $nodePath scripts/frontend.mjs dev }
         'desktop' { & $nodePath node_modules/@tauri-apps/cli/tauri.js dev }
         'native-pilot' { & $nodePath node_modules/@tauri-apps/cli/tauri.js build --debug --no-bundle --config src-tauri/tauri.pilot.conf.json }
+        'native-trial' { & $nodePath node_modules/@tauri-apps/cli/tauri.js build --debug --no-bundle --config src-tauri/tauri.pilot.conf.json --config src-tauri/tauri.trial.conf.json }
+        'installer-trial' { & $nodePath node_modules/@tauri-apps/cli/tauri.js bundle --debug --bundles nsis --config src-tauri/tauri.pilot.conf.json --config src-tauri/tauri.trial.conf.json --config '{"bundle":{"useLocalToolsDir":true}}' }
         'installer-pilot' { & $nodePath node_modules/@tauri-apps/cli/tauri.js bundle --debug --bundles nsis --config src-tauri/tauri.pilot.conf.json --config '{"bundle":{"useLocalToolsDir":true}}' }
         'build' { & $nodePath scripts/frontend.mjs build }
         'test' { & $nodePath node_modules/vitest/vitest.mjs run }

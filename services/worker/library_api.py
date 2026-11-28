@@ -20,6 +20,7 @@ from services.worker.model_availability import MODEL_HTTP
 from services.worker.pdf_processing import validate_bytes as validate_pdf_bytes
 from services.worker.docx_processing import MEDIA as DOCX_MEDIA, validate_bytes as validate_docx_bytes, ERRORS as DOCX_ERRORS
 from services.worker.image_processing import MEDIA as IMAGE_MEDIA, validate_bytes as validate_image_bytes, ERRORS as IMAGE_ERRORS
+from services.worker.upload_limits import REQUEST_BYTES
 
 ROUTES = {
     '/v1/import': ({'request_id', 'title', 'media', 'content_base64'}, {'source_id','confirm_cloud_storage'}),
@@ -73,13 +74,16 @@ def validate(path, value):
 
 class LibraryAPI:
     """Single-flight HTTP; trusted composition may attach a separate dispatcher."""
-    def __init__(self, session_factory, *, dispatcher=None, search_previews=False, file_previews=False):
+    def __init__(self, session_factory, *, dispatcher=None, search_previews=False, file_previews=False,public_trial=False):
         if not callable(session_factory) or type(search_previews) is not bool or type(file_previews) is not bool:
             raise ValueError('invalid_configuration')
         self.factory = session_factory
         self.dispatcher = dispatcher
         self.search_previews = search_previews
         self.file_previews = file_previews
+        self.public_trial=public_trial
+        self.max_request_bytes=REQUEST_BYTES if public_trial else MAX_REQUEST_BYTES
+        self.max_response_bytes=4*1024*1024 if public_trial else MAX_RESPONSE_BYTES
         self.slot = threading.BoundedSemaphore(1)
         self.stopping = threading.Event()
         self._active = set()
@@ -121,7 +125,7 @@ class LibraryAPI:
         async def reply(status, value):
             try:
                 raw = json.dumps(value, allow_nan=False).encode('utf-8')
-                if len(raw) > MAX_RESPONSE_BYTES:
+                if len(raw) > self.max_response_bytes:
                     raise ValueError()
             except (ValueError, TypeError, RecursionError):
                 status, raw = 503, b'{"error":"invalid_service_output"}'
@@ -131,6 +135,24 @@ class LibraryAPI:
             await send({'type':'http.response.body', 'body':raw})
 
         path = scope.get('path')
+        if self.public_trial and path in ('/','/download/Gather-Setup.exe'):
+            from services.worker.trial_distribution import serve_download
+            if scope['method']=='GET' and not scope.get('query_string'):
+                scope.get('gather.body_complete',lambda:None)()
+            if await serve_download(scope,send,support=getattr(self,'support_email','')):
+                return
+        if self.public_trial and path == '/confirmed' and scope['method']=='GET' and not scope.get('query_string'):
+            scope.get('gather.body_complete',lambda:None)()
+            from hashlib import sha256
+            script=b"history.replaceState(null,'','/confirmed')"
+            policy=b"default-src 'none'; frame-ancestors 'none'; script-src 'sha256-"+base64.b64encode(sha256(script).digest())+b"'"
+            html=b'<!doctype html><html lang="en"><meta charset="utf-8"><title>Gather</title><script>'+script+b'</script><h1>Return to Gather</h1><p>You can now return to the app and sign in with your confirmed email.</p></html>'
+            await send({'type':'http.response.start','status':200,'headers':[
+                (b'content-type',b'text/html; charset=utf-8'),(b'cache-control',b'no-store'),
+                (b'content-security-policy',policy),
+                (b'referrer-policy',b'no-referrer'),(b'x-content-type-options',b'nosniff')]})
+            await send({'type':'http.response.body','body':html})
+            return
         if self.stopping.is_set():
             return await reply(503, {'error':'server_stopping'})
         if (path not in ROUTES or (path == '/v1/search-previews' and not self.search_previews)
@@ -154,8 +176,8 @@ class LibraryAPI:
         try:
             lengths = headers.get(b'content-length', [])
             if (scope.get('query_string') or len(lengths) != 1
-                    or len(lengths[0]) > 6 or not lengths[0].isdigit()
-                    or not 0 < int(lengths[0]) <= MAX_REQUEST_BYTES
+                    or len(lengths[0]) > 7 or not lengths[0].isdigit()
+                    or not 0 < int(lengths[0]) <= self.max_request_bytes
                     or headers.get(b'content-type') != [b'application/json']
                     or headers.get(b'content-encoding', []) not in ([], [b'identity'])
                     or b'transfer-encoding' in headers
@@ -230,6 +252,9 @@ class LibraryAPI:
             except LibraryError as error:
                 code = str(error)
                 status = 401 if code == 'session_unavailable' else 503
+                if code=='trial_access_denied': status=403
+                if code=='upload_size': status=400
+                if code in ('trial_storage_exhausted','source_quota_exceeded'): status=429
                 if code in MODEL_HTTP: status = MODEL_HTTP[code]
                 elif code == 'library_unavailable': status = 503
                 elif code == 'busy': status = 429
@@ -246,7 +271,7 @@ class LibraryAPI:
                 print('Operator request failed: '+(code if code in safe_codes else 'operation_failed'),file=sys.stderr,flush=True)
                 pdf_codes={'pdf_size','pdf_invalid','pdf_invalid_output','pdf_encrypted','pdf_active_content','pdf_page_limit',
                     'pdf_text_required','pdf_stream_limit','pdf_text_limit','pdf_parser_unavailable','pdf_busy','pdf_timeout','pdf_cancelled'}
-                return await reply(status, {'error': code if code in MODEL_HTTP or code in pdf_codes or code in DOCX_ERRORS or code in IMAGE_ERRORS or code in ('session_unavailable','busy') else 'operation_failed'})
+                return await reply(status, {'error': code if code in MODEL_HTTP or code in pdf_codes or code in DOCX_ERRORS or code in IMAGE_ERRORS or code in ('session_unavailable','busy','trial_access_denied','upload_size','trial_storage_exhausted','source_quota_exceeded') else 'operation_failed'})
             except Exception:
                 return await reply(503, {'error':'operation_failed'})
             if path == '/v1/list' and self.search_previews:

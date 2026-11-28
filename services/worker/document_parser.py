@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -29,11 +30,16 @@ def extract(raw, *, script, validate, error, prefix, child_errors, cancel=None):
     try:
         if cancel is not None and cancel.is_set():
             raise error(prefix + '_cancelled')
-        process = subprocess.Popen([sys.executable, '-I', '-B', str(script), '--child'],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            env={'PATH': os.defpath, 'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1'},
-            start_new_session=True)
-        deadline, first = time.monotonic() + WALL_SECONDS, True
+        # Give the child all input before polling. Retrying communicate() without
+        # input can leave a partially written pipe open while the child waits for EOF.
+        with tempfile.TemporaryFile() as document:
+            document.write(raw)
+            document.seek(0)
+            process = subprocess.Popen([sys.executable, '-I', '-B', str(script), '--child'],
+                stdin=document, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                env={'PATH': os.defpath, 'LANG': 'C.UTF-8', 'PYTHONDONTWRITEBYTECODE': '1'},
+                start_new_session=True)
+        deadline = time.monotonic() + WALL_SECONDS
         while True:
             if cancel is not None and cancel.is_set():
                 raise error(prefix + '_cancelled')
@@ -41,10 +47,10 @@ def extract(raw, *, script, validate, error, prefix, child_errors, cancel=None):
             if remaining <= 0:
                 raise error(prefix + '_timeout')
             try:
-                output, _ = process.communicate(input=raw if first else None, timeout=min(.1, remaining))
+                output, _ = process.communicate(timeout=min(.1, remaining))
                 break
             except subprocess.TimeoutExpired:
-                first = False
+                continue
         if len(output) > MAX_REPLY_BYTES:
             raise error(prefix + '_invalid_output')
         try:

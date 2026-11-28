@@ -1,6 +1,7 @@
 """Explicit managed-cloud composition. No local secret or caller-token fallback."""
 import os
 import json
+import re
 from pathlib import Path
 from scripts.operator_library import compose_pilot
 from scripts.check_cloud_ingestion import BoundedProvider,IDENTITY
@@ -53,6 +54,12 @@ def configuration(environment):
 
 
 def main():
+    if os.environ.get('GATHER_PUBLIC_TRIAL')=='1' and any(os.environ.get(name)!='1' for name in (
+            'GATHER_TRIAL_MODEL_USAGE','GATHER_AUTO_RETRY','GATHER_FILE_PREVIEWS')):
+        raise ValueError('public_trial_requires_quotas_and_recovery')
+    support=os.environ.get('GATHER_SUPPORT_EMAIL','')
+    if os.environ.get('GATHER_PUBLIC_TRIAL')=='1' and not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',support):
+        raise ValueError('public_trial_support_required')
     key,(admission,worker)=configuration(os.environ)
     identity=MetadataTokenProvider(IDENTITY)
     try:
@@ -77,8 +84,10 @@ def main():
             search_previews=os.environ.get('GATHER_SEARCH_PREVIEWS')=='1',
             file_previews=os.environ.get('GATHER_FILE_PREVIEWS')=='1',
             auto_retry=os.environ.get('GATHER_AUTO_RETRY')=='1',
+            public_trial=os.environ.get('GATHER_PUBLIC_TRIAL')=='1',
             reuse_search_http=os.environ.get('GATHER_SEARCH_HTTP_REUSE')=='1',
             record_search=search_log if os.environ.get('GATHER_SEARCH_TIMING')=='1' else None)
+        app.support_email=support
         create_cloud_server(app,os.environ).run()
     finally: identity.invalidate()
 

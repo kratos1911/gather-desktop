@@ -84,6 +84,7 @@ class SessionClient:
     def __call__(self, method, path, payload=None):
         routes = {
             '/auth/v1/user': ('GET', None),
+            '/rest/v1/rpc/enroll_public_trial': ('POST', set()),
             '/rest/v1/rpc/search_published_text': ('POST',
                 {'p_query','p_model','p_revision','p_dimensions','p_limit'}),
             '/rest/v1/rpc/search_published_keywords': ('POST',

@@ -1,5 +1,6 @@
 /** HTTP contract only. No UI activation, credential persistence or automatic retries. */
 import { MODEL_HTTP, type ModelStatus } from "./modelAvailability";
+import { uploadLimit } from "./trialConfiguration";
 export const DOCX_MEDIA =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document" as const;
 export type ImageMedia = "image/png" | "image/jpeg";
@@ -40,7 +41,7 @@ export type ImportReceipt = {
   automatic_processing?: boolean;
 };
 export type ProcessingHealth =
-  "active" | "scheduled" | "interrupted" | "exhausted" | "capacity";
+  "active" | "scheduled" | "interrupted" | "exhausted" | "capacity" | "quota";
 export type ProcessingStatus = {
   job_id: string;
   version_id: string;
@@ -131,6 +132,10 @@ export type PreparedImport = Readonly<{
 
 const MAX_REPLY = 512 * 1024;
 const ERROR_HTTP: Record<string, number> = {
+  trial_storage_exhausted: 429,
+  source_quota_exceeded: 429,
+  trial_access_denied: 403,
+  upload_size: 400,
   ...MODEL_HTTP,
   image_size: 400,
   image_invalid: 400,
@@ -188,9 +193,14 @@ function processingHealth(value: Record<string, unknown>): {
   if (health === undefined || health === null) return {};
   if (
     typeof health !== "string" ||
-    !["active", "scheduled", "interrupted", "exhausted", "capacity"].includes(
-      health,
-    ) ||
+    ![
+      "active",
+      "scheduled",
+      "interrupted",
+      "exhausted",
+      "capacity",
+      "quota",
+    ].includes(health) ||
     !["queued", "processing"].includes(String(value.state))
   )
     throw new LibraryClientError("invalid_response");
@@ -245,7 +255,7 @@ function offsets(value: Record<string, unknown>, body: string) {
 export function validImageBytes(bytes: Uint8Array, media: ImageMedia): boolean {
   const bounded = (w: number, h: number) =>
     w > 0 && h > 0 && w <= 4096 && h <= 4096 && w * h <= 1048576;
-  if (!bytes.length || bytes.length > 65536) return false;
+  if (!bytes.length || bytes.length > 1048576) return false;
   if (media === "image/png") {
     if (
       bytes.length < 33 ||
@@ -353,7 +363,7 @@ function imageMetadata(
     !regions.length ||
     previous !== length ||
     !encoded ||
-    encoded.length > 87384 ||
+    encoded.length > 1398104 ||
     encoded.length % 4 ||
     !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)
   )
@@ -436,7 +446,7 @@ export class LibraryClient {
       !title.trim() ||
       Array.from(title).length > 500 ||
       bytes.byteLength < 1 ||
-      bytes.byteLength > 65536 ||
+      bytes.byteLength > uploadLimit(media) ||
       ![
         "text/plain",
         "text/markdown",
@@ -835,13 +845,13 @@ export class LibraryClient {
         "image/jpeg",
       ].includes(media) ||
       encoded.length < 4 ||
-      encoded.length > 87384 ||
+      encoded.length > 4 * Math.ceil(uploadLimit(media, true) / 3) ||
       encoded.length % 4 !== 0 ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)
     )
       throw new LibraryClientError("invalid_response");
     const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
-    if (bytes.length < 1 || bytes.length > 65536)
+    if (bytes.length < 1 || bytes.length > uploadLimit(media, true))
       throw new LibraryClientError("invalid_response");
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     if (generation !== this.generation || signal?.aborted)
@@ -1138,7 +1148,13 @@ export class LibraryClient {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.byteLength;
-        if (size > MAX_REPLY) throw new LibraryClientError("invalid_response");
+        if (
+          size >
+          (route === "open-original" || route === "open"
+            ? 4 * 1024 * 1024
+            : MAX_REPLY)
+        )
+          throw new LibraryClientError("invalid_response");
         chunks.push(value);
       }
       if (generation !== this.generation)

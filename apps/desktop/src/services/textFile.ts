@@ -6,6 +6,7 @@ import {
   validImageBytes,
   type DocumentMedia,
 } from "./libraryClient";
+import { uploadLimit } from "./trialConfiguration";
 
 export const MAX_TEXT_FILE_BYTES = 65536;
 export type SelectedTextFile = Readonly<{
@@ -37,6 +38,18 @@ export async function readTextFile(
   allowImages = false,
 ): Promise<SelectedTextFile> {
   if (signal.aborted) throw new LibraryClientError("cancelled");
+  const media = /\.pdf$/i.test(file.name)
+    ? "application/pdf"
+    : /\.docx$/i.test(file.name)
+      ? DOCX_MEDIA
+      : /\.png$/i.test(file.name)
+        ? "image/png"
+        : /\.jpe?g$/i.test(file.name)
+          ? "image/jpeg"
+          : /\.txt$/i.test(file.name)
+            ? "text/plain"
+            : "text/markdown";
+  const maximum = uploadLimit(media);
   if (
     !file.name ||
     Array.from(file.name).length > 500 ||
@@ -51,11 +64,7 @@ export async function readTextFile(
     )
   )
     throw new LibraryClientError("file_type");
-  if (
-    !Number.isSafeInteger(file.size) ||
-    file.size < 1 ||
-    file.size > MAX_TEXT_FILE_BYTES
-  )
+  if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > maximum)
     throw new LibraryClientError("file_size");
   const bytes = await new Promise<Uint8Array>((resolve, reject) => {
     const reader = new FileReader();
@@ -69,7 +78,7 @@ export async function readTextFile(
       if (
         !(reader.result instanceof ArrayBuffer) ||
         reader.result.byteLength !== file.size ||
-        reader.result.byteLength > MAX_TEXT_FILE_BYTES
+        reader.result.byteLength > maximum
       )
         return reject(new LibraryClientError("file_size"));
       resolve(new Uint8Array(reader.result));
@@ -84,7 +93,7 @@ export async function readTextFile(
     };
     signal.addEventListener("abort", abort, { once: true });
     // Bound the actual read as well as the metadata check.
-    reader.readAsArrayBuffer(file.slice(0, MAX_TEXT_FILE_BYTES + 1));
+    reader.readAsArrayBuffer(file.slice(0, maximum + 1));
   });
   if (signal.aborted) throw new LibraryClientError("cancelled");
   if (/\.(png|jpe?g)$/i.test(file.name)) {

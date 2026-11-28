@@ -14,7 +14,7 @@ from services.inference.runtime import MODEL, REVISION, DIMENSIONS, InferenceErr
 from services.worker.embedding_client import embed_texts, Limits, EmbeddingError
 from services.worker.ingestion_repository import RepositoryError
 from services.worker.text_processing import process_request, PARSER_VERSION, MAX_SOURCE_BYTES
-from services.worker.model_availability import MODEL_HTTP
+from services.worker.model_availability import MODEL_HTTP, TRIAL_EXHAUSTED
 from services.worker.pdf_processing import extract_pdf, PDFError, PARSER_VERSION as PDF_PARSER, validate_document
 from services.worker.docx_processing import (MEDIA as DOCX_MEDIA, PARSER_VERSION as DOCX_PARSER,
     DOCXError, extract_docx, validate_document as validate_docx)
@@ -274,6 +274,10 @@ def run_once(repository, provider, *, cancel=None, timing=None):
         if isinstance(error, InferenceError) and str(error) == 'deadline_exceeded':
             code = 'timeout'
         try:
+            if provider_reason in TRIAL_EXHAUSTED:
+                state = repository.call('pause_trial_job', *args, provider_reason)
+                return {'state': state, 'job_id': job['id'], 'error_code':'temporarily_unavailable',
+                        'diagnostic': diagnostic}
             state = repository.call('fail_text_job', *args, code)
             return {'state':state,'job_id':job['id'],'error_code':code,'diagnostic':diagnostic}
         except RepositoryError:

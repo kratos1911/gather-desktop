@@ -45,8 +45,22 @@ class PDFProcessingTests(unittest.TestCase):
             with self.subTest(field=field),self.assertRaises(PDFError): validate_document(dict(doc,**{field:value}),raw)
     def test_size_signature_and_trailer_rejections(self):
         from services.worker.pdf_processing import validate_bytes
-        for raw in (b'not a PDF',b'%PDF-1.7\nmissing trailer',fixture()+b'active trailing bytes',b'%PDF-1.7\n'+b'x'*65536+b'%%EOF\n'):
+        for raw in (b'not a PDF',b'%PDF-1.7\nmissing trailer',fixture()+b'active trailing bytes',b'%PDF-1.7\n'+b'x'*2097152+b'%%EOF\n'):
             with self.assertRaises(PDFError): validate_bytes(raw)
+
+    def test_large_original_preserves_small_extracted_text_and_hash(self):
+        from pypdf import PdfReader, PdfWriter
+        writer=PdfWriter()
+        writer.append(PdfReader(io.BytesIO(fixture())))
+        writer.add_metadata({'/Description':'Synthetic metadata. '*6000})
+        stream=io.BytesIO();writer.write(stream);raw=stream.getvalue()
+        self.assertGreater(len(raw),65536)
+        self.assertLess(len(raw),2097152)
+        document=_extract(raw)
+        self.assertIn('fourteen days',document['body'])
+        self.assertEqual(document['source_sha256'],hashlib.sha256(raw).hexdigest())
+        if sys.platform=='linux':
+            self.assertEqual(extract_pdf(raw),document)
     def test_context_retains_raw_identity_and_returns_correct_page_numbers(self):
         raw=fixture();doc=_extract(raw);p=doc['pages'][1]
         source=Snapshot('owner','source','version',doc['source_sha256'],doc['body'],(Passage('p',p['start'],p['end']),),

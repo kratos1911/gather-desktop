@@ -1,0 +1,96 @@
+# Gather public Windows trial
+
+The first recruiter trial uses worldwide public self-signup for adults aged
+18 and over. Support and confirmation email use the approved
+`kpanigrahi5602@gmail.com` address. The installer is an unsigned evaluation
+build. Current-PC installation and executable identity were checked for the
+earlier candidate. The published 18+ installer was verified by its downloaded
+hash.
+
+## Prepared limits
+
+| Resource | Trial limit |
+| --- | --- |
+| Accounts, including registered unconfirmed accounts | 25 |
+| Files per new account | 5 |
+| PDF or DOCX original | 2 MiB |
+| PNG/JPEG original | 1 MiB, existing one-megapixel limit |
+| TXT/Markdown and extracted text | 64 KiB |
+| Indexing | 16 passages per file, three processing attempts |
+| Model usage | 30 daily attempts per account, 500 monthly attempts shared |
+| Retained originals | 8 MiB per account, 64 MiB shared |
+
+Original bytes also appear in processing storage. The byte allowances count
+retained job originals, including old versions, and keep headroom for staged
+copies and vectors. Cleanup releases storage. These are application bounds,
+and infrastructure or email costs have their own provider accounting.
+
+## Accounts and processing
+
+The signup trigger validates the supplied date of birth in the Auth account
+creation transaction and keeps a private eligibility record. Database triggers
+strip the birth date from persisted Auth profiles and email identity records
+on signup and subsequent metadata writes. Confirmed email and eligibility are required for
+trial enrollment. Admission creates owned source capacity, and repeated
+enrollment is idempotent. The next search independently verifies Auth and
+membership. New worker owners must have a trial membership under their lease.
+
+Public trial mode requires durable model metering, automatic recovery and file
+previews. Quota denial pauses the same processing job until the UTC reset. A
+quota resume keeps the current processing attempt, completed vectors and
+publication guards. It cannot create a fourth attempt. Old manual and pilot
+paths retain their configured limits.
+
+The installed client supports email signup and sign-in. The confirmation link
+returns to `/confirmed`; the user returns to Gather to sign in. The page clears
+the URL fragment. Selected files go to the existing API and Supabase storage,
+and the existing original-file flow opens verified bytes in Windows.
+
+## Packaging and release
+
+```powershell
+.\scripts\trial-desktop.ps1 -Action native -SupportEmail kpanigrahi5602@gmail.com
+.\scripts\trial-desktop.ps1 -Action installer -SupportEmail kpanigrahi5602@gmail.com
+```
+
+The script verifies the native hash before packaging an isolated NSIS copy.
+`output/public-trial/Gather-Setup.exe` and its digest are bundled in the API
+image. Public trial mode serves the download page at `/` and the exact installer
+at `/download/Gather-Setup.exe`. The normal app API still requires a session.
+
+Apply `202611150001_trial_model_usage.sql` if absent, followed by
+`202611180001_public_trial.sql`, `202611180002_trial_quota_recovery.sql`,
+`202611280001_public_trial_adults.sql` and
+`202611280002_trial_birth_date_minimization.sql`. Keep signup closed while
+verifying the age and metadata rules.
+Review and configure model and registration policy before setting
+`GATHER_PUBLIC_TRIAL=1`, `GATHER_TRIAL_MODEL_USAGE=1` and
+`GATHER_SUPPORT_EMAIL=kpanigrahi5602@gmail.com`. Existing preview, retry, format
+and worker-performance flags remain required. Supabase must keep email
+confirmation enabled, use the configured SMTP sender and allow the Gather
+`/confirmed` URL as its signup destination. The live [Windows download page](https://gather-library-pilot-119730530113.asia-south1.run.app/)
+serves the release with installer SHA-256
+`2864CBDFE6F3E282379160954E55067E17C43667FDC8449731915D626052AE0E`.
+
+Rollback closes registration in both Auth and trial policy before routing to
+the previous API revision. Preserve memberships, counters and saved data.
+Public clients need the trial API restored to use their account again.
+
+## Evidence and remaining acceptance
+
+The 26 isolated SQL checks cover the 18th-birthday boundary, Auth profile
+and identity writes, enrollment, storage caps, model quotas and final-attempt
+resumption. All 89 frontend checks passed. The live test PDF exposed a timeout
+in the subprocess input pipe. The correction passed 24 PDF/DOCX checks and
+parsed that 68,889-byte fixture locally in 1.2 seconds under a one-CPU limit.
+
+The active API revision is `gather-library-pilot-trial-03ea99e5`.
+Hosted confirmation and metadata checks passed with two generated accounts.
+The PDF reached ready on its first processing attempt. One account could
+search its passage and retrieve the exact original. The second account
+could neither see, open nor delete the file. The owner deleted it and
+confirmed cleanup. The durable meters recorded two model attempts total.
+Four generated signup accounts remain registered; the test file was removed.
+
+Signing and separate clean-machine verification remain open. Safe receipts
+are under `output/public-trial/`. Current status is in [MEMORY](MEMORY.md).

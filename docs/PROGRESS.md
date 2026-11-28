@@ -3,6 +3,16 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 28 November 2026: public 18+ recruiter trial
+
+Applied the trial quota, signup and recovery migrations, set up confirmed-email
+signup and published the Windows installer. The hosted test caught residual
+birth-date fields in Auth profiles and email identities. Paused signup, removed
+those fields from the two generated accounts and verified the metadata rules before
+reopening. A large original also exposed a parser pipe timeout. Deployed the
+tested correction and verified the generated PDF lifecycle, account isolation,
+two model attempts and cleanup. See [public trial](PUBLIC_TRIAL.md).
+
 ## 17 November 2026: automatic retry within the pilot limit
 
 Added database-directed retry scheduling, exact attempt/lease recovery and

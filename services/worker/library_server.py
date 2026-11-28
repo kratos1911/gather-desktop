@@ -67,7 +67,7 @@ class LibraryProtocol(H11Protocol):
 
     def data_received(self, data):
         self._received += len(data)
-        if self._received > MAX_HEADERS+MAX_REQUEST_BYTES:
+        if self._received > MAX_HEADERS+getattr(self.config.app,'max_request_bytes',MAX_REQUEST_BYTES):
             self.transport.close()
             return
         if not self._headers_done:

@@ -5,6 +5,7 @@ from hashlib import sha256
 from services.worker.pdf_processing import enrich_published as pdf_metadata
 from services.worker.docx_processing import MEDIA as DOCX_MEDIA, enrich_published as docx_metadata
 from services.worker.image_processing import MEDIA as IMAGE_MEDIA, enrich_published as image_metadata
+from services.worker.upload_limits import file_limit
 
 ORIGINAL_MEDIA = frozenset(('text/plain', 'text/markdown', 'application/pdf', DOCX_MEDIA, *IMAGE_MEDIA))
 
@@ -24,9 +25,10 @@ def checked_original(source_id, version_id, value):
             or value['media_type'] not in ORIGINAL_MEDIA):
         raise ValueError('invalid_original')
     encoded = value['content_base64']
-    if type(encoded) is not str or not 4 <= len(encoded) <= 87384:
+    maximum = file_limit(value['media_type'], trial=True)
+    if type(encoded) is not str or not 4 <= len(encoded) <= 4*((maximum+2)//3):
         raise ValueError('invalid_original')
     raw = base64.b64decode(encoded, validate=True)
-    if not 1 <= len(raw) <= 65536 or sha256(raw).hexdigest() != value['source_sha256']:
+    if not 1 <= len(raw) <= maximum or sha256(raw).hexdigest() != value['source_sha256']:
         raise ValueError('invalid_original')
     return value

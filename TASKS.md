@@ -93,6 +93,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-032 | Reported unrelated result fixed and verified in Gather | Live Windows turtle search returns empty and the Orchard paraphrase finds its expected note. Local replay preserves 64 answerable outcomes. Topic-adjacent relevance remains part of TASK-005. [Evidence](docs/SEARCH_ACCEPTANCE.md) |
 | TASK-033 | Card previews and original opening verified in Gather | The live Windows preview made zero extra requests. Opening one synthetic Markdown original returned exact bytes and launched the Windows default app. [Evidence](docs/FILE_PREVIEWS.md) |
 | TASK-034 | Automatic retry and accurate processing health verified | Temporary failures retry under the three-attempt pilot limit. The explicitly enrolled older synthetic job published on its final attempt and passed live search. [Evidence](docs/AUTOMATIC_RETRIES.md) |
+| TASK-035 | 18+ recruiter trial live and verified | Hosted two-account isolation and the generated PDF lifecycle passed. The Windows download is verified. Code signing and a separate clean-machine install remain open. [Trial contract](docs/PUBLIC_TRIAL.md) |
 
 ## Latest verification
 
