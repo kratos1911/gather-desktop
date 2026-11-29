@@ -1,24 +1,21 @@
 """Evaluate a pinned local SigLIP 2 checkpoint and prefix lookup on labeled fixtures."""
 
 import argparse
-import hashlib
 import json
 import math
 import statistics
 import time
 from pathlib import Path
 
+from services.worker.photo_visuals import MODEL_SHA256, REVISION, VOCABULARY, file_hash, label_prompts, load_weights
 
-REVISION = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
-MODEL_SHA256 = "612923381c76ec5a9bed335d1c48827e3f2e506ac31b044b63b2031fadee6a0b"
+
 REFERENCE = {
     "cats": "https://images.cocodataset.org/val2017/000000039769.jpg",
     "bee": "https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/bee.jpg",
     "bus": "https://raw.githubusercontent.com/ultralytics/assets/main/im/bus.jpg",
     "dog": "https://raw.githubusercontent.com/pytorch/hub/master/images/dog.jpg",
 }
-VOCABULARY = ("red car", "blue car", "red bicycle", "blue bicycle", "dog",
-              "cats", "bee", "bus", "invoice", "beach")
 QUERIES = (
     ("red car", "red-car"), ("blue car", "blue-car"),
     ("red bicycle", "red-bicycle"), ("blue bicycle", "blue-bicycle"),
@@ -101,42 +98,6 @@ def stats(samples):
             "p95": round(sorted(samples)[math.ceil(len(samples) * .95) - 1], 3)}
 
 
-def file_hash(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def load_weights(model, path, torch):
-    """Read the pinned float32 checkpoint in chunks to bound Windows RAM use."""
-    parameters = model.state_dict()
-    with path.open("rb") as stream, torch.no_grad():
-        header_size = int.from_bytes(stream.read(8), "little")
-        if not 0 < header_size <= 8 * 1024 * 1024:
-            raise ValueError("Invalid checkpoint header size.")
-        header = json.loads(stream.read(header_size))
-        header.pop("__metadata__", None)
-        if set(header) != set(parameters):
-            raise ValueError("Checkpoint and model tensor names differ.")
-        for name, target in parameters.items():
-            entry = header[name]
-            start, end = entry["data_offsets"]
-            if (entry["dtype"] != "F32" or tuple(entry["shape"]) != tuple(target.shape)
-                    or end - start != target.numel() * 4):
-                raise ValueError(f"Unexpected tensor metadata for {name}.")
-            stream.seek(8 + header_size + start)
-            flat = target.view(-1)
-            block_elements = 2 * 1024 * 1024
-            for offset in range(0, flat.numel(), block_elements):
-                length = min(block_elements, flat.numel() - offset)
-                raw = bytearray(length * 4)
-                if stream.readinto(raw) != len(raw):
-                    raise ValueError(f"Incomplete checkpoint tensor {name}.")
-                flat[offset:offset + length].copy_(torch.frombuffer(raw, dtype=torch.float32))
-
-
 def run(model_path, output, threshold, threads):
     from PIL import Image
     import torch
@@ -176,9 +137,7 @@ def run(model_path, output, threshold, threads):
                     images.append(image.convert("RGB"))
             features.append(model.get_image_features(**processor(images=images, return_tensors="pt")))
         visuals = torch.nn.functional.normalize(torch.cat(features), dim=-1)
-        label_prompts = [prompt for label in VOCABULARY
-                         for prompt in (label, f"a photo of {label}", f"a photo of a {label}")]
-        scores = confidence(text_features(label_prompts), visuals)
+        scores = confidence(text_features(label_prompts(VOCABULARY)), visuals)
         scores = scores.reshape(len(VOCABULARY), 3, len(rows)).amax(dim=1)
         index = {label: [rows[i][1].name for i, score in enumerate(scores[row]) if score >= threshold]
                  for row, label in enumerate(VOCABULARY)}

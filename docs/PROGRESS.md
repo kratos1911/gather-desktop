@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 29 November 2026 — Visual photo labels and thumbnails
+
+Wired the opt-in visual worker, versioned photo metadata, and Library
+prefix search. Passed 100 desktop tests, 58 worker/API tests, 24
+database notices, and both Windows builds. A native WebView2 fixture
+measured 2.5 ms p95 to thumbnail load and zero requests while typing.
+[Library integration](PHOTO_SEARCH_BENCHMARK.md#library-integration)
+
 ## 29 November 2026 — Photo search benchmark
 
 Verified the pinned SigLIP 2 checkpoint and benchmarked it on 15 images.

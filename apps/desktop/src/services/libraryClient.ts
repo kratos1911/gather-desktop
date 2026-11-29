@@ -57,6 +57,7 @@ export type LibrarySource = {
   kind: "file" | "bookmark";
   created_at: string;
   published_version_id: string | null;
+  photo?: { labels: string[]; thumbnail_base64: string; has_text: boolean };
   processing_version_id: string | null;
   job_id: string | null;
   state: "queued" | "processing" | "ready" | "failed" | "cancelled" | null;
@@ -655,6 +656,26 @@ export class LibraryClient {
         )
           throw new LibraryClientError("invalid_response");
         source.preview = preview?.trim() ? preview : null;
+      }
+      if (value.photo !== undefined) {
+        const photo = record(value.photo);
+        const labels = array(photo.labels, 10).map(text);
+        const thumbnail = text(photo.thumbnail_base64);
+        if (
+          !source.published_version_id ||
+          source.kind !== "file" ||
+          labels.some((label) => !label.trim() || label.length > 48) ||
+          typeof photo.has_text !== "boolean" ||
+          thumbnail.length > 10924 ||
+          thumbnail.length % 4 !== 0 ||
+          !/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(thumbnail)
+        )
+          throw new LibraryClientError("invalid_response");
+        source.photo = {
+          labels,
+          thumbnail_base64: thumbnail,
+          has_text: photo.has_text,
+        };
       }
       if (
         (value.can_resume !== undefined &&

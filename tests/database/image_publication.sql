@@ -113,3 +113,42 @@ begin
   if exists(select 1 from gather_private.image_text where version_id=vid) then raise exception 'image OCR metadata retained';end if;
   raise notice 'PASS: replacement, deletion fence and cascading image OCR cleanup';
 end $$;
+
+do $$
+declare
+  owner_id uuid:='00000000-0000-0000-0000-000000000557';
+  other_id uuid:='00000000-0000-0000-0000-000000000667';
+  receipt jsonb; claim jsonb;
+  sid uuid; vid uuid; jid uuid; token uuid;
+  original bytea:=decode('ffd8ff1234','hex');
+  photo jsonb:='{"revision":"75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2","labels":["red car"],"thumbnail_base64":"/9j/AA=="}';
+begin
+  insert into auth.users values(owner_id),(other_id);
+  insert into gather_private.source_quotas values(owner_id,2,0);
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
+  set local role gather_ingestion_coordinator;
+  receipt:=gather_private.submit_automatic_text(gen_random_uuid(),'visual.jpg',original,'image/jpeg',
+    'image-tesseract-5.5.0-eng-v1','token-512-overlap64-v1','Qwen/Qwen3-Embedding-0.6B','pinned-test-revision',512,null);
+  sid:=(receipt->>'source_id')::uuid;vid:=(receipt->>'version_id')::uuid;jid:=(receipt->>'job_id')::uuid;
+  set local role gather_ingestion_worker;
+  claim:=gather_private.claim_target_text_job(jid);token:=(claim->>'lease_token')::uuid;
+  perform gather_private.stage_photo_visual(jid,token,photo,true);
+  set local role authenticated;
+  if public.list_published_photo_visuals(array[vid])<>'[]'::jsonb then raise exception 'staging visible'; end if;
+  set local role gather_ingestion_worker;
+  perform gather_private.publish_text(jid,token);
+  set local role authenticated;
+  if public.list_published_photo_visuals(array[vid])->0->>'has_text' is distinct from 'false'
+     or public.list_published_photo_visuals(array[vid])->0->'labels' is distinct from '["red car"]'::jsonb
+     or decode(public.read_published_original(sid,vid)->>'content_base64','base64') is distinct from original
+     or exists(select 1 from public.open_published_text(sid,vid)) then raise exception 'visual publication mismatch'; end if;
+  perform set_config('request.jwt.claim.sub',other_id::text,true);
+  if public.list_published_photo_visuals(array[vid])<>'[]'::jsonb then raise exception 'foreign photo visible'; end if;
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
+  perform public.request_source_deletion(sid);
+  if public.list_published_photo_visuals(array[vid])<>'[]'::jsonb then raise exception 'deleted photo visible'; end if;
+  if not public.complete_source_cleanup(sid) then raise exception 'photo cleanup failed'; end if;
+  reset role;
+  if exists(select 1 from gather_private.photo_visuals where version_id=vid) then raise exception 'photo metadata retained'; end if;
+  raise notice 'PASS: visual-only publication retains the exact original and enforces ownership and cleanup';
+end $$;

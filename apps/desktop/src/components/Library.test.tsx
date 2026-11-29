@@ -126,6 +126,52 @@ async function login() {
 }
 
 describe("unified authenticated library (synthetic HTTP fixtures)", () => {
+  it("shows owned thumbnails as you type and clears them on sign-out", async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      page([
+        {
+          ...source,
+          title: "IMG_0421.jpg",
+          photo: {
+            labels: ["red car"],
+            thumbnail_base64: "/9j/AA==",
+            has_text: false,
+          },
+        },
+      ]),
+    );
+    setup(send);
+    render(<Library />);
+    await login();
+    fireEvent.change(screen.getByLabelText("Search your library"), {
+      target: { value: "red c" },
+    });
+    const matches = screen.getByRole("region", { name: "Matching photos" });
+    expect(
+      within(matches).getByRole("button", { name: "Preview IMG_0421.jpg" }),
+    ).toBeTruthy();
+    expect(send).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText("Search your library"), {
+      target: { value: "blue" },
+    });
+    expect(
+      screen.queryByRole("region", { name: "Matching photos" }),
+    ).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search your library"), {
+      target: { value: "red c" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Connection & account" }),
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Sign out",
+      }),
+    );
+    expect(
+      screen.queryByRole("region", { name: "Matching photos" }),
+    ).toBeNull();
+  });
   it.each([false, true])(
     "renders the same Orchard hit with keyword support %s",
     async (keywords) => {

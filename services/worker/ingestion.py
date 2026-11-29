@@ -98,17 +98,22 @@ def parse(raw, media, *, cancel=None):
     return result['document']
 
 
-def submit(repository, *, request_id, title, original, media, source_id=None, document=None):
+def submit(repository, *, request_id, title, original, media, source_id=None, document=None, visual_only=False):
     """Repository connection supplies verified auth context; payload has no owner."""
     UUID(request_id)
     if source_id is not None:
         UUID(source_id)
     if not isinstance(title, str) or not title.strip() or len(title) > 500:
         raise ValueError('invalid_input')
-    document = parse(original, media) if document is None else document
+    if visual_only:
+        from services.worker.image_processing import validate_bytes
+        if validate_bytes(original) != media:
+            raise ValueError('invalid_input')
+    else:
+        document = parse(original, media) if document is None else document
     if media == 'application/pdf': validate_document(document,original)
     if media == DOCX_MEDIA: validate_docx(document,original)
-    if media in IMAGE_MEDIA: validate_image(document,original)
+    if media in IMAGE_MEDIA and not visual_only: validate_image(document,original)
     parser = parser_version(media)
     return repository.call('submit_text', request_id, title, original, media,
                            parser, VERSION, MODEL, REVISION, DIMENSIONS, source_id)
@@ -182,7 +187,7 @@ class Lease:
             self.thread.join(wait)  # Includes the explicitly selected repository bound.
 
 
-def run_once(repository, provider, *, cancel=None, timing=None, admitted_extractions=None):
+def run_once(repository, provider, *, cancel=None, timing=None, admitted_extractions=None, photo_indexer=None):
     """Provider supplies count_tokens(text), infer(request, cancel=event).
 
     The tokenizer must match the pinned Qwen revision. An already-started Runtime
@@ -210,16 +215,38 @@ def run_once(repository, provider, *, cancel=None, timing=None, admitted_extract
                 raise ValueError('invalid_input')
             # Trusted claim/manifest/lease have passed. Preparation sends no
             # source text; parsing/staging can overlap its bounded readiness GETs.
-            if callable(getattr(type(provider),'start_prepare',None)):
-                provider.start_prepare(cancel=lease.cancelled)
+            visual = photo_indexer is not None and job['media_type'] in IMAGE_MEDIA
+            prepare = getattr(provider, 'start_prepare', None) if callable(getattr(type(provider),'start_prepare',None)) else None
+            if prepare and not visual:
+                prepare(cancel=lease.cancelled)
             stage('read_original')
             raw = bytes.fromhex(repository.call('read_job_original', *args))
             stage('parse_original')
             document = admitted_extractions.take(job, raw) if admitted_extractions is not None else None
             if document is None:
-                document = parse(raw, job['media_type'], cancel=lease.cancelled)
-            if len(raw) != job['input_bytes'] or document['source_sha256'] != job['content_sha256']:
+                try:
+                    document = parse(raw, job['media_type'], cancel=lease.cancelled)
+                except ImageError as error:
+                    if not visual or str(error) != 'image_text_required':
+                        raise
+            if len(raw) != job['input_bytes'] or sha256(raw).hexdigest() != job['content_sha256']:
                 raise ValueError('invalid_input')
+            if document is not None and document['source_sha256'] != job['content_sha256']:
+                raise ValueError('invalid_input')
+            if visual:
+                stage('index_photo')
+                metadata = photo_indexer.index(raw, cancel=lease.cancelled)
+                lease.check()
+                repository.call('stage_photo_visual', *args, metadata, document is None)
+                if document is None:
+                    with lease.lock:
+                        lease.check()
+                        stage('publish')
+                        version = repository.call('publish_text', *args)
+                        lease.stopped.set()
+                    return {'state':'ready','job_id':job['id'],'version_id':version}
+                if prepare:
+                    prepare(cancel=lease.cancelled)
 
             def count_tokens(text):
                 lease.check()

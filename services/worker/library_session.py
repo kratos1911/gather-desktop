@@ -28,12 +28,13 @@ def identifier(value):
 
 class LibrarySession:
     def __init__(self, api, admission_factory, provider, *, query_cache=None, search_prepare=None,
-                 hybrid_search=False, admitted_extractions=None):
+                 hybrid_search=False, admitted_extractions=None, photo_indexer=None):
         if not isinstance(api, SessionClient) or not callable(admission_factory):
             raise ValueError('invalid_library_configuration')
         self._api, self._admission, self._provider = api, admission_factory, provider
         self._query_cache = query_cache
         self._admitted_extractions = admitted_extractions
+        self._photo_indexer = photo_indexer
         if (search_prepare is not None and not callable(search_prepare)) or type(hybrid_search) is not bool:
             raise ValueError('invalid_library_configuration')
         self._search_prepare, self._hybrid_search = search_prepare, hybrid_search
@@ -60,7 +61,9 @@ class LibrarySession:
         try:
             # No owner parameter exists on the user-facing method.
             receipt = submit(self._admission(owner), request_id=request_id, title=title,
-                          original=original, media=media, source_id=source_id,document=document)
+                          original=original, media=media, source_id=source_id,document=document,
+                          visual_only=self._photo_indexer is not None and document is None
+                          and media in ('image/jpeg', 'image/png'))
             if self._admitted_extractions is not None:
                 self._admitted_extractions.remember(owner, receipt, media, document)
             return receipt
@@ -136,7 +139,19 @@ class LibrarySession:
                 name = 'list_library_processing_health'
                 payload['p_include_previews'] = include_previews
             rows = self._api('POST','/rest/v1/rpc/'+name,payload)
-            return page(rows,limit,cursor)
+            result = page(rows,limit,cursor)
+            if self._photo_indexer is not None:
+                items = {item['published_version_id']: item for item in result['items']
+                         if item['published_version_id'] is not None}
+                if items:
+                    photos = self._api('POST','/rest/v1/rpc/list_published_photo_visuals',
+                                       {'p_versions':list(items)})
+                    if type(photos) is not list or len(photos) > len(items):
+                        raise ValueError('invalid_photo_listing')
+                    for photo in photos:
+                        item = items.pop(photo['version_id'])
+                        item['photo'] = {key: photo[key] for key in ('labels','thumbnail_base64','has_text')}
+            return result
         except Exception:
             raise LibraryError('library_unavailable') from None
 

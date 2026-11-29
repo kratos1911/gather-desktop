@@ -74,10 +74,15 @@ def main():
             print(processing_log(result,getattr(provider,'calls',None)),flush=True)
         def search_log(timing):
             print('Search timing: '+json.dumps(timing,separators=(',',':')),flush=True)
+        photo_indexer = None
+        if photo_model := os.environ.get('GATHER_PHOTO_MODEL_PATH'):
+            from services.worker.photo_visuals import PhotoIndexer
+            photo_indexer = PhotoIndexer(Path(photo_model))
         app=compose_pilot(admission,worker,provider,identity,key,text_files=True,automatic=True,record=record,
             pdf_files=os.environ.get('GATHER_PDF_PILOT')=='1',
             docx_files=os.environ.get('GATHER_DOCX_PILOT')=='1',
             image_files=os.environ.get('GATHER_IMAGE_PILOT')=='1',
+            photo_indexer=photo_indexer,
             reuse_worker=os.environ.get('GATHER_WORKER_DB_REUSE')=='1',
             early_prepare=os.environ.get('GATHER_EARLY_MODEL_START')=='1',
             record_timings=os.environ.get('GATHER_PIPELINE_TIMING')=='1',query_cache=query_cache,

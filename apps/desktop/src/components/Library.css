@@ -530,6 +530,21 @@
   color: #ffcec1;
   border-color: #865e55;
 }
+.photo-matches h2 {
+  font-size: 16px;
+  margin-bottom: 12px;
+}
+.photo-thumbnail,
+.photo-preview {
+  display: block;
+  width: 100%;
+  height: 128px;
+  object-fit: contain;
+  margin-bottom: 12px;
+}
+.photo-preview {
+  height: 192px;
+}
 .library-update {
   justify-content: space-between;
 }

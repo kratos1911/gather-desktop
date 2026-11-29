@@ -36,7 +36,7 @@ class OperatorTests(unittest.TestCase):
         provider.count_tokens.side_effect = lambda text: len(text)
         library = PilotSession(api,factory,provider,text_files=True)
         for raw,media,code in ((b'\x00binary','text/plain','file_invalid'),(b'\xff','text/plain','file_invalid'),
-            (b'valid','text/html','file_invalid'),(b'x'*65537,'text/plain','file_invalid'),
+            (b'valid','text/html','file_invalid'),(b'x'*65537,'text/plain','upload_size'),
             (b'word '*500,'text/markdown','file_exceeds_pilot_budget')):
             with self.subTest(code=code),self.assertRaisesRegex(LibraryError,'^'+code+'$'):
                 library.import_text(original=raw,media=media,title='test',request_id='id',confirm_cloud_storage=True)

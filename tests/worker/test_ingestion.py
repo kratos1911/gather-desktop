@@ -2,7 +2,7 @@
 import hashlib
 import threading
 import unittest
-from unittest.mock import Mock, MagicMock
+from unittest.mock import ANY, Mock, MagicMock, patch
 
 from services.worker.ingestion import (AdmittedExtractions, parser_version, submit, run_once, Lease, RuntimeProvider,
     MODEL, REVISION, DIMENSIONS, VERSION, PARSER_VERSION)
@@ -40,6 +40,23 @@ class MemoryRepository:
 
 
 class IngestionTests(unittest.TestCase):
+    def test_photo_without_ocr_publishes_without_preparing_the_text_model(self):
+        from services.worker.image_processing import ImageError
+        repository = MemoryRepository()
+        repository.raw = b'\xff\xd8\xfffixture'
+        repository.job.update(media_type='image/jpeg', parser_version=parser_version('image/jpeg'),
+                              input_bytes=len(repository.raw),
+                              content_sha256=hashlib.sha256(repository.raw).hexdigest())
+        model = Mock()
+        indexer = Mock()
+        indexer.index.return_value = {'labels': ['red car']}
+        with patch('services.worker.ingestion.parse', side_effect=ImageError('image_text_required')):
+            result = run_once(repository, model, photo_indexer=indexer)
+        self.assertEqual(result['state'], 'ready')
+        indexer.index.assert_called_once_with(repository.raw, cancel=ANY)
+        self.assertIn(('stage_photo_visual', ('job','token',{'labels':['red car']},True)), repository.calls)
+        model.infer.assert_not_called()
+        model.count_tokens.assert_not_called()
     def test_admitted_extraction_is_owned_job_version_and_digest_bound(self):
         cache = AdmittedExtractions()
         raw = b'PDF fixture'

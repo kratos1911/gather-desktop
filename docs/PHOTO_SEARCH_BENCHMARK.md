@@ -44,7 +44,24 @@ filtered out five valid queries. The label cutoff needs evaluation on an
 independent photo set before adoption. Library loading and Windows
 thumbnail rendering still need end-to-end timing.
 
-The next integration milestone is to let a photo without text pass the
-import path, produce versioned visual metadata in the background worker,
-and attach it to the owned Library response. Thumbnail rendering and
-session invalidation need their own desktop checks.
+## Library integration
+
+The automatic worker can publish a photo without readable text when
+`GATHER_PHOTO_MODEL_PATH` points to the verified SigLIP 2 snapshot. The
+visual worker needs Torch, Transformers, SentencePiece, and Gather’s pinned
+Pillow version. The disposable image decoder supplies bounded RGB pixels
+and a small JPEG thumbnail. The worker stores the label list and
+thumbnail under the immutable publication version.
+
+The Library matches label prefixes from the loaded page in memory and
+shows matching photos above the collection. You can open the original
+from the photo preview. Existing OCR results remain available through the
+search form. Sign-out clears the page, and deletion removes the thumbnail
+and labels with the source version.
+
+The native Windows WebView2 fixture achieved **2.5 ms p95** from input to
+thumbnail load over 30 queries using model-generated labels and a fixture
+Library response. Typing sent zero requests. The stock Windows browser
+fixture measured 3.8 ms p95. This measures image load in the test renderer.
+The dog reference produced a thumbnail but no label at the provisional
+cutoff. Broader label validation and hosted worker capacity remain open.

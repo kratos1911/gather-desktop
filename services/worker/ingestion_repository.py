@@ -25,6 +25,7 @@ FUNCTIONS = {
     'submit_retrying_text': 10, 'automatic_retry_delay': 0,
     'claim_automatic_text_job': 1,
     'stage_pdf': 6, 'stage_docx': 6, 'stage_image': 6,
+    'stage_photo_visual': 4,
     'trial_query_usage': 1, 'charge_trial_document': 2,
     'authorize_trial_job': 2, 'pause_trial_job': 3,
 }

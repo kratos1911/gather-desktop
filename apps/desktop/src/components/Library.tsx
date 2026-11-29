@@ -370,6 +370,7 @@ export default function Library() {
   const [trial, setTrial] = useState<TrialAccess | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const photoQueryStarted = useRef<{ query: string; at: number } | null>(null);
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("Everything");
   const [readerPage, setReaderPage] = useState<number | null>(null);
@@ -668,6 +669,17 @@ export default function Library() {
   const sources = state.sources.filter((source) =>
     matches(source.title, filter),
   );
+  const photoPhrase = query.trim().toLowerCase().replace(/\s+/g, " ");
+  const photoMatches =
+    state.signedIn &&
+    photoPhrase &&
+    (filter === "Everything" || filter === "Images")
+      ? state.sources.filter((source) =>
+          source.photo?.labels.some((label) =>
+            label.toLowerCase().startsWith(photoPhrase),
+          ),
+        )
+      : [];
   const showResults = state.results !== null;
   const previewHit = previewTarget?.search
     ? grouped.get(`${previewTarget.sourceId}/${previewTarget.versionId}`)
@@ -811,7 +823,14 @@ export default function Library() {
                 id="library-search"
                 ref={search}
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  photoQueryStarted.current = {
+                    query: value,
+                    at: performance.now(),
+                  };
+                  setQuery(value);
+                }}
                 placeholder="Find what’s on your mind…"
                 autoComplete="off"
                 disabled={!state.signedIn || state.busy}
@@ -1083,6 +1102,55 @@ export default function Library() {
           </section>
         ) : (
           <>
+            {photoMatches.length > 0 && (
+              <section className="photo-matches" aria-label="Matching photos">
+                <h2>Matching photos</h2>
+                <ul className="saved-grid">
+                  {photoMatches.map((source) => (
+                    <li
+                      className="saved-card"
+                      key={`${query}/${source.source_id}`}
+                    >
+                      <button
+                        className="card-open"
+                        disabled={state.busy}
+                        aria-label={`Preview ${source.title}`}
+                        onClick={() =>
+                          showPreview(
+                            source.source_id,
+                            source.published_version_id!,
+                            false,
+                          )
+                        }
+                      >
+                        <img
+                          className="photo-thumbnail"
+                          alt=""
+                          src={`data:image/jpeg;base64,${source.photo!.thumbnail_base64}`}
+                          onLoad={() => {
+                            const started = photoQueryStarted.current;
+                            if (
+                              started?.query !== query ||
+                              typeof performance.measure !== "function"
+                            )
+                              return;
+                            photoQueryStarted.current = null;
+                            performance.clearMeasures(
+                              "gather-photo-query-to-thumbnail",
+                            );
+                            performance.measure(
+                              "gather-photo-query-to-thumbnail",
+                              { start: started.at },
+                            );
+                          }}
+                        />
+                        <span className="result-title">{source.title}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <div className="library-summary">
               <p>
                 {showResults ? (
@@ -1499,12 +1567,21 @@ export default function Library() {
             setPreviewTarget(null);
           }}
         >
-          <p className="file-preview-excerpt">
-            {previewHit
-              ? resultExcerpt(previewHit.text, submitted ?? "")
-              : (previewSource?.preview ??
-                "A short preview isn’t available for this file.")}
-          </p>
+          {previewSource?.photo && (
+            <img
+              className="photo-preview"
+              alt={previewSource.title}
+              src={`data:image/jpeg;base64,${previewSource.photo.thumbnail_base64}`}
+            />
+          )}
+          {previewSource?.photo?.has_text !== false && (
+            <p className="file-preview-excerpt">
+              {previewHit
+                ? resultExcerpt(previewHit.text, submitted ?? "")
+                : (previewSource?.preview ??
+                  "A short preview isn’t available for this file.")}
+            </p>
+          )}
           {previewHit && (
             <p className="result-citation">{resultCitation(previewHit)}</p>
           )}
@@ -1530,29 +1607,31 @@ export default function Library() {
                 {openingOriginal && state.busy ? "Opening…" : "Open original"}
               </button>
             )}
-            <button
-              className={
-                state.originalOpenEnabled ? "quiet-button" : "add-file"
-              }
-              disabled={state.busy}
-              onClick={() => {
-                setReaderPage(
-                  previewHit?.pages?.[0] ??
-                    previewHit?.paragraphs?.[0] ??
-                    previewHit?.ocr_regions?.[0] ??
-                    null,
-                );
-                setPreviewTarget(null);
-                act(() =>
-                  workspace.open(
-                    previewTarget.sourceId,
-                    previewTarget.versionId,
-                  ),
-                );
-              }}
-            >
-              Read saved text
-            </button>
+            {previewSource?.photo?.has_text !== false && (
+              <button
+                className={
+                  state.originalOpenEnabled ? "quiet-button" : "add-file"
+                }
+                disabled={state.busy}
+                onClick={() => {
+                  setReaderPage(
+                    previewHit?.pages?.[0] ??
+                      previewHit?.paragraphs?.[0] ??
+                      previewHit?.ocr_regions?.[0] ??
+                      null,
+                  );
+                  setPreviewTarget(null);
+                  act(() =>
+                    workspace.open(
+                      previewTarget.sourceId,
+                      previewTarget.versionId,
+                    ),
+                  );
+                }}
+              >
+                Read saved text
+              </button>
+            )}
           </div>
           {openingOriginal && notice}
         </PanelDialog>
