@@ -126,6 +126,50 @@ async function login() {
 }
 
 describe("unified authenticated library (synthetic HTTP fixtures)", () => {
+  it("finds indexed PDF, Word, TXT and Markdown entries as you type", async () => {
+    const files = [
+      ["Bill.pdf", "electricity"],
+      ["Agreement.docx", "contract"],
+      ["Notes.txt", "maintenance"],
+      ["Runbook.md", "deployment"],
+    ];
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      page(
+        files.map(([title, term], i) => {
+          const id = `00000000-0000-0000-0000-00000000010${i}`;
+          return {
+            ...source,
+            title,
+            source_id: id,
+            published_version_id: id,
+            processing_version_id: id,
+            job_id: id,
+            preview: "Cover page",
+            document_terms: [term],
+          };
+        }),
+      ),
+    );
+    setup(send);
+    render(<Library />);
+    await login();
+    const query = screen.getByLabelText("Search your library");
+    for (const [title, term] of files) {
+      fireEvent.change(query, { target: { value: term.slice(0, 4) } });
+      const matches = screen.getByRole("region", {
+        name: "Matching documents",
+      });
+      expect(
+        within(matches).getByRole("button", { name: `Preview ${title}` }),
+      ).toBeTruthy();
+      expect(within(matches).getAllByRole("button")).toHaveLength(1);
+    }
+    fireEvent.change(query, { target: { value: "missing term" } });
+    expect(
+      screen.queryByRole("region", { name: "Matching documents" }),
+    ).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
   it("shows owned thumbnails as you type and clears them on sign-out", async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValueOnce(
       page([

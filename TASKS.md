@@ -100,6 +100,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-039 | Gather 0.1.1 published and verified | Verification toast, signed update feed, and Windows installer are live. A second live version is needed for an in-app upgrade smoke test. [Release steps](docs/PUBLIC_TRIAL.md#windows-updates) |
 | TASK-040 | Photo search benchmark passed locally | SigLIP 2 ranked the correct category first on 16 local queries. [Photo search benchmark](docs/PHOTO_SEARCH_BENCHMARK.md) |
 | TASK-041 | Photo labels and thumbnails verified locally | Text-free photo publication, owned metadata, and Windows WebView2 typeahead pass. Hosted verification and label calibration remain open. [Library integration](docs/PHOTO_SEARCH_BENCHMARK.md#library-integration) |
+| TASK-042 | Document typeahead verified locally | PDF, DOCX, TXT and Markdown index content once and display loaded Library matches while typing. Hosted activation remains open. [Document typeahead](docs/SEARCH_LATENCY.md#document-search-as-you-type) |
 
 ## Latest verification
 

@@ -36,9 +36,10 @@ PILOT_USERS = frozenset(('8b8de9a3-6600-465d-9ae6-8a0f2271c1dc',
 
 
 class PilotSession(LibrarySession):
-    def __init__(self, *args, text_files=False, dispatcher=None,pdf_files=False,docx_files=False,image_files=False,cancel=None,query_cache=None,search_prepare=None,hybrid_search=False,record_search=None,public_trial=False,admitted_extractions=None,photo_indexer=None):
+    def __init__(self, *args, text_files=False, dispatcher=None,pdf_files=False,docx_files=False,image_files=False,cancel=None,query_cache=None,search_prepare=None,hybrid_search=False,record_search=None,public_trial=False,admitted_extractions=None,photo_indexer=None,document_typeahead=False):
         super().__init__(*args,query_cache=query_cache,search_prepare=search_prepare,hybrid_search=hybrid_search,
-                         admitted_extractions=admitted_extractions, photo_indexer=photo_indexer)
+                         admitted_extractions=admitted_extractions, photo_indexer=photo_indexer,
+                         document_typeahead=document_typeahead)
         self.text_files = text_files
         self.dispatcher = dispatcher
         self.pdf_files=pdf_files
@@ -245,7 +246,7 @@ def run_ready_worker(worker, identity):
 def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,automatic=False,record=None,pdf_files=False,
                   reuse_worker=False,early_prepare=False,record_timings=False,docx_files=False,image_files=False,
                   query_cache=None,search_previews=False,reuse_search_http=False,record_search=None,file_previews=False,
-                  auto_retry=False,public_trial=False,photo_indexer=None):
+                  auto_retry=False,public_trial=False,photo_indexer=None,document_typeahead=False):
     """Shared trusted composition for operator and explicit managed-cloud startup."""
     if public_trial and (not isinstance(provider,TrialModel) or not automatic or not auto_retry or not file_previews):
         raise ValueError('public_trial_requires_complete_metered_pipeline')
@@ -282,7 +283,8 @@ def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,
             text_files=text_files,dispatcher=dispatcher,pdf_files=pdf_files,docx_files=docx_files,image_files=image_files,cancel=cancel,query_cache=query_cache,
             search_prepare=lambda cancelled:wait_for_automatic_startup(identity,cancel=cancelled),
             hybrid_search=True,record_search=record_search,public_trial=public_trial,
-            admitted_extractions=admitted_extractions, photo_indexer=photo_indexer)
+            admitted_extractions=admitted_extractions, photo_indexer=photo_indexer,
+            document_typeahead=document_typeahead)
     return LibraryAPI(session,dispatcher=dispatcher,search_previews=search_previews,file_previews=file_previews,public_trial=public_trial)
 
 

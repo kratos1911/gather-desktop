@@ -7,17 +7,18 @@ create function pg_temp.expect_error(statement text,expected text,label text) re
 begin begin execute statement;exception when others then
 if sqlstate=expected then raise notice 'PASS: %',label;return;end if;raise;end;
 raise exception 'FAIL: missing denial %',label;end $$;
-create function pg_temp.fixture(who uuid,body text,publish boolean default true,target uuid default null)
+create function pg_temp.fixture(who uuid,body text,publish boolean default true,target uuid default null,
+  media text default 'text/plain')
 returns uuid language plpgsql as $$
 declare sid uuid;job uuid;claim jsonb;token uuid;raw bytea:=convert_to(body,'UTF8');
 begin
 perform set_config('request.jwt.claim.sub',who::text,true);
 sid:=coalesce(target,public.save_source(gen_random_uuid(),'file','Keyword fixture'));
 job:=gather_private.enqueue_text_job(who,sid,gen_random_uuid(),encode(sha256(raw),'hex'),
- 'utf8-plain-v1',octet_length(raw),'text/plain','fixture','synthetic','v1',256);
+ 'utf8-plain-v1',octet_length(raw),media,'fixture','synthetic','v1',256);
 if not publish then return sid;end if;
 claim:=gather_private.claim_target_text_job(job);token:=(claim->>'lease_token')::uuid;
-perform gather_private.stage_text(job,token,raw,'text/plain',
+perform gather_private.stage_text(job,token,raw,media,
  jsonb_build_array(jsonb_build_object('id',repeat('a',64),'start',0,'end',length(body))));
 if publish then
  perform gather_private.stage_vectors(job,token,'synthetic','v1',256,
@@ -51,6 +52,9 @@ select pg_temp.assert_true((public.read_published_original(:'own_sid',:'own_vid'
 select pg_temp.assert_true(public.read_published_original(:'foreign_sid',:'foreign_vid') is null
   and public.read_published_original(:'own_sid',:'second_vid') is null,'foreign and mismatched original reads return no data');
 select pg_temp.assert_true((select count(*)=2 and bool_and(similarity=0) from public.search_published_keywords('cedar',:'vector','synthetic','v1',256)),'exact word survives zero cosine; drafts, deleted and foreign rows hidden');
+select pg_temp.assert_true(jsonb_array_length(public.list_published_document_terms(array[:'second_vid'::uuid,:'foreign_vid'::uuid]))=1
+  and (public.list_published_document_terms(array[:'second_vid'::uuid])->0->'terms') ? 'cedar',
+  'typeahead includes terms beyond the preview and excludes another owner');
 select pg_temp.assert_true((select count(*)=2 from public.search_published_keywords('CEDAR',:'vector','synthetic','v1',256)),'case-insensitive matching');
 select pg_temp.assert_true((select count(*)=0 from public.search_published_keywords('cedars',:'vector','synthetic','v1',256)),'whole tokens, not substring matching');
 select pg_temp.assert_true((select count(*)=0 from public.search_published_keywords('unknownword',:'vector','synthetic','v1',256)),'absent exact term stays empty');
@@ -125,4 +129,12 @@ select pg_temp.assert_true(public.published_original_identity(:'own_sid',:'own_v
     and public.published_original_identity(:'second_sid',:'second_vid') is null
     and jsonb_array_length(public.search_published_previews('cedar',null,'synthetic','v1',256)->'keywords')=0,
     'revalidation and fast search reject superseded or deleted publications');
+select pg_temp.assert_true(public.list_published_document_terms(array[:'own_vid'::uuid,:'second_vid'::uuid])='[]'::jsonb,
+    'typeahead hides superseded and deleted document versions');
+reset role;
+select pg_temp.fixture('00000000-0000-0000-0000-000000000701','# Deployment Checklist',media=>'text/markdown') as sid \gset markdown_
+select version_id as vid from gather_private.published_sources where source_id=:'markdown_sid'::uuid \gset markdown_
+set local role authenticated;
+select pg_temp.assert_true((public.list_published_document_terms(array[:'markdown_vid'::uuid])->0->'terms') ? 'deployment',
+    'Markdown publication includes precomputed document terms');
 rollback;

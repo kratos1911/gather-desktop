@@ -1,5 +1,22 @@
 # Search latency
 
+## Document search as you type
+
+PDF, DOCX, TXT, and Markdown imports build a private term list from the
+extracted text. The migration also indexes existing staged document
+versions. Each version stores up to 512 distinct terms and 8 KiB of term
+text. The Library receives terms from the currently published versions on
+its loaded page. Filenames and existing previews support older API builds.
+
+The desktop matches term prefixes in memory and shows file suggestions.
+The existing Enter action runs the broader server search. The native
+Windows WebView2 fixture measured **1.6 ms p95** from input to the first
+result commit across 30 keystrokes and all four formats. Typing sent zero
+requests. This measures the loaded fixture Library.
+
+Hosted activation adds the document-typeahead migration and enables
+`GATHER_DOCUMENT_TYPEAHEAD` on the Library service.
+
 ## Recruiter performance candidate
 
 The desktop now records local User Timing entries for sign-in to Library,

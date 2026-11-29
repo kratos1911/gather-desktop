@@ -60,6 +60,10 @@ begin
       and hit->>'media_type'='application/pdf' and hit->'locations'='[2]'::jsonb
   ) then raise exception 'wrong pdf preview citation'; end if;
   raise notice 'PASS: pdf compact keyword preview retains exact location';
+  if (public.list_published_document_terms(array[vid])->0->'terms') ? 'page' is distinct from true then
+    raise exception 'PDF typeahead terms missing';
+  end if;
+  raise notice 'PASS: PDF publication includes precomputed document terms';
   if (select t.body from public.open_published_text(sid,vid) t)<>body then raise exception 'wrong extracted text';end if;
   perform set_config('request.jwt.claim.sub',other_id::text,true);
   if public.read_published_pdf(sid,vid) is not null or public.request_source_deletion(sid) then raise exception 'foreign access';end if;

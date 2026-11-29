@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 29 November 2026 — Document search as you type
+
+Added bounded document term indexing and Library prefix matching for PDF,
+DOCX, TXT and Markdown. Passed 101 desktop tests, 21 backend tests, and
+the isolated keyword and document publication checks. The native WebView2
+fixture measured 1.6 ms p95 across 30 keystrokes with zero requests while
+typing. [Timing evidence](SEARCH_LATENCY.md#document-search-as-you-type)
+
 ## 29 November 2026 — Visual photo labels and thumbnails
 
 Wired the opt-in visual worker, versioned photo metadata, and Library

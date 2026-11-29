@@ -74,6 +74,10 @@ begin
       and hit->>'media_type'='application/vnd.openxmlformats-officedocument.wordprocessingml.document' and hit->'locations'='[2]'::jsonb
   ) then raise exception 'wrong docx preview citation'; end if;
   raise notice 'PASS: docx compact keyword preview retains exact location';
+  if (public.list_published_document_terms(array[vid])->0->'terms') ? 'page' is distinct from true then
+    raise exception 'Word typeahead terms missing';
+  end if;
+  raise notice 'PASS: Word publication includes precomputed document terms';
   perform set_config('request.jwt.claim.sub',other_id::text,true);
   if exists(select 1 from public.search_published_text(vector,'Qwen/Qwen3-Embedding-0.6B','pinned-test-revision',512,20) r where r.source_id=sid)
     or exists(select 1 from public.open_published_text(sid,vid)) then raise exception 'foreign DOCX visible';end if;

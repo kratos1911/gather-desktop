@@ -28,13 +28,15 @@ def identifier(value):
 
 class LibrarySession:
     def __init__(self, api, admission_factory, provider, *, query_cache=None, search_prepare=None,
-                 hybrid_search=False, admitted_extractions=None, photo_indexer=None):
+                 hybrid_search=False, admitted_extractions=None, photo_indexer=None,
+                 document_typeahead=False):
         if not isinstance(api, SessionClient) or not callable(admission_factory):
             raise ValueError('invalid_library_configuration')
         self._api, self._admission, self._provider = api, admission_factory, provider
         self._query_cache = query_cache
         self._admitted_extractions = admitted_extractions
         self._photo_indexer = photo_indexer
+        self._document_typeahead = document_typeahead
         if (search_prepare is not None and not callable(search_prepare)) or type(hybrid_search) is not bool:
             raise ValueError('invalid_library_configuration')
         self._search_prepare, self._hybrid_search = search_prepare, hybrid_search
@@ -140,17 +142,26 @@ class LibrarySession:
                 payload['p_include_previews'] = include_previews
             rows = self._api('POST','/rest/v1/rpc/'+name,payload)
             result = page(rows,limit,cursor)
-            if self._photo_indexer is not None:
-                items = {item['published_version_id']: item for item in result['items']
-                         if item['published_version_id'] is not None}
-                if items:
-                    photos = self._api('POST','/rest/v1/rpc/list_published_photo_visuals',
-                                       {'p_versions':list(items)})
-                    if type(photos) is not list or len(photos) > len(items):
+            items = {item['published_version_id']: item for item in result['items']
+                     if item['published_version_id'] is not None}
+            if items and self._photo_indexer is not None:
+                photos = self._api('POST','/rest/v1/rpc/list_published_photo_visuals',
+                                   {'p_versions':list(items)})
+                if type(photos) is not list or len(photos) > len(items):
+                    raise ValueError('invalid_photo_listing')
+                for photo in photos:
+                    item = items[photo['version_id']]
+                    if 'photo' in item:
                         raise ValueError('invalid_photo_listing')
-                    for photo in photos:
-                        item = items.pop(photo['version_id'])
-                        item['photo'] = {key: photo[key] for key in ('labels','thumbnail_base64','has_text')}
+                    item['photo'] = {key: photo[key] for key in ('labels','thumbnail_base64','has_text')}
+            if items and self._document_typeahead:
+                documents = self._api('POST', '/rest/v1/rpc/list_published_document_terms',
+                                      {'p_versions':list(items)})
+                if type(documents) is not list or len(documents) > len(items):
+                    raise ValueError('invalid_document_terms')
+                for document in documents:
+                    item = items.pop(document['version_id'])
+                    item['document_terms'] = document['terms']
             return result
         except Exception:
             raise LibraryError('library_unavailable') from None

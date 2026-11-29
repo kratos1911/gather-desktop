@@ -105,6 +105,7 @@ class SessionClient:
             '/rest/v1/rpc/list_library_sources_with_recovery': ('POST', {'p_limit','p_before_created_at','p_before_id'}),
             '/rest/v1/rpc/list_library_file_previews': ('POST', {'p_limit','p_before_created_at','p_before_id'}),
             '/rest/v1/rpc/list_published_photo_visuals': ('POST', {'p_versions'}),
+            '/rest/v1/rpc/list_published_document_terms': ('POST', {'p_versions'}),
             '/rest/v1/rpc/list_library_processing_health': ('POST', {'p_limit','p_before_created_at','p_before_id','p_include_previews'}),
             '/rest/v1/rpc/request_source_deletion': ('POST', {'p_source_id'}),
             '/rest/v1/rpc/request_automatic_processing': ('POST', {'p_source','p_job','p_attempts'}),

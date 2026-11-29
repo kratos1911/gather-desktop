@@ -83,6 +83,7 @@ def main():
             docx_files=os.environ.get('GATHER_DOCX_PILOT')=='1',
             image_files=os.environ.get('GATHER_IMAGE_PILOT')=='1',
             photo_indexer=photo_indexer,
+            document_typeahead=os.environ.get('GATHER_DOCUMENT_TYPEAHEAD')=='1',
             reuse_worker=os.environ.get('GATHER_WORKER_DB_REUSE')=='1',
             early_prepare=os.environ.get('GATHER_EARLY_MODEL_START')=='1',
             record_timings=os.environ.get('GATHER_PIPELINE_TIMING')=='1',query_cache=query_cache,

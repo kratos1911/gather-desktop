@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -248,6 +249,10 @@ function fileLabel(title: string) {
 }
 function matches(title: string, filter: Filter) {
   return filter === "Everything" || fileType(title) === filter;
+}
+
+function documentWords(value: string) {
+  return value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 }
 function resultExcerpt(text: string, query: string) {
   const limit = 240;
@@ -669,6 +674,54 @@ export default function Library() {
   const sources = state.sources.filter((source) =>
     matches(source.title, filter),
   );
+  const documentIndex = useMemo(
+    () =>
+      state.sources
+        .filter(
+          (source) =>
+            source.kind === "file" &&
+            source.published_version_id &&
+            (source.document_terms !== undefined ||
+              /\.(pdf|docx|txt|md|markdown)$/i.test(source.title)),
+        )
+        .map((source) => ({
+          source,
+          terms: [
+            ...new Set([
+              ...documentWords(source.title),
+              ...(source.document_terms ?? documentWords(source.preview ?? "")),
+            ]),
+          ],
+        })),
+    [state.sources],
+  );
+  const queryWords = documentWords(query);
+  const documentMatches =
+    state.signedIn && queryWords.join("").length >= 2
+      ? documentIndex
+          .filter(
+            ({ source, terms }) =>
+              matches(source.title, filter) &&
+              queryWords.every((word) =>
+                terms.some((term) => term.startsWith(word)),
+              ),
+          )
+          .slice(0, 8)
+      : [];
+  const documentMatchCount = documentMatches.length;
+  useLayoutEffect(() => {
+    const started = photoQueryStarted.current;
+    if (
+      !documentMatchCount ||
+      started?.query !== query ||
+      typeof performance.measure !== "function"
+    )
+      return;
+    performance.clearMeasures("gather-document-query-to-result");
+    performance.measure("gather-document-query-to-result", {
+      start: started.at,
+    });
+  }, [documentMatchCount, query]);
   const photoPhrase = query.trim().toLowerCase().replace(/\s+/g, " ");
   const photoMatches =
     state.signedIn &&
@@ -1103,7 +1156,10 @@ export default function Library() {
         ) : (
           <>
             {photoMatches.length > 0 && (
-              <section className="photo-matches" aria-label="Matching photos">
+              <section
+                className="typeahead-matches"
+                aria-label="Matching photos"
+              >
                 <h2>Matching photos</h2>
                 <ul className="saved-grid">
                   {photoMatches.map((source) => (
@@ -1145,6 +1201,37 @@ export default function Library() {
                           }}
                         />
                         <span className="result-title">{source.title}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {documentMatches.length > 0 && (
+              <section
+                className="typeahead-matches"
+                aria-label="Matching documents"
+              >
+                <h2>Matching documents</h2>
+                <ul className="saved-grid">
+                  {documentMatches.map(({ source }) => (
+                    <li className="saved-card" key={source.source_id}>
+                      <button
+                        className="card-open"
+                        disabled={state.busy}
+                        aria-label={`Preview ${source.title}`}
+                        onClick={() =>
+                          showPreview(
+                            source.source_id,
+                            source.published_version_id!,
+                            false,
+                          )
+                        }
+                      >
+                        <span className="result-title">{source.title}</span>
+                        <small className="result-citation">
+                          {fileLabel(source.title)}
+                        </small>
                       </button>
                     </li>
                   ))}

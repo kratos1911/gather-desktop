@@ -58,6 +58,7 @@ export type LibrarySource = {
   created_at: string;
   published_version_id: string | null;
   photo?: { labels: string[]; thumbnail_base64: string; has_text: boolean };
+  document_terms?: string[];
   processing_version_id: string | null;
   job_id: string | null;
   state: "queued" | "processing" | "ready" | "failed" | "cancelled" | null;
@@ -676,6 +677,19 @@ export class LibraryClient {
           thumbnail_base64: thumbnail,
           has_text: photo.has_text,
         };
+      }
+      if (value.document_terms !== undefined) {
+        const terms = array(value.document_terms, 512).map(text);
+        if (
+          source.kind !== "file" ||
+          !source.published_version_id ||
+          new Set(terms).size !== terms.length ||
+          terms.some((term) => !/^[\p{L}\p{N}]{2,48}$/u.test(term)) ||
+          encoder.encode(terms.join(" ")).length > 8192
+        ) {
+          throw new LibraryClientError("invalid_response");
+        }
+        source.document_terms = terms;
       }
       if (
         (value.can_resume !== undefined &&
