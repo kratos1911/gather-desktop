@@ -1,0 +1,12 @@
+# Build with a dedicated context containing only verified release inputs.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+USER 0:0
+RUN --mount=type=bind,source=runtime-wheels,target=/app/photo-wheels \
+    --mount=type=bind,source=install_photo_runtime.py,target=/app/install_photo_runtime.py \
+    python /app/install_photo_runtime.py
+COPY onnx/ /app/photo-model/
+COPY worker/ /app/services/worker/
+COPY operator_library.py /app/scripts/operator_library.py
+COPY release/ /app/release/
+USER 65532:65532

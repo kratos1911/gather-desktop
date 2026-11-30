@@ -46,12 +46,14 @@ thumbnail rendering still need end-to-end timing.
 
 ## Library integration
 
-The automatic worker can publish a photo without readable text when
-`GATHER_PHOTO_MODEL_PATH` points to the verified SigLIP 2 snapshot. The
-visual worker needs Torch, Transformers, SentencePiece, and Gather’s pinned
-Pillow version. The disposable image decoder supplies bounded RGB pixels
-and a small JPEG thumbnail. The worker stores the label list and
-thumbnail under the immutable publication version.
+The automatic worker can publish PNG and JPEG photos up to one megapixel
+without readable text. `GATHER_PHOTO_MODEL_PATH` points to a verified ONNX
+export of the pinned SigLIP 2 vision encoder and precomputed label scorer.
+The hosted worker uses ONNX Runtime and Gather’s existing pinned Pillow
+decoder. The export command is `python -m scripts.export_photo_runtime`
+using the benchmark Python environment, the pinned checkpoint, and known
+good fixtures. The worker stores bounded labels and a small JPEG thumbnail
+under the immutable publication version.
 
 The Library matches label prefixes from the loaded page in memory and
 shows matching photos above the collection. You can open the original
@@ -63,5 +65,12 @@ The native Windows WebView2 fixture achieved **2.5 ms p95** from input to
 thumbnail load over 30 queries using model-generated labels and a fixture
 Library response. Typing sent zero requests. The stock Windows browser
 fixture measured 3.8 ms p95. This measures image load in the test renderer.
-The dog reference produced a thumbnail but no label at the provisional
-cutoff. Broader label validation and hosted worker capacity remain open.
+The packaged worker labeled two text-free car fixtures in 0.91–1.15 s
+after a 2.30 s initialization, using one CPU and 490 MiB peak container
+memory. The timings cover the visual decode and inference on that machine.
+The dog reference produced a thumbnail without a label at the provisional
+cutoff. Broader label validation and a live photo import remain open.
+
+Gather 0.1.3 serves this opt-in runtime on the existing Mumbai API revision
+`gather-library-pilot-trial-c3b4a59b`. The hosted migration’s ownership
+and role grants and the signed installer were verified after deployment.

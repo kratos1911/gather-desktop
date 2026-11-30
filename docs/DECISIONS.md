@@ -1,3 +1,5 @@
+30 November: serve photo labels with a CPU ONNX export of the pinned vision encoder and precomputed label scorer. This fits the existing API resources. Publish valid photos when OCR finds no text, including when no visual label passes the confidence cutoff. Save labels and thumbnails with the exact published version.
+
 26 October: preserve only fixed model diagnostics through the existing inference and embedding exception contracts; unknown upstream text remains redacted. Keep readiness an explicit authenticated GET, separate from embedding, per-process attempts and service-wide billing. Preserve five-second requested identity allowance, 15-second outbound operation and three inference attempts; never automatically resend after unknown outcomes. See MODEL_AVAILABILITY.md.
 
 26 October: reuse the authenticated listing RPC for one bounded publication preflight before query embedding. Only a complete page can prove no publication; incomplete pages retain normal search to avoid false negatives. Return genuine empty context rather than synthetic vectors or treating database failure as emptiness. No new SQL function, limits or retries. See EMPTY_LIBRARY_SEARCH.md.

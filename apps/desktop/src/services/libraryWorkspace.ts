@@ -39,6 +39,7 @@ export type LibraryState = Readonly<{
   pdfEnabled: boolean;
   docxEnabled: boolean;
   imageEnabled: boolean;
+  photoSearchEnabled: boolean;
   searchPreviewsEnabled: boolean;
   keywordSearchEnabled: boolean;
   originalOpenEnabled: boolean;
@@ -67,6 +68,7 @@ const initial = (): LibraryState => ({
   pdfEnabled: false,
   docxEnabled: false,
   imageEnabled: false,
+  photoSearchEnabled: false,
   searchPreviewsEnabled: false,
   keywordSearchEnabled: false,
   originalOpenEnabled: false,
@@ -435,6 +437,7 @@ export class LibraryWorkspace {
           pdfEnabled: page.pdf_enabled === true,
           docxEnabled: page.docx_enabled === true,
           imageEnabled: page.image_enabled === true,
+          photoSearchEnabled: page.image_enabled === true && page.photo_search_enabled === true,
           searchPreviewsEnabled: page.search_previews_enabled === true,
           keywordSearchEnabled: page.keyword_search_enabled === true,
           originalOpenEnabled: page.original_open_enabled === true,

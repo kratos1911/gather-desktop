@@ -3,6 +3,16 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 30 November 2026 — Gather 0.1.3 photo search
+
+Enabled text-free photo imports and visual label typeahead on the existing
+Gather service. The packaged one-CPU worker peaked at 490 MiB and labeled
+both car fixtures. Passed 101 desktop checks, 16 worker checks, and the
+isolated visual publication, ownership and cleanup checks. Verified the
+hosted schema and signed installer with zero hosted model requests. Live
+photo import and wider label coverage remain open.
+[Runtime and rollout evidence](PHOTO_SEARCH_BENCHMARK.md#library-integration)
+
 ## 30 November 2026 — Gather 0.1.2 publication
 
 Activated the hosted document typeahead migration and confirmed all three

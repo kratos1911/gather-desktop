@@ -167,7 +167,10 @@ performance, general Office compatibility and clean-Windows/signing QA remain
 separate acceptance. Both pilot B source slots are full; never raise quotas or
 delete retained/personal sources implicitly.
 Evidence/limits belong in TASKS.md and PRIVATE_DESKTOP_DELIVERY.md. General
-signup/uploads, PPTX, photo object/scene retrieval and chat remain gated/deferred.
+signup/uploads beyond the recruiter trial, PPTX and chat remain gated/deferred.
+Gather 0.1.3 enables text-free photo imports and bounded visual label
+typeahead. See [photo search](PHOTO_SEARCH_BENCHMARK.md#library-integration)
+for evidence and remaining validation.
 
 ## Fixed scope and operating constraints
 

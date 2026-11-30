@@ -27,11 +27,13 @@ export function TextFileImport({
   allowPdf = false,
   allowDocx = false,
   allowImages = false,
+  allowPhotoSearch = false,
 }: {
   disabled: boolean;
   allowPdf?: boolean;
   allowDocx?: boolean;
   allowImages?: boolean;
+  allowPhotoSearch?: boolean;
   onSave: (file: SelectedTextFile) => Promise<boolean>;
 }) {
   const [selected, setSelected] = useState<SelectedTextFile | null>(null);
@@ -120,7 +122,7 @@ export function TextFileImport({
       />
       <p>
         {publicTrial ? "Public trial. " : "Private testing only. "}
-        {allowImages && "PNG/JPEG printed English text, "}
+        {allowImages && (allowPhotoSearch ? "PNG/JPEG, " : "PNG/JPEG printed English text, ")}
         {allowDocx
           ? allowPdf
             ? "DOCX body text, PDF with selectable text or UTF-8 text,"
@@ -181,11 +183,11 @@ export function TextFileImport({
             {selected.media === "application/pdf" &&
               " PDFs may have at most 20 pages, each with selectable text. Encrypted, scanned, empty-page and active-content PDFs are unsupported. The reader shows extracted text with page numbers, not original page artwork."}
           </p>
-          {allowImages && (
+          {(selected.media === "image/png" || selected.media === "image/jpeg") && (
             <p>
-              Image decoding and OCR run in Gather’s API in Mumbai. Only the
-              recognized text is sent to the embedding model. This does not
-              analyze photo objects or scenes.
+              {allowPhotoSearch
+                ? "Gather processes the image in Mumbai to create a thumbnail and detect supported visual labels and readable text. Photos can be saved without readable text."
+                : "Image decoding and OCR run in Gather’s API in Mumbai. Only recognized text is sent to the embedding model."}
             </p>
           )}
           <label className="text-file-confirm">

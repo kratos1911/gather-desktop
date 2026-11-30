@@ -75,6 +75,7 @@ export type SourcePage = {
   pdf_enabled?: boolean;
   docx_enabled?: boolean;
   image_enabled?: boolean;
+  photo_search_enabled?: boolean;
   search_previews_enabled?: boolean;
   keyword_search_enabled?: boolean;
   original_open_enabled?: boolean;
@@ -734,6 +735,8 @@ export class LibraryClient {
         typeof result.docx_enabled !== "boolean") ||
       (result.image_enabled !== undefined &&
         typeof result.image_enabled !== "boolean") ||
+      (result.photo_search_enabled !== undefined &&
+        typeof result.photo_search_enabled !== "boolean") ||
       (result.search_previews_enabled !== undefined &&
         typeof result.search_previews_enabled !== "boolean") ||
       (result.keyword_search_enabled !== undefined &&
@@ -754,6 +757,9 @@ export class LibraryClient {
       ...(result.image_enabled === undefined
         ? {}
         : { image_enabled: result.image_enabled as boolean }),
+      ...(result.photo_search_enabled === undefined
+        ? {}
+        : { photo_search_enabled: result.photo_search_enabled as boolean }),
       ...(result.pdf_enabled === undefined
         ? {}
         : { pdf_enabled: result.pdf_enabled }),

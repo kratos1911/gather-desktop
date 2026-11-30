@@ -1543,6 +1543,7 @@ export default function Library() {
               allowPdf={state.pdfEnabled}
               allowDocx={state.docxEnabled}
               allowImages={state.imageEnabled}
+              allowPhotoSearch={state.photoSearchEnabled}
               disabled={state.busy || !!state.pendingImport}
               onSave={async (file) => {
                 const started = epoch.current;
@@ -1581,9 +1582,9 @@ export default function Library() {
               )}
               {state.imageEnabled && (
                 <p>
-                  PNG/JPEG images with printed English text are supported
-                  through OCR, up to one megapixel. Photo object search is not
-                  enabled.
+                  {state.photoSearchEnabled
+                    ? "PNG/JPEG images up to one megapixel can be saved and searched by detected visual labels or readable English text."
+                    : "PNG/JPEG images with printed English text are supported through OCR, up to one megapixel."}
                 </p>
               )}
               <p>

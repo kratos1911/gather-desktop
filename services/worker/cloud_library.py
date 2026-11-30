@@ -76,8 +76,8 @@ def main():
             print('Search timing: '+json.dumps(timing,separators=(',',':')),flush=True)
         photo_indexer = None
         if photo_model := os.environ.get('GATHER_PHOTO_MODEL_PATH'):
-            from services.worker.photo_visuals import PhotoIndexer
-            photo_indexer = PhotoIndexer(Path(photo_model))
+            from services.worker.photo_visuals import OnnxPhotoIndexer
+            photo_indexer = OnnxPhotoIndexer(Path(photo_model))
         app=compose_pilot(admission,worker,provider,identity,key,text_files=True,automatic=True,record=record,
             pdf_files=os.environ.get('GATHER_PDF_PILOT')=='1',
             docx_files=os.environ.get('GATHER_DOCX_PILOT')=='1',

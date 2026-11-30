@@ -89,7 +89,8 @@ class PilotSession(LibrarySession):
             self._retry_health(result['items'])
         if self.pdf_files: result=dict(result,pdf_enabled=True)
         if getattr(self,'docx_files',False): result=dict(result,docx_enabled=True)
-        if getattr(self,'image_files',False): result=dict(result,image_enabled=True)
+        if getattr(self,'image_files',False):
+            result=dict(result,image_enabled=True,photo_search_enabled=self._photo_indexer is not None)
         if self.dispatcher is not None:
             try:
                 pending=self._api('POST','/rest/v1/rpc/list_source_cleanup',{})
