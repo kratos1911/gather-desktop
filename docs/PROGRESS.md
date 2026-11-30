@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 30 November 2026 — Gather 0.1.2 publication
+
+Activated the hosted document typeahead migration and confirmed all three
+eligible versions were indexed under row-level security. Published the
+signed Windows installer on the existing service. Verified the live feed,
+installer digest and signature, and **Update now** in an isolated 0.1.1
+window.
+
 ## 29 November 2026 — Document search as you type
 
 Added bounded document term indexing and Library prefix matching for PDF,

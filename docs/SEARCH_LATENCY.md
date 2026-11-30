@@ -14,8 +14,10 @@ Windows WebView2 fixture measured **1.6 ms p95** from input to the first
 result commit across 30 keystrokes and all four formats. Typing sent zero
 requests. This measures the loaded fixture Library.
 
-Hosted activation adds the document-typeahead migration and enables
-`GATHER_DOCUMENT_TYPEAHEAD` on the Library service.
+Gather 0.1.2 is live with the document-typeahead migration and
+`GATHER_DOCUMENT_TYPEAHEAD=1`. The migration indexed three of three eligible
+versions and confirmed row-level security. An isolated Gather 0.1.1
+window showed **Update now** for 0.1.2 after reading the live feed.
 
 ## Recruiter performance candidate
 
