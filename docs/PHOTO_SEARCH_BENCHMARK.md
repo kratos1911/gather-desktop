@@ -74,3 +74,6 @@ cutoff. Broader label validation and a live photo import remain open.
 Gather 0.1.3 serves this opt-in runtime on the existing Mumbai API revision
 `gather-library-pilot-trial-c3b4a59b`. The hosted migration’s ownership
 and role grants and the signed installer were verified after deployment.
+The hosted timed worker rejected the unregistered `index_photo` stage.
+The local candidate registers that stage and checks the timed worker’s
+publication path with real visual inference and a fixture repository.

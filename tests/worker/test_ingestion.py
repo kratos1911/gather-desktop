@@ -42,6 +42,8 @@ class MemoryRepository:
 class IngestionTests(unittest.TestCase):
     def test_photo_without_ocr_publishes_without_preparing_the_text_model(self):
         from services.worker.image_processing import ImageError
+        from services.worker.processing_timing import safe_timing
+        from services.worker.worker_lifecycle import WorkerRun
         repository = MemoryRepository()
         repository.raw = b'\xff\xd8\xfffixture'
         repository.job.update(media_type='image/jpeg', parser_version=parser_version('image/jpeg'),
@@ -50,9 +52,11 @@ class IngestionTests(unittest.TestCase):
         model = Mock()
         indexer = Mock()
         indexer.index.return_value = {'labels': ['red car']}
+        worker = WorkerRun(repository, model, record_timings=True, photo_indexer=indexer)
         with patch('services.worker.ingestion.parse', side_effect=ImageError('image_text_required')):
-            result = run_once(repository, model, photo_indexer=indexer)
+            result, = worker.run()['outcomes']
         self.assertEqual(result['state'], 'ready')
+        self.assertIn('index_photo', safe_timing(result['timing'])['stages_ms'])
         indexer.index.assert_called_once_with(repository.raw, cancel=ANY)
         self.assertIn(('stage_photo_visual', ('job','token',{'labels':['red car']},True)), repository.calls)
         model.infer.assert_not_called()

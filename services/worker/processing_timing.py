@@ -2,7 +2,7 @@
 import time
 
 STAGES=frozenset(('claim','renew_lease','validate_manifest','read_original','parse_original',
-    'chunk_original','stage_text','read_completed_passages','embed_passage','stage_vectors','publish'))
+    'index_photo','chunk_original','stage_text','read_completed_passages','embed_passage','stage_vectors','publish'))
 DB_KEYS=frozenset(('operations','helpers_started','connects','total_ms','connect_ms','context_ms','execute_ms'))
 
 

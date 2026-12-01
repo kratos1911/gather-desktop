@@ -3,6 +3,15 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 1 December 2026 — Photo processing timing correction
+
+Hosted timing logs showed an accepted photo stopping before visual inference.
+The photo indexing stage was missing from the worker timing allowlist.
+Reproduced the failure through the timed worker and verified the correction
+with all 16 ingestion checks, a frontend build, and two text-free fixtures
+using real local OCR and visual indexing with a fixture repository. The
+candidate is ready for hosted rollout approval.
+
 ## 30 November 2026 — Gather 0.1.3 photo search
 
 Enabled text-free photo imports and visual label typeahead on the existing
