@@ -99,7 +99,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-038 | Recruiter performance live and verified on targeted samples | Keyword search, progress polling, extraction reuse, original revalidation, and separate read capacity. Both test PDFs and accounts were removed. [Performance evidence](docs/SEARCH_LATENCY.md#recruiter-performance-candidate) |
 | TASK-039 | Gather updater published and verified | Gather 0.1.1 showed the live 0.1.2 update in an isolated Windows window. Full in-app replacement remains a separate check. [Release steps](docs/PUBLIC_TRIAL.md#windows-updates) |
 | TASK-040 | Photo search benchmark passed locally | SigLIP 2 ranked the correct category first on 16 local queries. [Photo search benchmark](docs/PHOTO_SEARCH_BENCHMARK.md) |
-| TASK-041 | Photo processing correction verified locally | The deployed worker rejects the photo timing stage. The fixed timed worker processes text-free fixtures locally. Hosted rollout, live import and broader label calibration remain open. [Library integration](docs/PHOTO_SEARCH_BENCHMARK.md#library-integration) |
+| TASK-041 | Text-free photo import verified on hosted Gather 0.1.3 | Generated PNG reached Ready on attempt one. Owned listing returned its label and thumbnail, and the published original matched byte for byte. Wider label calibration remains open. [Library integration](docs/PHOTO_SEARCH_BENCHMARK.md#library-integration) |
 | TASK-042 | Document typeahead live in Gather 0.1.2 | PDF, DOCX, TXT and Markdown display loaded Library matches while typing. Hosted migration and update discovery were verified. [Document typeahead](docs/SEARCH_LATENCY.md#document-search-as-you-type) |
 
 ## Latest verification

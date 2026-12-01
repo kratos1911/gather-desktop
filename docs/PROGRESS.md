@@ -10,7 +10,11 @@ The photo indexing stage was missing from the worker timing allowlist.
 Reproduced the failure through the timed worker and verified the correction
 with all 16 ingestion checks, a frontend build, and two text-free fixtures
 using real local OCR and visual indexing with a fixture repository. The
-candidate is ready for hosted rollout approval.
+approved correction now serves all traffic. A generated PNG reached Ready
+on attempt one in 23.12 seconds as observed by the API check. Its red car
+label, thumbnail and byte-exact original were verified. The text embedding
+service was not called. The generated file is available in pilot A for
+inspection.
 
 ## 30 November 2026 — Gather 0.1.3 photo search
 

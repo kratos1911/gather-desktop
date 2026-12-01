@@ -168,10 +168,9 @@ separate acceptance. Both pilot B source slots are full; never raise quotas or
 delete retained/personal sources implicitly.
 Evidence/limits belong in TASKS.md and PRIVATE_DESKTOP_DELIVERY.md. General
 signup/uploads beyond the recruiter trial, PPTX and chat remain gated/deferred.
-Gather 0.1.3 exposes text-free photo imports and visual label typeahead.
-Hosted photo processing currently stops at the unregistered timing stage.
-The correction is locally verified and awaits deployment approval.
-See [photo search](PHOTO_SEARCH_BENCHMARK.md#library-integration).
+Gather 0.1.3 supports text-free photo imports and visual label typeahead.
+The hosted timing correction passed a generated photo import and exact
+original check. See [photo search](PHOTO_SEARCH_BENCHMARK.md#library-integration).
 
 ## Fixed scope and operating constraints
 

@@ -69,11 +69,14 @@ The packaged worker labeled two text-free car fixtures in 0.91–1.15 s
 after a 2.30 s initialization, using one CPU and 490 MiB peak container
 memory. The timings cover the visual decode and inference on that machine.
 The dog reference produced a thumbnail without a label at the provisional
-cutoff. Broader label validation and a live photo import remain open.
+cutoff. Broader label validation remains open.
 
 Gather 0.1.3 serves this opt-in runtime on the existing Mumbai API revision
 `gather-library-pilot-trial-c3b4a59b`. The hosted migration’s ownership
 and role grants and the signed installer were verified after deployment.
-The hosted timed worker rejected the unregistered `index_photo` stage.
-The local candidate registers that stage and checks the timed worker’s
-publication path with real visual inference and a fixture repository.
+The first hosted timed worker rejected the unregistered `index_photo` stage.
+The correction serves through revision `gather-library-pilot-trial-5cd2081f`.
+The live generated PNG reached Ready on its first attempt and the original
+matched the uploaded bytes. The hosted visual stage took 1.75 seconds.
+The client benchmark above measures already published labels. The live
+import check verified returned labels and thumbnails via the API.
