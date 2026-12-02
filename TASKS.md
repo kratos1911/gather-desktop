@@ -102,7 +102,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-041 | Text-free photo import verified on hosted Gather 0.1.3 | Generated PNG reached Ready on attempt one. Owned listing returned its label and thumbnail, and the published original matched byte for byte. Wider label calibration remains open. [Library integration](docs/PHOTO_SEARCH_BENCHMARK.md#library-integration) |
 | TASK-042 | Document typeahead live in Gather 0.1.2 | PDF, DOCX, TXT and Markdown display loaded Library matches while typing. Hosted migration and update discovery were verified. [Document typeahead](docs/SEARCH_LATENCY.md#document-search-as-you-type) |
 | TASK-043 | Windows sign-in restoration published in 0.1.4 | Live Windows app relaunch and sign-out passed. Update detection and the live installer signature were verified. Device reboot remains unverified. [Windows sign-in](docs/PUBLIC_TRIAL.md#keep-me-signed-in) |
-| TASK-044 | Compact Library and tags verified locally | Private tag add/remove, suggested tags and public video metadata in item details. Hosted migration, provider compatibility and generated summaries remain open. [Tags](docs/BOOKMARKS.md#tags-and-video-link-details) |
+| TASK-044 | Compact Library and tags deployed in Gather 0.1.7 | Hosted tag add, fresh listing, and removal verified on the test bookmark. Windows layout and public video metadata fixtures passed locally. Real provider metadata and generated summaries remain open. [Tags](docs/BOOKMARKS.md#tags-and-video-link-details) |
 
 ## Latest verification
 

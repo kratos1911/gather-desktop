@@ -59,7 +59,7 @@ and verification are tracked in [PUBLIC_TRIAL](PUBLIC_TRIAL.md).
 
 Gather 0.1.1 is the first signed updater release. Existing Windows users
 install it once to enable in-app updates for later releases.
-The public updater serves Gather 0.1.6. The opt-in
+The public updater serves Gather 0.1.7. The opt-in
 [Windows sign-in restoration](PUBLIC_TRIAL.md#keep-me-signed-in) remains available.
 
 The production recruiter performance release adds owned keyword search,
@@ -165,8 +165,8 @@ Startup precedes one15s embedding; two live embeddings total. HYBRID_SEARCH.md
 owns limits/evidence. Connection reuse/batching remain future performance work.
 Public bookmarks and bounded page snapshots are live in Gather 0.1.6.
 Use [Bookmarks](BOOKMARKS.md) for supported sites and verification.
-The local 0.1.7 candidate adds compact import, item details, custom tags
-and public video metadata. Hosted activation remains pending.
+Gather 0.1.7 adds compact import, item details, custom tags and public video
+metadata. Actual Instagram and YouTube metadata availability is unverified.
 Cold/larger-file
 performance, general Office compatibility and clean-Windows/signing QA remain
 separate acceptance. Both pilot B source slots are full; never raise quotas or

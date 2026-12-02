@@ -11,7 +11,10 @@ keeps interrupted-save recovery. Added a shared item detail view with
 editable private tags and public caption, creator and hashtag extraction for
 supported video links. Checked the Windows views with fixtures and verified
 tag ownership in the isolated database. The candidate migration and signed
-installer are local. Hosted tags and real platform metadata are unverified.
+installer were published on the existing Gather service. The signed download
+and older-client update notice passed. The hosted API verified test-tag save,
+fresh listing and removal. The isolated live Windows test did not complete
+sign-in and listing within its deadline. Real platform metadata remains unverified.
 
 ## 2 December 2026 — Public bookmark snapshots
 

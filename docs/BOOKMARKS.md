@@ -125,11 +125,13 @@ build found that link from the typed prefix “eligib” and opened its snapshot
 
 ## Tags and video link details
 
-The 0.1.7 candidate adds private custom tags through migration
+Gather 0.1.7 adds private custom tags through migration
 `202612020003_source_tags.sql` and the `GATHER_SOURCE_TAGS=1` API flag.
 Owners can add or remove tags from the item detail view. Suggestions come
 from document terms, existing AI photo labels or source metadata. Signed-in
-library suggestions include custom tags.
+library suggestions include custom tags. The hosted API enables this flag.
+The live API saved a test tag, returned it on a fresh library listing and
+removed it while preserving the bookmark's original tag list.
 
 For supported Instagram Reel and YouTube addresses, optional capture reads
 public caption, creator and hashtag metadata. It ignores surrounding login
