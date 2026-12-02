@@ -3,6 +3,16 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 2 December 2026 — Compact import, tags and video details
+
+Replaced import previews and the consent checkbox with an explicit Save and
+short cloud disclosure. The library uses compact progress indicators and
+keeps interrupted-save recovery. Added a shared item detail view with
+editable private tags and public caption, creator and hashtag extraction for
+supported video links. Checked the Windows views with fixtures and verified
+tag ownership in the isolated database. The candidate migration and signed
+installer are local. Hosted tags and real platform metadata are unverified.
+
 ## 2 December 2026 — Public bookmark snapshots
 
 Shipped bookmark save, search and page snapshots in Gather 0.1.6. The

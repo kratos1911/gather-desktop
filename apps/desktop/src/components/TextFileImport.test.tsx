@@ -9,8 +9,8 @@ import {
 import { TextFileImport } from "./TextFileImport";
 
 afterEach(cleanup);
-describe("reviewed private file selection", () => {
-  it("never saves on selection; requires confirmation and renders Markdown/HTML as plain text", async () => {
+describe("private file selection", () => {
+  it("uses one save action and preserves bytes without rendering a preview", async () => {
     const save = vi.fn().mockResolvedValue(true);
     const { container } = render(
       <TextFileImport disabled={false} onSave={save} />,
@@ -19,45 +19,40 @@ describe("reviewed private file selection", () => {
     fireEvent.change(screen.getByLabelText("Choose a TXT or Markdown file"), {
       target: { files: [new File([body], "note.md")] },
     });
-    expect(
-      (await screen.findByLabelText("Local plain-text preview")).textContent,
-    ).toBe(body);
-    expect(container.querySelector("script")).toBeNull();
-    expect(save).not.toHaveBeenCalled();
-    const button = screen.getByRole("button", {
+    const button = await screen.findByRole("button", {
       name: "Save selected file",
     }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    fireEvent.click(screen.getByRole("checkbox"));
+    expect(screen.queryByText(body)).toBeNull();
+    expect(container.querySelector("script")).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    expect(button.disabled).toBe(false);
+    expect(screen.queryByRole("checkbox")).toBeNull();
     fireEvent.click(button);
     await waitFor(() => expect(save).toHaveBeenCalledOnce());
     expect(save.mock.calls[0][0].media).toBe("text/markdown");
-    await waitFor(() => expect(screen.queryByText("note.md")).toBeNull());
+    expect(new TextDecoder().decode(save.mock.calls[0][0].bytes)).toBe(body);
+    await waitFor(() => expect(button.disabled).toBe(true));
   });
-  it("clears confirmation and prior content when selection changes or becomes invalid", async () => {
+  it("disables save for an invalid replacement selection", async () => {
     const save = vi.fn();
     render(<TextFileImport disabled={false} onSave={save} />);
     const input = screen.getByLabelText("Choose a TXT or Markdown file");
     fireEvent.change(input, {
       target: { files: [new File(["First"], "first.txt")] },
     });
-    await screen.findByText("first.txt");
-    fireEvent.click(screen.getByRole("checkbox"));
+    await screen.findByRole("button", { name: "Save selected file" });
     fireEvent.change(input, {
       target: { files: [new File(["Second"], "second.md")] },
     });
-    await screen.findByText("second.md");
-    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(
-      false,
-    );
+    await screen.findByRole("button", { name: "Save selected file" });
     expect(screen.queryByText("First")).toBeNull();
     fireEvent.change(input, {
       target: { files: [new File(["\u0000"], "bad.txt")] },
     });
     await screen.findByRole("alert");
     expect(
-      screen.queryByRole("button", { name: "Save selected file" }),
-    ).toBeNull();
+      (screen.getByRole("button", { name: "Save selected file" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     expect(save).not.toHaveBeenCalled();
   });
   it("discards a selection that finishes after unmount", async () => {

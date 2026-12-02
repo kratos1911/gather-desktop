@@ -70,6 +70,7 @@ class _Page(HTMLParser):
         self.body = []
         self.focus = []
         self.robots_denied = False
+        self.tags = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -80,10 +81,15 @@ class _Page(HTMLParser):
             if (key or "").lower() in {"robots", "gather"}:
                 directives = re.split(r"[\s,]+", (attrs.get("content") or "").lower())
                 self.robots_denied |= bool({"noindex", "noarchive", "none", "nosnippet"}.intersection(directives))
-            if key in {"og:title", "og:description", "description", "author", "og:site_name"}:
+            if key in {"article:tag", "og:video:tag"}:
+                value = " ".join((attrs.get("content") or "").split())[:48]
+                if value and len(self.tags) < 12:
+                    self.tags.append(value)
+            if key in {"og:title", "og:description", "description", "author", "og:site_name",
+                       "twitter:description", "twitter:creator", "article:author"}:
                 value = " ".join((attrs.get("content") or "").split())
                 if value:
-                    self.metadata.setdefault(key, value)
+                    self.metadata.setdefault(key, value[:2048])
         if tag in self.BLOCK and not suppressed:
             self._append("\n")
         if tag not in self.VOID:
@@ -177,6 +183,48 @@ def extract_bookmark(url: str, html: bytes | None = None, *, notes: str = "",
         result["passages"].append({"paragraph": i + 1, "start": start, "end": start + len(paragraph)})
         start += len(paragraph) + 1
     return result
+
+
+def social_page_metadata(saved_url, final_url, raw, content_type):
+    """Use published captions and authors for known video-link formats."""
+    original, final = urlsplit(saved_url), urlsplit(final_url)
+    host = original.hostname
+    platform = None
+    if host in ('instagram.com','www.instagram.com') and original.path.startswith(('/reel/','/reels/')):
+        platform = 'Instagram'
+    if host == 'youtu.be' or (host in ('youtube.com','www.youtube.com','m.youtube.com')
+                             and (original.path == '/watch' or original.path.startswith('/shorts/'))):
+        platform = 'YouTube'
+    if platform is None:
+        return None
+    if (content_type not in ('text/html','application/xhtml+xml')
+        or not 0 < len(raw) <= MAX_SNAPSHOT_BYTES
+        or (platform == 'Instagram' and final.hostname not in ('instagram.com','www.instagram.com'))
+        or (platform == 'YouTube' and final.hostname not in ('youtu.be','youtube.com','www.youtube.com','m.youtube.com'))):
+        return {}
+    page = _Page()
+    try:
+        page.feed(raw.decode('utf-8-sig'))
+        page.close()
+    except (UnicodeError, ValueError):
+        return {}
+    if page.robots_denied:
+        return {}
+    meta = page.metadata
+    caption = (meta.get('og:description') or meta.get('twitter:description') or meta.get('description') or '')[:800]
+    if caption.lower().startswith(('see instagram photos', 'create an account or log in', 'enjoy the videos and music')):
+        caption = ''
+    creator = (meta.get('author') or meta.get('article:author') or meta.get('twitter:creator') or '')[:96]
+    if '://' in creator:
+        creator = ''
+    if not creator:
+        title = meta.get('og:title','')
+        if platform == 'Instagram' and ' on Instagram' in title:
+            creator = title.split(' on Instagram',1)[0].strip()[:96]
+    tags = list(dict.fromkeys((*page.tags,*re.findall(r'#[\w]{1,47}',caption))))[:12]
+    if not (caption or creator or tags):
+        return {}
+    return {'platform':platform,'caption':caption,'creator':creator,'tags':tags}
 
 
 def snapshot_text(url: str, raw: bytes, content_type: str):

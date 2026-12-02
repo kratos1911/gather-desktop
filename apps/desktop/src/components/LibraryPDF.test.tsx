@@ -271,9 +271,8 @@ it("reviews PDF bytes locally and saves them unchanged only after confirmation",
     screen.getByLabelText("Choose a PDF, TXT or Markdown file"),
     { target: { files: [new File([bytes], "guide.pdf")] } },
   );
-  await screen.findByLabelText("Local PDF review");
+  await screen.findByRole("button", { name: "Save selected file" });
   expect(send).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: "Save selected file" }));
   await screen.findByText("Queued for processing");
   const payload = JSON.parse(send.mock.calls[1][1]?.body as string);

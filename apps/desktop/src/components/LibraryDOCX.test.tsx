@@ -190,7 +190,7 @@ it("reviews Word archive bytes locally and preserves them after explicit confirm
     screen.getByLabelText("Choose a DOCX, PDF, TXT or Markdown file"),
     { target: { files: [new File([bytes], "guide.docx")] } },
   );
-  await screen.findByLabelText("Local Word document review");
+  await screen.findByRole("button", { name: "Save selected file" });
   expect(send).toHaveBeenCalledTimes(1);
   expect(
     (
@@ -198,8 +198,7 @@ it("reviews Word archive bytes locally and preserves them after explicit confirm
         name: "Save selected file",
       }) as HTMLButtonElement
     ).disabled,
-  ).toBe(true);
-  fireEvent.click(screen.getByRole("checkbox"));
+  ).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Save selected file" }));
   await screen.findByText("Queued for processing");
   const payload = JSON.parse(send.mock.calls[1][1]?.body as string);

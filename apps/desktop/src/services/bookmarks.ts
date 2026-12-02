@@ -4,7 +4,19 @@ export type Bookmark = {
   url: string;
   notes: string;
   snapshot?: { final_url: string; captured_at: string };
+  social?: { platform: "Instagram" | "YouTube"; caption: string; creator: string; tags: string[] };
 };
+
+export function videoPlatform(value: string): "Instagram" | "YouTube" | null {
+  const { hostname, pathname } = bookmarkAddress(value);
+  if (["instagram.com", "www.instagram.com"].includes(hostname) && /^\/reels?\//.test(pathname))
+    return "Instagram";
+  if (hostname === "youtu.be" ||
+      (["youtube.com", "www.youtube.com", "m.youtube.com"].includes(hostname) &&
+        (pathname === "/watch" || pathname.startsWith("/shorts/"))))
+    return "YouTube";
+  return null;
+}
 
 export type CapturedPage = {
   final_url: string;

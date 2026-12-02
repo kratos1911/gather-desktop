@@ -86,6 +86,7 @@ def main():
             document_typeahead=os.environ.get('GATHER_DOCUMENT_TYPEAHEAD')=='1',
             bookmarks_enabled=os.environ.get('GATHER_BOOKMARKS')=='1',
             bookmark_indexing=os.environ.get('GATHER_BOOKMARK_INDEXING')=='1',
+            source_tags=os.environ.get('GATHER_SOURCE_TAGS')=='1',
             reuse_worker=os.environ.get('GATHER_WORKER_DB_REUSE')=='1',
             early_prepare=os.environ.get('GATHER_EARLY_MODEL_START')=='1',
             record_timings=os.environ.get('GATHER_PIPELINE_TIMING')=='1',query_cache=query_cache,

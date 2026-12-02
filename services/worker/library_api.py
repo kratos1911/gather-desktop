@@ -29,6 +29,7 @@ ROUTES = {
     '/v1/import': ({'request_id', 'title', 'media', 'content_base64'}, {'source_id','confirm_cloud_storage'}),
     '/v1/bookmark': ({'request_id', 'title', 'url', 'notes'}, set()),
     '/v1/bookmark-index': ({'source_id', 'final_url', 'content_type', 'content_base64'}, set()),
+    '/v1/tag': ({'source_id','label','add'}, set()),
     '/v1/search': ({'query'}, {'limit'}),
     '/v1/search-previews': ({'query'}, {'limit'}),
     '/v1/search-keywords': ({'query'}, {'limit'}),
@@ -293,7 +294,8 @@ class LibraryAPI:
                 elif code in ('file_import_disabled','file_confirmation_required'): status = 403
                 elif code in ('file_invalid','file_exceeds_pilot_budget'): status = 400
                 elif code == 'bookmark_invalid': status = 400
-                elif code == 'bookmark_disabled': status = 403
+                elif code in ('bookmark_disabled','tag_disabled'): status = 403
+                elif code in ('tag_invalid','tag_limit'): status = 400
                 elif code == 'bookmark_page_unavailable': status = 422
                 elif code == 'source_unavailable': status = 404
                 elif code in DOCX_ERRORS:
@@ -307,7 +309,7 @@ class LibraryAPI:
                 print('Operator request failed: '+(code if code in safe_codes else 'operation_failed'),file=sys.stderr,flush=True)
                 pdf_codes={'pdf_size','pdf_invalid','pdf_invalid_output','pdf_encrypted','pdf_active_content','pdf_page_limit',
                     'pdf_text_required','pdf_stream_limit','pdf_text_limit','pdf_parser_unavailable','pdf_busy','pdf_timeout','pdf_cancelled'}
-                return await reply(status, {'error': code if code in MODEL_HTTP or code in pdf_codes or code in DOCX_ERRORS or code in IMAGE_ERRORS or code in ('session_unavailable','busy','trial_access_denied','upload_size','trial_storage_exhausted','source_quota_exceeded','bookmark_invalid','bookmark_disabled','bookmark_page_unavailable','bookmark_index_failed','source_unavailable') else 'operation_failed'})
+                return await reply(status, {'error': code if code in MODEL_HTTP or code in pdf_codes or code in DOCX_ERRORS or code in IMAGE_ERRORS or code in ('session_unavailable','busy','trial_access_denied','upload_size','trial_storage_exhausted','source_quota_exceeded','bookmark_invalid','bookmark_disabled','bookmark_page_unavailable','bookmark_index_failed','source_unavailable','tag_disabled','tag_invalid','tag_limit') else 'operation_failed'})
             except Exception:
                 return await reply(503, {'error':'operation_failed'})
             if path == '/v1/list' and self.search_previews:

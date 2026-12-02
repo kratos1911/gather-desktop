@@ -13,11 +13,12 @@ import {
   LibraryClientError,
   isImageMedia,
   type LibrarySource,
+  type ProcessingStatus,
   type SearchWindow,
 } from "../services/libraryClient";
 import { LibraryWorkspace } from "../services/libraryWorkspace";
 import { openSavedOriginal } from "../services/openSavedOriginal";
-import { bookmarkAddress, matchesBookmark, openBookmark, supportsBookmarkCapture } from "../services/bookmarks";
+import { bookmarkAddress, matchesBookmark, openBookmark, supportsBookmarkCapture, videoPlatform } from "../services/bookmarks";
 import {
   libraryEndpoint,
   connectedPilot,
@@ -40,6 +41,7 @@ import {
 } from "../services/rememberedSession";
 import { TextFileImport } from "./TextFileImport";
 import BookmarkForm from "./BookmarkForm";
+import SourceTags from "./SourceTags";
 import { ModelConnection } from "./ModelConnection";
 import { PolicyPage, type PolicyKind } from "./PolicyPage";
 import AppUpdate from "./AppUpdate";
@@ -54,6 +56,8 @@ const messages: Record<string, string> = {
   bookmark_invalid: "Enter a public HTTP or HTTPS address.",
   bookmark_disabled: "Saving links is unavailable on this server.",
   bookmark_open_failed: "Gather couldn’t open the link in your browser.",
+  tag_invalid: "Enter a tag of up to 48 characters.",
+  tag_limit: "Remove a tag to add another.",
   bookmark_page_unavailable: "The link is saved. Gather couldn’t read the page text.",
   bookmark_index_failed: "The link is saved. Gathering the page text didn’t finish. You can try again.",
   trial_access_denied:
@@ -214,11 +218,15 @@ function PanelDialog({
   children,
   dismiss,
   reader = false,
+  compact = false,
+  detail = false,
 }: {
   title: string;
   children: ReactNode;
   dismiss: () => void;
   reader?: boolean;
+  compact?: boolean;
+  detail?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -234,7 +242,7 @@ function PanelDialog({
   return (
     <dialog
       ref={dialog}
-      className={`library-dialog${reader ? " library-reader" : ""}`}
+      className={`library-dialog${reader ? " library-reader" : ""}${compact ? " library-dialog-compact" : ""}${detail ? " library-item-detail" : ""}`}
       aria-labelledby="library-panel-title"
       onCancel={(event) => {
         event.preventDefault();
@@ -373,6 +381,16 @@ function statusLabel(source: LibrarySource) {
   return processingLabel(source);
 }
 
+function processingActively(source: LibrarySource | ProcessingStatus) {
+  return !source.can_resume && (
+    source.processing_health === "active" ||
+    source.processing_health === "scheduled" ||
+    (!source.processing_health &&
+      (source.state === "processing" ||
+        (source.state === "queued" && !source.attempts)))
+  );
+}
+
 function BookmarkCard({
   source,
   busy,
@@ -396,9 +414,10 @@ function BookmarkCard({
         <span>LINK</span>
         <small title={url}>{bookmarkAddress(url).hostname}</small>
       </div>
-      <button className="card-open" disabled={busy} onClick={() => onOpen(url)}>
+      <button className="card-open" disabled={busy} onClick={() => onRead ? onRead() : onOpen(url)}>
         <h2>{source.title}</h2>
-        <span className={source.published_version_id ? "ready-label" : "pending-label"}>
+        <span className={`inline-progress ${source.published_version_id ? "ready-label" : "pending-label"}`}>
+          {processingActively(source) && <span className="loading-ring" aria-hidden="true" />}
           {source.published_version_id ? "Page text searchable"
             : source.job_id ? processingLabel(source) : "Link saved"}
         </span>
@@ -408,7 +427,7 @@ function BookmarkCard({
         <button className="quiet-button" disabled={busy} onClick={() => onOpen(url)}>
           Open link
         </button>
-        {onRead && <button className="quiet-button" disabled={busy} onClick={onRead}>Preview snapshot</button>}
+        {onRead && <button className="quiet-button" disabled={busy} onClick={onRead}>{source.published_version_id ? "Preview snapshot" : "Details"}</button>}
         {onIndex && <button className="quiet-button" disabled={busy} onClick={onIndex}>Index page</button>}
         <button className="quiet-button danger-text" disabled={busy}
           aria-label={`Delete ${source.title}`} onClick={onDelete}>
@@ -452,7 +471,7 @@ export default function Library() {
   const [readerPage, setReaderPage] = useState<number | null>(null);
   const [previewTarget, setPreviewTarget] = useState<{
     sourceId: string;
-    versionId: string;
+    versionId: string | null;
     search: boolean;
   } | null>(null);
   const [openingOriginal, setOpeningOriginal] = useState(false);
@@ -794,13 +813,21 @@ export default function Library() {
     !state.nextCursor &&
     state.sources.every((source) => !source.published_version_id);
   const error = localError ?? state.error;
+  const showImportStatus = state.imported && !readyImport && !state.busy &&
+    (!state.imported.automatic_processing ||
+      !state.sources.some((source) => source.job_id === state.imported?.job_id));
   const notice = (
     <>
       {state.busy && (
-        <div className="library-notice" role="status">
-          Working on your request…{" "}
-          <button className="quiet-button" onClick={() => workspace.cancel()}>
-            Cancel request
+        <div className="inline-progress request-progress">
+          {panel === "import" ? <span className="sr-only" role="status">Saving file</span> : (
+            <span className="inline-progress" role="status">
+              <span className="loading-ring" aria-hidden="true" />
+              Working…
+            </span>
+          )}
+          <button className="quiet-button" aria-label="Cancel request" onClick={() => workspace.cancel()}>
+            Cancel
           </button>
         </div>
       )}
@@ -834,7 +861,9 @@ export default function Library() {
     (filter === "Links" && !sources.some((source) => source.published_version_id) && !state.nextCursor)
     || (state.bookmarksEnabled && knownEmpty);
   const bookmarkMatches = sources.filter((source) =>
-    source.bookmark && matchesBookmark(source.bookmark, source.title, query, source.document_terms),
+    source.bookmark && matchesBookmark(source.bookmark, source.title, query, [
+      ...(source.document_terms ?? []), ...(source.tags ?? []).flatMap(documentWords),
+    ]),
   );
   const showBookmarkMatches = bookmarkMatches.length > 0;
   function openBookmarkAddress(url: string) {
@@ -855,8 +884,8 @@ export default function Library() {
     return (
       <BookmarkCard key={source.source_id} source={source} busy={state.busy}
         onDelete={() => setDeleting(source)} onOpen={openBookmarkAddress}
-        onRead={source.published_version_id
-          ? () => showPreview(source.source_id, source.published_version_id!, false) : undefined}
+        onRead={source.published_version_id || state.sourceTagsEnabled
+          ? () => showPreview(source.source_id, source.published_version_id, false) : undefined}
         onIndex={canIndexBookmark && !source.job_id && source.bookmark?.url.startsWith("https:")
           ? () => act(() => indexBookmark(source.source_id, source.bookmark!.url)) : undefined}
       />
@@ -868,15 +897,16 @@ export default function Library() {
         .filter(
           (source) =>
             source.kind === "file" &&
-            source.published_version_id &&
-            (source.document_terms !== undefined ||
-              /\.(pdf|docx|txt|md|markdown)$/i.test(source.title)),
+            ((source.tags?.length ?? 0) > 0 ||
+              (source.published_version_id && (source.document_terms !== undefined ||
+                /\.(pdf|docx|txt|md|markdown)$/i.test(source.title)))),
         )
         .map((source) => ({
           source,
           terms: [
             ...new Set([
               ...documentWords(source.title),
+              ...(source.tags ?? []).flatMap(documentWords),
               ...(source.document_terms ?? documentWords(source.preview ?? "")),
             ]),
           ],
@@ -934,7 +964,10 @@ export default function Library() {
         )
       : undefined;
   const previewFile = previewHit ?? previewSource;
-  const previewBookmark = previewTarget ? sourceById.get(previewTarget.sourceId)?.bookmark : undefined;
+  const detailSource = previewTarget ? sourceById.get(previewTarget.sourceId) : undefined;
+  const previewBookmark = detailSource?.bookmark;
+  const previewPlatform = previewBookmark ? videoPlatform(previewBookmark.url) : null;
+  const previewVersion = previewTarget?.versionId;
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
       if (
@@ -956,7 +989,7 @@ export default function Library() {
 
   function showPreview(
     sourceId: string,
-    versionId: string,
+    versionId: string | null,
     searchResult: boolean,
   ) {
     setOpeningOriginal(false);
@@ -1571,9 +1604,9 @@ export default function Library() {
                       <button
                         className="card-open"
                         aria-label={`Preview ${source.title}`}
-                        disabled={state.busy || !source.published_version_id}
+                        disabled={state.busy || (!source.published_version_id && !state.sourceTagsEnabled)}
                         onClick={() => {
-                          if (source.published_version_id)
+                          if (source.published_version_id || state.sourceTagsEnabled)
                             showPreview(
                               source.source_id,
                               source.published_version_id,
@@ -1584,11 +1617,12 @@ export default function Library() {
                         <h2>{source.title}</h2>
                         <span
                           className={
-                            source.published_version_id
+                            `inline-progress ${source.published_version_id
                               ? "ready-label"
-                              : "pending-label"
+                              : "pending-label"}`
                           }
                         >
+                          {processingActively(source) && <span className="loading-ring" aria-hidden="true" />}
                           {statusLabel(source)}
                         </span>
                         {source.preview && (
@@ -1680,30 +1714,25 @@ export default function Library() {
                 Load more files
               </button>
             )}
-            {state.imported && (
-              <div className="library-notice" role="status">
-                <span>
-                  Saved.{" "}
-                  <strong>
-                    {state.processing
-                      ? processingLabel(state.processing)
-                      : "Waiting for processing status"}
-                  </strong>
-                  .
+            {showImportStatus && (
+              <div className="inline-progress request-progress">
+                <span className="inline-progress" role="status">
+                  {(!state.processing || processingActively(state.processing)) &&
+                    <span className="loading-ring" aria-hidden="true" />}
+                  {state.processing ? processingLabel(state.processing) : "Checking processing status…"}
                 </span>
                 <button
                   className="quiet-button"
                   disabled={state.busy}
                   onClick={() => act(() => workspace.refreshStatus())}
                 >
-                  Refresh processing status
+                  Check status
                 </button>
               </div>
             )}
-            {state.pendingImport && (
-              <div className="library-notice" role="status">
-                The save is unconfirmed. Retry the same import before selecting
-                another file.
+            {state.pendingImport && !state.busy && (
+              <div className="inline-progress request-progress">
+                <span role="status">Save unconfirmed.</span>
                 <button
                   className="quiet-button"
                   disabled={state.busy}
@@ -1762,6 +1791,7 @@ export default function Library() {
       </main>
       {panel && (
         <PanelDialog
+          compact={panel === "import"}
           title={
             panel === "import"
               ? "Add to your library"
@@ -1778,7 +1808,6 @@ export default function Library() {
               allowPdf={state.pdfEnabled}
               allowDocx={state.docxEnabled}
               allowImages={state.imageEnabled}
-              allowPhotoSearch={state.photoSearchEnabled}
               disabled={state.busy || !!state.pendingImport}
               onSave={async (file) => {
                 const started = epoch.current;
@@ -1790,8 +1819,11 @@ export default function Library() {
                   true,
                 );
                 if (started !== epoch.current) return false;
+                if (workspace.getSnapshot().pendingImport) {
+                  setPanel(null);
+                  return false;
+                }
                 const saved =
-                  !workspace.getSnapshot().pendingImport &&
                   !workspace.getSnapshot().error;
                 if (saved) {
                   setPanel(null);
@@ -1902,12 +1934,15 @@ export default function Library() {
       )}
       {previewFile && previewTarget && (
         <PanelDialog
+          detail
           title={previewFile.title}
           dismiss={() => {
             if (openingOriginal && state.busy) workspace.cancel();
             setPreviewTarget(null);
           }}
         >
+          <div className="item-detail-layout">
+          <div className="item-detail-main">
           {previewSource?.photo && (
             <img
               className="photo-preview"
@@ -1915,7 +1950,16 @@ export default function Library() {
               src={`data:image/jpeg;base64,${previewSource.photo.thumbnail_base64}`}
             />
           )}
-          {previewSource?.photo?.has_text !== false && (
+          {previewPlatform ? (
+            <>
+              <p className="item-detail-origin">{previewBookmark?.social?.creator || previewPlatform}</p>
+              {previewBookmark?.social?.caption ? (
+                <p className="file-preview-excerpt">{previewBookmark.social.caption}</p>
+              ) : (
+                <p className="file-preview-excerpt">{previewBookmark?.notes || "Open the link to view this video."}</p>
+              )}
+            </>
+          ) : previewSource?.photo?.has_text !== false && (
             <p className="file-preview-excerpt">
               {previewHit
                 ? resultExcerpt(previewHit.text, submitted ?? "")
@@ -1936,7 +1980,7 @@ export default function Library() {
               <button className="add-file" disabled={state.busy}
                 onClick={() => openBookmarkAddress(previewBookmark.url)}>Open link</button>
             )}
-            {state.originalOpenEnabled && !previewBookmark && (
+            {state.originalOpenEnabled && !previewBookmark && previewVersion && (
               <button
                 className="add-file"
                 disabled={state.busy}
@@ -1946,7 +1990,7 @@ export default function Library() {
                     const started = epoch.current;
                     const opened = await workspace.openOriginal(
                       previewTarget.sourceId,
-                      previewTarget.versionId,
+                      previewVersion,
                       openSavedOriginal,
                     );
                     if (opened && started === epoch.current)
@@ -1957,10 +2001,10 @@ export default function Library() {
                 {openingOriginal && state.busy ? "Opening…" : "Open original"}
               </button>
             )}
-            {previewSource?.photo?.has_text !== false && (
+            {previewVersion && !previewBookmark?.social && previewSource?.photo?.has_text !== false && (
               <button
                 className={
-                  state.originalOpenEnabled ? "quiet-button" : "add-file"
+                  state.originalOpenEnabled || previewBookmark ? "quiet-button" : "add-file"
                 }
                 disabled={state.busy}
                 onClick={() => {
@@ -1974,7 +2018,7 @@ export default function Library() {
                   act(() =>
                     workspace.open(
                       previewTarget.sourceId,
-                      previewTarget.versionId,
+                      previewVersion,
                     ),
                   );
                 }}
@@ -1983,7 +2027,31 @@ export default function Library() {
               </button>
             )}
           </div>
-          {openingOriginal && notice}
+          </div>
+          {detailSource && state.sourceTagsEnabled && (
+            <aside className="item-detail-sidebar">
+              <SourceTags key={detailSource.source_id} source={detailSource} busy={state.busy}
+                onChange={async (label, add) => {
+                  const started = epoch.current;
+                  setLocalError(null);
+                  try {
+                    return await workspace.changeTag(detailSource.source_id, label, add);
+                  } catch (error) {
+                    if (started === epoch.current)
+                      setLocalError(error instanceof LibraryClientError ? error.code : "operation_failed");
+                    return false;
+                  }
+                }} />
+              {previewBookmark?.social && previewBookmark.notes && (
+                <div className="item-detail-note">
+                  <h3>Notes</h3>
+                  <p>{previewBookmark.notes}</p>
+                </div>
+              )}
+            </aside>
+          )}
+          </div>
+          {(openingOriginal || (detailSource && state.sourceTagsEnabled)) && notice}
         </PanelDialog>
       )}
       {state.opened && (

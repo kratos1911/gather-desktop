@@ -108,9 +108,8 @@ describe("restricted operator screen", () => {
         files: [new File(["# Selected\r\nExact bytes"], "selected.md")],
       },
     });
-    await screen.findByText("selected.md");
+    await screen.findByRole("button", { name: "Save selected file" });
     expect(send).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Save selected file" }));
     await screen.findByText("not checked");
     const payload = JSON.parse(send.mock.calls[1][1]?.body as string);

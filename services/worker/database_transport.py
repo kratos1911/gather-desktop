@@ -55,7 +55,7 @@ class DatabaseConfig:
 
 
 ADMISSION_FUNCTIONS = {'submit_text', 'submit_automatic_text', 'submit_retrying_text',
-                       'submit_bookmark_snapshot', 'trial_query_usage'}
+                       'submit_bookmark_snapshot', 'submit_social_snapshot', 'trial_query_usage'}
 
 
 class DatabaseRepository:

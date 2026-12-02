@@ -60,6 +60,7 @@ export type LibrarySource = {
   published_version_id: string | null;
   photo?: { labels: string[]; thumbnail_base64: string; has_text: boolean };
   document_terms?: string[];
+  tags?: string[];
   bookmark?: Bookmark;
   processing_version_id: string | null;
   job_id: string | null;
@@ -79,6 +80,7 @@ export type SourcePage = {
   image_enabled?: boolean;
   bookmarks_enabled?: boolean;
   bookmark_indexing_enabled?: boolean;
+  source_tags_enabled?: boolean;
   photo_search_enabled?: boolean;
   search_previews_enabled?: boolean;
   keyword_search_enabled?: boolean;
@@ -141,6 +143,9 @@ export type PreparedImport = Readonly<{
 
 const MAX_REPLY = 512 * 1024;
 const ERROR_HTTP: Record<string, number> = {
+  tag_invalid: 400,
+  tag_limit: 400,
+  tag_disabled: 403,
   bookmark_page_unavailable: 422,
   bookmark_index_failed: 503,
   bookmark_invalid: 400,
@@ -244,6 +249,14 @@ function array(value: unknown, max: number): unknown[] {
   if (!Array.isArray(value) || value.length > max)
     throw new LibraryClientError("invalid_response");
   return value;
+}
+
+function tagLabels(value: unknown, max = 16): string[] {
+  return array(value, max).map(text).map((label) => {
+    if (!label.trim() || Array.from(label).length > 48 || /[\x00-\x1f\x7f-\x9f]/.test(label))
+      throw new LibraryClientError("invalid_response");
+    return label;
+  });
 }
 function hash(value: unknown): string {
   const s = text(value);
@@ -612,6 +625,12 @@ export class LibraryClient {
     }, signal));
     return id(receipt.source_id);
   }
+  async changeTag(sourceId: string, label: string, add: boolean, signal?: AbortSignal) {
+    const result = record(await this.request("tag", {
+      source_id: id(sourceId), label, add,
+    }, signal));
+    return tagLabels(result.tags);
+  }
 
   async indexBookmark(sourceId: string, page: CapturedPage, signal?: AbortSignal): Promise<ImportReceipt> {
     const receipt = record(await this.request("bookmark-index", {
@@ -694,6 +713,7 @@ export class LibraryClient {
           throw new LibraryClientError("invalid_response");
         source.preview = preview?.trim() ? preview : null;
       }
+      if (value.tags !== undefined) source.tags = tagLabels(value.tags);
       if (value.bookmark !== undefined) {
         const bookmark = record(value.bookmark);
         const url = text(bookmark.url);
@@ -706,6 +726,15 @@ export class LibraryClient {
           throw new LibraryClientError("invalid_response");
         }
         source.bookmark = { url, notes };
+        if (bookmark.social !== undefined) {
+          const social = record(bookmark.social);
+          const platform = social.platform;
+          const caption = text(social.caption), creator = text(social.creator);
+          if (!source.published_version_id || (platform !== "Instagram" && platform !== "YouTube") ||
+              Array.from(caption).length > 800 || Array.from(creator).length > 96)
+            throw new LibraryClientError("invalid_response");
+          source.bookmark.social = { platform, caption, creator, tags: tagLabels(social.tags, 12) };
+        }
         if (bookmark.snapshot !== undefined) {
           const snapshot = record(bookmark.snapshot);
           const finalUrl = text(snapshot.final_url), captured = text(snapshot.captured_at);
@@ -796,6 +825,7 @@ export class LibraryClient {
         typeof result.bookmarks_enabled !== "boolean") ||
       (result.bookmark_indexing_enabled !== undefined &&
         typeof result.bookmark_indexing_enabled !== "boolean") ||
+      (result.source_tags_enabled !== undefined && typeof result.source_tags_enabled !== "boolean") ||
       (result.pdf_enabled !== undefined &&
         typeof result.pdf_enabled !== "boolean") ||
       (result.docx_enabled !== undefined &&
@@ -817,6 +847,7 @@ export class LibraryClient {
     return {
       items,
       next_cursor: next,
+      ...(result.source_tags_enabled === undefined ? {} : { source_tags_enabled: result.source_tags_enabled }),
       ...(result.bookmarks_enabled === undefined
         ? {}
         : { bookmarks_enabled: result.bookmarks_enabled }),

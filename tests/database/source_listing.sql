@@ -112,6 +112,12 @@ set local role authenticated;
 select pg_temp.assert_true((select final_url='https://example.invalid/page'
   from public.list_published_bookmark_snapshots(array[:'snap_version'::uuid])),
   'owner can read published page provenance');
+select pg_temp.assert_true(
+  public.change_library_tag(:'bookmark_id','Audio Notes',true) = '{"tags":["Audio Notes"]}'::jsonb,
+  'owner can add a saved tag');
+select pg_temp.assert_true(
+  public.change_library_tag(:'bookmark_id','audio notes',true) = '{"tags":["Audio Notes"]}'::jsonb,
+  'tag addition is idempotent and case insensitive');
 select pg_temp.assert_true((select body='The orchid reserves a quiet shelf'
   from public.open_published_text(:'bookmark_id',:'snap_version')),
   'published bookmark opens the immutable article text');
@@ -119,9 +125,16 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 select pg_temp.assert_true((select count(*)=0 from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),
   'another owner cannot read known bookmark metadata');
 select pg_temp.assert_true(not public.request_source_deletion(:'bookmark_id'),'another owner cannot delete the bookmark');
+select pg_temp.assert_true(public.change_library_tag(:'bookmark_id','Audio Notes',false) is null,
+  'another owner cannot edit known tags');
+select pg_temp.assert_true((select count(*)=0 from public.list_library_tags(array[:'bookmark_id'::uuid])),
+  'another owner cannot list known tags');
 select pg_temp.assert_true((select count(*)=0 from public.list_published_bookmark_snapshots(array[:'snap_version'::uuid])),
   'another owner cannot read published page provenance');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select pg_temp.assert_true(
+  public.change_library_tag(:'bookmark_id','audio notes',false) = '{"tags":[]}'::jsonb,
+  'owner can remove a tag');
 select pg_temp.assert_true(public.request_source_deletion(:'bookmark_id'),'owner can hide the bookmark');
 select pg_temp.assert_true((select count(*)=0 from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),
   'tombstoned bookmark metadata is hidden');

@@ -42,6 +42,7 @@ export type LibraryState = Readonly<{
   imageEnabled: boolean;
   bookmarksEnabled: boolean;
   bookmarkIndexingEnabled: boolean;
+  sourceTagsEnabled: boolean;
   photoSearchEnabled: boolean;
   searchPreviewsEnabled: boolean;
   keywordSearchEnabled: boolean;
@@ -73,6 +74,7 @@ const initial = (): LibraryState => ({
   imageEnabled: false,
   bookmarksEnabled: false,
   bookmarkIndexingEnabled: false,
+  sourceTagsEnabled: false,
   photoSearchEnabled: false,
   searchPreviewsEnabled: false,
   keywordSearchEnabled: false,
@@ -444,6 +446,7 @@ export class LibraryWorkspace {
           imageEnabled: page.image_enabled === true,
           bookmarksEnabled: page.bookmarks_enabled === true,
           bookmarkIndexingEnabled: page.bookmark_indexing_enabled === true,
+          sourceTagsEnabled: page.source_tags_enabled === true,
           photoSearchEnabled: page.image_enabled === true && page.photo_search_enabled === true,
           searchPreviewsEnabled: page.search_previews_enabled === true,
           keywordSearchEnabled: page.keyword_search_enabled === true,
@@ -474,6 +477,18 @@ export class LibraryWorkspace {
       (sourceId) => { saved = sourceId; },
     );
     return saved;
+  }
+  async changeTag(sourceId: string, label: string, add: boolean): Promise<boolean> {
+    let updated = false;
+    await this.perform((signal) => this.client.changeTag(sourceId, label, add, signal), (tags) => {
+      updated = true;
+      this.update({
+        sources: this.state.sources.map((source) =>
+          source.source_id === sourceId ? { ...source, tags } : source,
+        ),
+      });
+    });
+    return updated;
   }
   async indexBookmark(sourceId: string, url: string): Promise<boolean> {
     let queued = false;

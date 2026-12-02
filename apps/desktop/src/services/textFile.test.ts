@@ -24,7 +24,6 @@ describe("local text-file preparation", () => {
     );
     expect(value.media).toBe("text/markdown");
     expect(Array.from(value.bytes)).toEqual(Array.from(raw));
-    expect(value.preview).toBe("\uFEFF# Note\r\nStars 🌟");
     expect(send).not.toHaveBeenCalled();
     send.mockRestore();
   });
@@ -40,15 +39,13 @@ describe("local text-file preparation", () => {
       readTextFile(new File([bytes], name), new AbortController().signal),
     ).rejects.toMatchObject({ code });
   });
-  it("bounds the preview without truncating saved bytes and supports cancellation", async () => {
+  it("preserves all validated bytes up to the limit and supports cancellation", async () => {
     const bytes = new Uint8Array(65536).fill(65);
     const value = await readTextFile(
       new File([bytes], "limit.txt"),
       new AbortController().signal,
     );
     expect(value.bytes.byteLength).toBe(65536);
-    expect(value.preview).toHaveLength(2400);
-    expect(value.previewTruncated).toBe(true);
     const cancel = new AbortController();
     const pending = readTextFile(
       new File([bytes], "cancel.txt"),

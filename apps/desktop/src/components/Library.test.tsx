@@ -126,6 +126,40 @@ async function login() {
 }
 
 describe("unified authenticated library (synthetic HTTP fixtures)", () => {
+  it("shows a reel caption and creator, then saves a custom tag beside its hashtags", async () => {
+    const send = vi.fn<typeof fetch>().mockImplementation(async (input, options) => {
+      const route = new URL(String(input)).pathname;
+      if (route === "/v1/list") return reply({
+        items: [{
+          ...source, kind: "bookmark", title: "Audio edit", tags: [],
+          bookmark: { url: "https://www.instagram.com/reel/Fixture/", notes: "",
+            social: { platform: "Instagram", caption: "Keep the bass balanced.",
+              creator: "Audio Studio", tags: ["#SoundDesign"] } },
+        }], next_cursor: null, bookmarks_enabled: true, source_tags_enabled: true,
+      });
+      if (route === "/v1/tag") {
+        const change = JSON.parse(options?.body as string);
+        expect(change).toMatchObject({ source_id: ID, label: "Editing ideas" });
+        return reply({ tags: change.add ? ["Editing ideas"] : [] });
+      }
+      throw new Error("Unexpected network request");
+    });
+    setup(send);
+    render(<Library />);
+    await login();
+    fireEvent.click(screen.getByRole("button", { name: "Preview snapshot" }));
+    const detail = within(screen.getByRole("dialog", { name: "Audio edit" }));
+    expect(detail.getByText("Audio Studio")).toBeTruthy();
+    expect(detail.getByText("Keep the bass balanced.")).toBeTruthy();
+    expect(detail.getByText("#SoundDesign")).toBeTruthy();
+    fireEvent.change(detail.getByLabelText("Add a tag"), { target: { value: "Editing ideas" } });
+    fireEvent.click(detail.getByRole("button", { name: "Add" }));
+    const remove = await detail.findByRole("button", { name: "Remove tag Editing ideas" });
+    fireEvent.click(remove);
+    await waitFor(() => expect(detail.queryByRole("button", { name: "Remove tag Editing ideas" })).toBeNull());
+    expect(detail.getByText("#SoundDesign")).toBeTruthy();
+  });
+
   it("uses indexed webpage terms for local suggestions from a saved snapshot", async () => {
     const send = vi.fn<typeof fetch>().mockImplementation(async () => reply({
       items: [{
@@ -614,12 +648,12 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     fireEvent.change(screen.getByLabelText("Choose a TXT or Markdown file"), {
       target: { files: [new File([body], "notes.md")] },
     });
-    await screen.findByLabelText("Local plain-text preview");
+    await screen.findByRole("button", { name: "Save selected file" });
     expect(send).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Save selected file" }));
     await screen.findByText("Queued for processing");
     await screen.findByText("Ready to search", {}, { timeout: 2500 });
+    expect(screen.queryByRole("button", { name: "Check status" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(
       atob(JSON.parse(send.mock.calls[1][1]?.body as string).content_base64),

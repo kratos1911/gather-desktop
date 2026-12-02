@@ -165,6 +165,8 @@ Startup precedes one15s embedding; two live embeddings total. HYBRID_SEARCH.md
 owns limits/evidence. Connection reuse/batching remain future performance work.
 Public bookmarks and bounded page snapshots are live in Gather 0.1.6.
 Use [Bookmarks](BOOKMARKS.md) for supported sites and verification.
+The local 0.1.7 candidate adds compact import, item details, custom tags
+and public video metadata. Hosted activation remains pending.
 Cold/larger-file
 performance, general Office compatibility and clean-Windows/signing QA remain
 separate acceptance. Both pilot B source slots are full; never raise quotas or

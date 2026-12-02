@@ -123,6 +123,21 @@ The public installer checksum and updater signature were verified. The
 0.1.4 build still listed the saved link and offered the update. The 0.1.6
 build found that link from the typed prefix “eligib” and opened its snapshot.
 
+## Tags and video link details
+
+The 0.1.7 candidate adds private custom tags through migration
+`202612020003_source_tags.sql` and the `GATHER_SOURCE_TAGS=1` API flag.
+Owners can add or remove tags from the item detail view. Suggestions come
+from document terms, existing AI photo labels or source metadata. Signed-in
+library suggestions include custom tags.
+
+For supported Instagram Reel and YouTube addresses, optional capture reads
+public caption, creator and hashtag metadata. It ignores surrounding login
+copy and checks site policy through the existing capture path. Inaccessible
+pages can still be saved as links with notes and custom tags. This version
+does not play, download or transcribe video, and does not generate new
+caption summaries.
+
 ## Delivery tasks
 
 TASK-016: synthetic URL/HTML processing contract; test metadata/article extraction,

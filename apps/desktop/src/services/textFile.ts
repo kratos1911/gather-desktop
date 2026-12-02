@@ -2,7 +2,6 @@
 import {
   LibraryClientError,
   DOCX_MEDIA,
-  imageDataURL,
   validImageBytes,
   type DocumentMedia,
 } from "./libraryClient";
@@ -13,9 +12,6 @@ export type SelectedTextFile = Readonly<{
   title: string;
   media: DocumentMedia;
   bytes: Uint8Array;
-  preview: string;
-  previewTruncated: boolean;
-  previewImage?: string;
 }>;
 
 function hasControls(value: string, allowLayout = false): boolean {
@@ -104,10 +100,6 @@ export async function readTextFile(
       title: file.name,
       media,
       bytes,
-      previewTruncated: false,
-      preview:
-        "Image selected locally. After you confirm and save, Gather will read printed English text using OCR. Object and scene search is not enabled.",
-      previewImage: imageDataURL(media, bytes),
     });
   }
   if (/\.docx$/i.test(file.name)) {
@@ -117,9 +109,6 @@ export async function readTextFile(
       title: file.name,
       media: DOCX_MEDIA,
       bytes,
-      preview:
-        "Word document selected locally. Gather will validate the archive and extract body-text paragraphs after you confirm and save. This is not an extracted-text preview.",
-      previewTruncated: false,
     });
   }
   if (/\.pdf$/i.test(file.name)) {
@@ -134,9 +123,6 @@ export async function readTextFile(
       title: file.name,
       media: "application/pdf",
       bytes,
-      preview:
-        "PDF selected locally. Text and page references will be extracted by Gather after you confirm and save. This is not an extracted-text preview.",
-      previewTruncated: false,
     });
   }
   let body: string;
@@ -155,12 +141,9 @@ export async function readTextFile(
     )
   )
     throw new LibraryClientError("file_empty");
-  const points = Array.from(body);
   return Object.freeze({
     title: file.name,
     media: /\.txt$/i.test(file.name) ? "text/plain" : "text/markdown",
     bytes,
-    preview: points.slice(0, 2400).join(""),
-    previewTruncated: points.length > 2400,
   });
 }

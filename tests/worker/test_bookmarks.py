@@ -1,9 +1,24 @@
 import unittest
+from services.worker.bookmarks import social_page_metadata
 
 from services.worker.bookmarks import extract_bookmark, normalize_url, MAX_HTML_BYTES
 
 
 class BookmarkTests(unittest.TestCase):
+    def test_reels_use_public_caption_and_creator_without_video_or_login_page(self):
+        url = 'https://www.instagram.com/reel/Fixture/'
+        metadata = social_page_metadata(url, url, (
+            b'<meta property="og:description" content="Keep audio balanced. #audio #editing">'
+            b'<meta property="og:title" content="Studio on Instagram">'
+            b'<meta property="og:video:tag" content="Sound design">'
+            b'<main>Sign in to see this clip</main>'
+        ), 'text/html')
+        self.assertEqual(metadata, dict(platform='Instagram',caption='Keep audio balanced. #audio #editing',
+            creator='Studio',tags=['Sound design','#audio','#editing']))
+        self.assertEqual(social_page_metadata(url,url,b'<main>Sign in</main>','text/html'), {})
+        self.assertEqual(social_page_metadata(url,url,b'<meta name="robots" content="noindex">'
+            b'<meta name="description" content="Private caption">','text/html'), {})
+        self.assertIsNone(social_page_metadata('https://example.org/reel/Fixture/',url,b'','text/html'))
     def test_normalization_preserves_query_fragment(self):
         self.assertEqual(normalize_url("HTTPS://Example.COM:443/read?a=1#part"),
                          "https://example.com/read?a=1#part")

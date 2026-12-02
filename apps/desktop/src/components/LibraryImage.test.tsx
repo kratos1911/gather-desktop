@@ -166,7 +166,7 @@ describe("image OCR contracts (synthetic HTTP fixtures)", () => {
     expect(validImageBytes(bomb, "image/png")).toBe(false);
     expect(validImageBytes(raw, "image/jpeg")).toBe(false);
   });
-  it("reviews the selected image locally without uploading or pretending OCR has run", async () => {
+  it("allows saving a validated image without previewing or uploading it on selection", async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(page());
     setup(send);
     render(<Library />);
@@ -176,17 +176,15 @@ describe("image OCR contracts (synthetic HTTP fixtures)", () => {
       screen.getByLabelText("Choose an image or supported document"),
       new File([raw], "synthetic-note.png", { type: "image/png" }),
     );
-    const image = await screen.findByRole("img", {
-      name: "Selected image: synthetic-note.png",
-    });
-    expect(image.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
+    await screen.findByRole("button", { name: "Save selected file" });
+    expect(screen.queryByRole("img", { name: "Selected image: synthetic-note.png" })).toBeNull();
     expect(
       (
         screen.getByRole("button", {
           name: "Save selected file",
         }) as HTMLButtonElement
       ).disabled,
-    ).toBe(true);
+    ).toBe(false);
     expect(send).toHaveBeenCalledTimes(1);
   });
   it("searches and opens the exact image with OCR-region citations and plain text", async () => {

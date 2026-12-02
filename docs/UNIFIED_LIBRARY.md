@@ -11,7 +11,7 @@ on logout. The window title is Gather; private-testing scope is disclosed in acc
 settings. Keep the existing installer identity/shortcut to preserve installed updates.
 
 Sign in -> Everything shows owned metadata -> Add file -> local review and
-explicit cloud confirmation -> save -> automatic processing -> this same grid
+explicit Save with a short cloud disclosure -> automatic processing -> this same grid
 updates -> submit the single semantic search -> open its exact saved version.
 Delete requires confirmation, hides the file, and reports completion only after
 the existing owned cleanup endpoint acknowledges removal. Pending cleanup remains

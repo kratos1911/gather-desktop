@@ -113,6 +113,9 @@ class SessionClient:
             '/rest/v1/rpc/save_library_bookmark': ('POST', {'p_request','p_title','p_url','p_notes'}),
             '/rest/v1/rpc/list_library_bookmarks': ('POST', {'p_sources'}),
             '/rest/v1/rpc/list_published_bookmark_snapshots': ('POST', {'p_versions'}),
+            '/rest/v1/rpc/list_library_tags': ('POST', {'p_sources'}),
+            '/rest/v1/rpc/change_library_tag': ('POST', {'p_source','p_label','p_add'}),
+            '/rest/v1/rpc/list_published_social_metadata': ('POST', {'p_versions'}),
             '/rest/v1/rpc/complete_source_cleanup': ('POST', {'p_source'}),
         }
         if path not in routes:

@@ -17,7 +17,7 @@ from services.worker.source_listing import parameters, page
 from services.worker.model_availability import MODEL_HTTP, status_reply
 from services.worker.document_metadata import checked_original, enrich_published
 from services.worker.ingestion_repository import RepositoryError
-from services.worker.bookmarks import library_bookmark_url, snapshot_text
+from services.worker.bookmarks import library_bookmark_url, snapshot_text, social_page_metadata
 
 
 class LibraryError(Exception):
@@ -33,7 +33,8 @@ def identifier(value):
 class LibrarySession:
     def __init__(self, api, admission_factory, provider, *, query_cache=None, search_prepare=None,
                  hybrid_search=False, admitted_extractions=None, photo_indexer=None,
-                 document_typeahead=False, bookmarks_enabled=False, bookmark_indexing=False):
+                 document_typeahead=False, bookmarks_enabled=False, bookmark_indexing=False,
+                 source_tags=False):
         if not isinstance(api, SessionClient) or not callable(admission_factory):
             raise ValueError('invalid_library_configuration')
         self._api, self._admission, self._provider = api, admission_factory, provider
@@ -43,6 +44,7 @@ class LibrarySession:
         self._document_typeahead = document_typeahead
         self._bookmarks_enabled = bookmarks_enabled
         self._bookmark_indexing = bookmark_indexing
+        self._source_tags = source_tags
         if (search_prepare is not None and not callable(search_prepare)) or type(hybrid_search) is not bool:
             raise ValueError('invalid_library_configuration')
         self._search_prepare, self._hybrid_search = search_prepare, hybrid_search
@@ -168,7 +170,10 @@ class LibrarySession:
             rows = self._api('POST','/rest/v1/rpc/list_library_bookmarks',{'p_sources':[source_id]})
             if type(rows) is not list or len(rows) != 1 or rows[0]['source_id'] != source_id:
                 raise LibraryError('source_unavailable')
-            body = snapshot_text(url, original, content_type)
+            social = social_page_metadata(rows[0]['url'], url, original, content_type) if self._source_tags else None
+            body = (snapshot_text(url, original, content_type) if social is None else
+                    '\n'.join(filter(None, (social.get('caption'), social.get('creator'),
+                                            ' '.join(social.get('tags', ()))))))
             if not body:
                 raise LibraryError('bookmark_page_unavailable')
             chunks = chunk_document(body, self._provider.count_tokens)
@@ -176,9 +181,11 @@ class LibrarySession:
                 raise LibraryError('bookmark_page_unavailable')
             raw = body[:chunks[min(2, len(chunks)-1)]['end']].encode()
             parse(raw, 'text/plain')
-            result = self._admission(owner).call('submit_bookmark_snapshot', source_id,
-                str(uuid5(NAMESPACE_URL, 'gather:bookmark-snapshot:'+source_id)), raw, url,
-                VERSION, MODEL, REVISION, DIMENSIONS)
+            arguments = (source_id, str(uuid5(NAMESPACE_URL, 'gather:bookmark-snapshot:'+source_id)),
+                         raw, url, VERSION, MODEL, REVISION, DIMENSIONS)
+            repository = self._admission(owner)
+            result = (repository.call('submit_social_snapshot', *arguments, social) if social else
+                      repository.call('submit_bookmark_snapshot', *arguments))
             if identifier(result['source_id']) != source_id or result['automatic_processing'] is not True:
                 raise ValueError()
             return {'source_id':source_id,'job_id':identifier(result['job_id']),
@@ -191,6 +198,25 @@ class LibrarySession:
             raise LibraryError('bookmark_index_failed') from None
         except Exception:
             raise LibraryError('bookmark_index_failed') from None
+
+    def tag(self, source_id, label, add):
+        self._owner()
+        if not self._source_tags:
+            raise LibraryError('tag_disabled')
+        if (type(label) is not str or not 1<=len(label.strip())<=48 or type(add) is not bool
+            or any(ord(c)<32 or 127<=ord(c)<=159 for c in label)):
+            raise LibraryError('tag_invalid')
+        try:
+            reply = self._api('POST','/rest/v1/rpc/change_library_tag', {
+                'p_source':identifier(source_id),'p_label':label.strip(),'p_add':add,
+            })
+        except Exception:
+            raise LibraryError('operation_failed') from None
+        if reply == {'error':'tag_limit'}:
+            raise LibraryError('tag_limit')
+        if reply is None:
+            raise LibraryError('source_unavailable')
+        return reply
 
     def model_status(self, *, cancel=None):
         owner = self._owner()  # Verify identity before any cloud probe.
@@ -213,6 +239,15 @@ class LibrarySession:
                 payload['p_include_previews'] = include_previews
             rows = self._api('POST','/rest/v1/rpc/'+name,payload)
             result = page(rows,limit,cursor)
+            if self._source_tags:
+                result['source_tags_enabled'] = True
+                owning = {item['source_id']:item for item in result['items']}
+                if owning:
+                    tag_rows = self._api('POST','/rest/v1/rpc/list_library_tags',{'p_sources':list(owning)})
+                    if type(tag_rows) is not list or len(tag_rows)>len(owning):
+                        raise ValueError('invalid_source_tags')
+                    for row in tag_rows:
+                        owning.pop(identifier(row['source_id']))['tags'] = row['tags']
             if self._bookmarks_enabled:
                 result['bookmarks_enabled'] = True
                 result['bookmark_indexing_enabled'] = self._bookmark_indexing
@@ -245,6 +280,16 @@ class LibrarySession:
                             datetime.strptime(captured_at, '%Y-%m-%dT%H:%M:%S.%fZ')
                             destination['snapshot'] = {'captured_at':captured_at,
                                 'final_url':library_bookmark_url(row['final_url'])}
+                        if self._source_tags:
+                            by_version = {item['published_version_id']:item['bookmark']
+                                          for item in result['items']
+                                          if 'bookmark' in item and item['published_version_id'] is not None}
+                            social = self._api('POST','/rest/v1/rpc/list_published_social_metadata',
+                                               {'p_versions':list(by_version)})
+                            if type(social) is not list or len(social)>len(by_version):
+                                raise ValueError('invalid_social_metadata')
+                            for row in social:
+                                by_version.pop(identifier(row['version_id']))['social'] = row['social']
             items = {item['published_version_id']: item for item in result['items']
                      if item['published_version_id'] is not None}
             if items and self._photo_indexer is not None:
