@@ -9,8 +9,9 @@ Reproduced the pair-label miss locally. Calibrated the existing label
 without replacing model weights, added numeric pair aliases, and kept
 matching photo queries on the desktop. Validated the supplied photo, a
 separate two-person reference, a single-person portrait and existing
-comparison fixtures. The candidate is local and does not reindex older
-published photos.
+comparison fixtures. Published the checked Windows installer and backend as
+Gather 0.1.8 after confirming no active or staged photo jobs. An older
+Windows build offered the signed update. Existing photos were not reprocessed.
 
 ## 2 December 2026 — Compact import, tags and video details
 

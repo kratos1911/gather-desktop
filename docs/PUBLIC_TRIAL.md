@@ -167,8 +167,8 @@ resumption. All 89 frontend checks passed. The live test PDF exposed a timeout
 in the subprocess input pipe. The correction passed 24 PDF/DOCX checks and
 parsed that 68,889-byte fixture locally in 1.2 seconds under a one-CPU limit.
 
-The active API revision is `gather-library-pilot-trial-32d92ec6`, serving
-the 0.1.7 installer. The signed feed and downloaded installer match the local
+The active API revision is `gather-library-pilot-trial-665b13f1`, serving
+the 0.1.8 installer. The signed feed and downloaded installer match the local
 artifact. In the 0.1.4 trial, a separate Windows process restored a live
 session after relaunch and cleared it on sign-out. A full Windows reboot
 was not part of that check.
