@@ -1,0 +1,58 @@
+{
+  "versions": [
+    {
+      "version": "0.1.0",
+      "commit": "733c3b4052b9704e5ecb7cc04e87955f357b5ae2",
+      "sha256": "662d3f2265cd9efe49e0821aa9cb1e01431fc70aa7a229446afbfebea4fae674"
+    },
+    {
+      "version": "0.1.1",
+      "commit": "29929888eb68356b59ed0047d62088bbed0acbe2",
+      "sha256": "fafd32916089f7a57c8c774da9f3dc5f7b725c4de8407a5929bfd776c18defeb",
+      "signature_sha256": "82fc36c06479ca002970cd60969bde69562cfee1d7bcc284c449d32f0484a664"
+    },
+    {
+      "version": "0.1.2",
+      "commit": "f5e131709f84029c2ab31311fc4c65ca7d3e977f",
+      "sha256": "e4f8825474d0ebe1873a60d45c2d31781729132a222d38591d9b043abf9bb36f",
+      "signature_sha256": "4f3fa48a151b995ade20442143fbc4d134f4b9bfdc0b3a5f84477f0d29840c45"
+    },
+    {
+      "version": "0.1.3",
+      "commit": "4a473194216e14ef569dc2c2663636dd7dc8bf24",
+      "sha256": "d479d6b7a02c088e0159977dcbcd2a2eb74825ba55bb9b0b819dcb78c81ca174",
+      "signature_sha256": "8332ed8b60a981102c0b731e85df279f59c054186fdc211a275334b91463357f"
+    },
+    {
+      "version": "0.1.4",
+      "commit": "ba93ce063360ec8cadece34e5beb363414dd02a5",
+      "sha256": "1a77de7b5076eeb7017405783ccc07026c6955edaacd7cb545b0912886e7712c",
+      "signature_sha256": "466f1ec6444515c25de5ee0211f0f243e3754dd48161492f5bab163ab63f56e0"
+    },
+    {
+      "version": "0.1.5",
+      "commit": "92885cbed4f9e826df24f04a9cba21900df1b689",
+      "sha256": "8354d61264547c91a658dbe6d6122177053aa253a37be6b2b9ad886cca11ce74",
+      "signature_sha256": "18ede4affc07aad5a57f52a50906b92c5b896a0bd6de006e027624738020028d"
+    },
+    {
+      "version": "0.1.6",
+      "commit": "48ec04f25eb680ce71f70346a8b4b3bbe89961d8",
+      "sha256": "9c7927e0c3cdf1a3a07e33db0f0a5dd8b48733f1d58e1e43e627fcee332d3907",
+      "signature_sha256": "2fff24123348d8b9743732cbb3f6197e57c9afbd6a7b5902e8b572a7b4b4a76b"
+    },
+    {
+      "version": "0.1.7",
+      "commit": "8f0ab3fd8eb7a2ce7950459f43dd674ab72f3c4b",
+      "sha256": "81e9e9f85eff8f5b40a015d13ccecb964a1b37eb3066a7d027481e8ede97fa31",
+      "signature_sha256": "8c7281567f2d1573e5e77efac3f9bea7ccf0cf65d107034291ba42bf09677b9c"
+    },
+    {
+      "version": "0.1.8",
+      "commit": "41a8c50fc28041fc4ab76a32afb9f3abc9489943",
+      "sha256": "9d8ec3efaf7a690ee017c0b35e581cffe98b139aaf6d1b33a60874f44661218c",
+      "signature_sha256": "9c30d3b9e45454934907f606067d234e39b08dd9971277cd614647db2e1b987e"
+    }
+  ],
+  "latest": "0.1.8"
+}

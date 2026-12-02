@@ -1,0 +1,87 @@
+name: Publish Gather Windows packages
+
+on:
+  push:
+    branches: [codex/durable-ingestion-jobs]
+    paths:
+      - .github/workflows/gather-windows-packages.yml
+      - .github/gather-windows-artifacts.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: gather-windows-packages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'kratos1911/gather-desktop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGE: ghcr.io/kratos1911/gather-desktop-installer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify release assets and publish installer bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          workspace=$(mktemp -d)
+          trap 'rm -rf "$workspace"' EXIT
+          export DOCKER_CONFIG="$workspace/docker"
+          mkdir "$DOCKER_CONFIG"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          manifest=.github/gather-windows-artifacts.json
+          latest=$(jq -er '.latest' "$manifest")
+          while IFS= read -r item; do
+            version=$(jq -er '.version' <<< "$item")
+            revision=$(jq -er '.commit' <<< "$item")
+            checksum=$(jq -er '.sha256' <<< "$item")
+            signature=$(jq -er '.signature_sha256 // ""' <<< "$item")
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$revision" =~ ^[0-9a-f]{40}$ && "$checksum" =~ ^[0-9a-f]{64}$ ]]
+            name="Gather_${version}_x64-setup.exe"
+            bundle="$workspace/v$version"
+            mkdir "$bundle"
+            gh release download "v$version" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir "$bundle"
+            printf '%s  %s\n' "$checksum" "$name" > "$bundle/SHA256SUMS"
+            if [[ -n "$signature" ]]; then
+              [[ "$signature" =~ ^[0-9a-f]{64}$ ]]
+              gh release download "v$version" --repo "$GITHUB_REPOSITORY" --pattern "$name.sig" --dir "$bundle"
+              printf '%s  %s\n' "$signature" "$name.sig" >> "$bundle/SHA256SUMS"
+            fi
+            (cd "$bundle" && sha256sum -c SHA256SUMS)
+            ref="$IMAGE:$version"
+            if docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then
+              docker pull "$ref"
+              archive=$(docker create "$ref" /unused)
+              existing="$workspace/verified-$version"
+              mkdir "$existing"
+              docker cp "$archive:/installer/." "$existing"
+              docker rm "$archive"
+              cmp "$bundle/SHA256SUMS" "$existing/SHA256SUMS"
+              (cd "$existing" && sha256sum -c SHA256SUMS)
+            else
+              docker build --network=none -f - -t "$ref" \
+                --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+                --label "org.opencontainers.image.version=$version" \
+                --label "org.opencontainers.image.revision=$revision" \
+                --label "org.opencontainers.image.description=Gather Windows x64 installer and integrity files" \
+                "$bundle" <<'DOCKERFILE'
+          FROM scratch
+          COPY . /installer/
+          DOCKERFILE
+              docker push "$ref"
+            fi
+            docker buildx imagetools inspect "$ref"
+            if [[ "$version" == "$latest" ]]; then
+              docker tag "$ref" "$IMAGE:latest"
+              docker push "$IMAGE:latest"
+            fi
+          done < <(jq -c '.versions[]' "$manifest")
+          docker buildx imagetools inspect "$IMAGE:latest"

@@ -5,14 +5,20 @@ Find saved information by meaning, without remembering exact filenames.
 Gather is a Windows knowledge library with a unified collection, cloud-powered
 semantic search and citations back to the exact saved source.
 
-**Status — 4 November 2026:** working, restricted private pilot. Selected
-TXT/Markdown, native-text PDF, DOCX and bounded English PNG/JPEG OCR flows have been verified against the
-hosted backend and Windows app. Public signup and production distribution are
-not released. The separate default design preview uses fictional sample data.
+**[Download Gather for Windows x64](https://github.com/kratos1911/gather-desktop/releases/latest).**
+Gather 0.1.8 is the current 18+ recruiter trial release. It includes document
+search, photo labels, bookmark snapshots, private tags, and optional remembered
+sign-in. The separate default design preview uses fictional sample data.
 
 **Current implementation:** [`codex/durable-ingestion-jobs`](https://github.com/kratos1911/gather-desktop/tree/codex/durable-ingestion-jobs).
 The default `main` branch is an earlier baseline; use the implementation branch
 for the current source, setup scripts and linked documentation.
+
+The [release archive](https://github.com/kratos1911/gather-desktop/releases)
+contains the verified Windows installers and their updater signatures where
+available. GitHub Packages also mirrors the installer bundles at
+`ghcr.io/kratos1911/gather-desktop-installer`, tagged by version. Each bundle
+contains the Windows installer and checksums under `/installer`.
 
 ## What works today
 
