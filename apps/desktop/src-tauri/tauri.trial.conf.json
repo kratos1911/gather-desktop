@@ -1,7 +1,7 @@
 {
   "productName": "Gather",
   "identifier": "dev.gather.trial",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "app": {
     "security": {
       "capabilities": [

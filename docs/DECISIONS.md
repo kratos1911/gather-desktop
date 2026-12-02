@@ -1,3 +1,5 @@
+2 December: remember a Windows sign-in only by opt-in. Store the renewal token in the current Windows user's Credential Manager with local-machine persistence. Use a fresh Supabase token exchange and trial check on launch. Rotate conditionally against the current credential and remove it on explicit sign-out.
+
 30 November: serve photo labels with a CPU ONNX export of the pinned vision encoder and precomputed label scorer. This fits the existing API resources. Publish valid photos when OCR finds no text, including when no visual label passes the confidence cutoff. Save labels and thumbnails with the exact published version.
 
 26 October: preserve only fixed model diagnostics through the existing inference and embedding exception contracts; unknown upstream text remains redacted. Keep readiness an explicit authenticated GET, separate from embedding, per-process attempts and service-wide billing. Preserve five-second requested identity allowance, 15-second outbound operation and three inference attempts; never automatically resend after unknown outcomes. See MODEL_AVAILABILITY.md.

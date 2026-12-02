@@ -490,7 +490,7 @@
   font-size: 13px;
   color: var(--lib-muted);
 }
-.library-auth :is(input, select) {
+.library-auth :is(input:not([type="checkbox"]), select) {
   width: 100%;
   min-width: 0;
   min-height: 46px;
@@ -502,6 +502,18 @@
 }
 .library-auth label:not(:first-child) {
   margin-top: 8px;
+}
+.library-remember-sign-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+.library-remember-sign-in input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--lib-ink);
 }
 .library-auth .add-file {
   margin-top: 12px;

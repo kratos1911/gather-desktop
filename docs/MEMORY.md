@@ -59,6 +59,8 @@ and verification are tracked in [PUBLIC_TRIAL](PUBLIC_TRIAL.md).
 
 Gather 0.1.1 is the first signed updater release. Existing Windows users
 install it once to enable in-app updates for later releases.
+The local 0.1.4 candidate adds opt-in [Windows sign-in restoration](PUBLIC_TRIAL.md#keep-me-signed-in).
+The public updater remains on 0.1.3.
 
 The production recruiter performance release adds owned keyword search,
 faster processing status checks, original revalidation, and separate read

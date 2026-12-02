@@ -396,6 +396,7 @@ export class LibraryClient {
   private readonly base: string;
   private readonly send: typeof fetch;
   private token: string | null = null;
+  private resolveToken?: () => Promise<string>;
   private generation = 0;
   private cachedOriginal: {
     key: string;
@@ -432,7 +433,7 @@ export class LibraryClient {
     this.send = (input, init) => transport(input, init);
   }
 
-  setSession(token: string | null): void {
+  setSession(token: string | null, resolveToken?: () => Promise<string>): void {
     if (
       token !== null &&
       (!token || token.length > 8192 || /[^\x21-\x7e]/.test(token))
@@ -443,6 +444,7 @@ export class LibraryClient {
     this.generation++;
     this.prepared = new WeakMap();
     this.token = token;
+    this.resolveToken = token === null ? undefined : resolveToken;
   }
 
   prepareImport(
@@ -1139,25 +1141,30 @@ export class LibraryClient {
       generation = this.generation;
     this.active = controller;
     let timedOut = false;
-    const timeout = setTimeout(
-      () => {
-        timedOut = true;
-        controller.abort();
-      },
-      route === "search" || route === "search-previews"
-        ? 95000
-        : route === "search-keywords"
-          ? 5000
-          : 30000,
-    );
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     const abort = () => controller.abort();
     signal?.addEventListener("abort", abort, { once: true });
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     try {
+      const token = this.resolveToken ? await this.resolveToken() : this.token;
+      if (generation !== this.generation)
+        throw new LibraryClientError("session_changed");
+      if (controller.signal.aborted) throw new LibraryClientError("cancelled");
+      timeout = setTimeout(
+        () => {
+          timedOut = true;
+          controller.abort();
+        },
+        route === "search" || route === "search-previews"
+          ? 95000
+          : route === "search-keywords"
+            ? 5000
+            : 30000,
+      );
       const response = await this.send(`${this.base}/v1/${route}`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${this.token}`,
+          Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify(payload),

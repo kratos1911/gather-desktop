@@ -93,8 +93,8 @@ export class LibraryWorkspace {
     this.state = Object.freeze({ ...this.state, ...value });
     this.listeners.forEach((listener) => listener());
   }
-  setSession(token: string | null) {
-    this.client.setSession(token);
+  setSession(token: string | null, resolveToken?: () => Promise<string>) {
+    this.client.setSession(token, resolveToken);
     this.request?.abort();
     this.generation++;
     this.importUncertain = false;
@@ -489,6 +489,9 @@ export class LibraryWorkspace {
                   "authentication_required",
                   "session_unavailable",
                   "session_changed",
+                  "remembered_session_expired",
+                  "remembered_session_storage",
+                  "remembered_session_unavailable",
                   "trial_access_denied",
                 ].includes(error.code))
             )

@@ -33,6 +33,7 @@ reload the full conversation or historical snapshots for routine coding.
 - [[docs/MODEL_AVAILABILITY]]: explicit readiness, fixed errors, measured limits
 - [[docs/TRIAL_MODEL_USAGE]]: durable model quotas and recruiter trial status
 - [[docs/PUBLIC_TRIAL]]: public signup, account limits, larger files and trial installer
+- [[docs/PUBLIC_TRIAL#Keep me signed in]]: local Windows credential and session restoration
 - [[docs/LIBRARY_API]], [[docs/LIBRARY_SESSION]], [[docs/SERVICE_CLIENTS]]
 - [[docs/SEARCH_AUTH_SCOPE]]: single Auth verification per search, request boundaries and observed timing
 - [[docs/SEARCH_PREVIEWS]]: compact result contract, deferred reader and rollout

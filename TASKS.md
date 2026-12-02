@@ -101,6 +101,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-040 | Photo search benchmark passed locally | SigLIP 2 ranked the correct category first on 16 local queries. [Photo search benchmark](docs/PHOTO_SEARCH_BENCHMARK.md) |
 | TASK-041 | Text-free photo import verified on hosted Gather 0.1.3 | Generated PNG reached Ready on attempt one. Owned listing returned its label and thumbnail, and the published original matched byte for byte. Wider label calibration remains open. [Library integration](docs/PHOTO_SEARCH_BENCHMARK.md#library-integration) |
 | TASK-042 | Document typeahead live in Gather 0.1.2 | PDF, DOCX, TXT and Markdown display loaded Library matches while typing. Hosted migration and update discovery were verified. [Document typeahead](docs/SEARCH_LATENCY.md#document-search-as-you-type) |
+| TASK-043 | Windows sign-in restoration verified locally | Opt-in sign-in, restart restoration, token renewal, trial gating and device sign-out pass local checks. Published update and live reboot are unverified. [Windows sign-in](docs/PUBLIC_TRIAL.md#keep-me-signed-in) |
 
 ## Latest verification
 

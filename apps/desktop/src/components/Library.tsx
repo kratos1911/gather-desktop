@@ -28,9 +28,15 @@ import {
   checkTrialAccess,
   requestPasswordReset,
   signInPublic,
+  signInRenewable,
   signUpPublic,
   type TrialAccess,
 } from "../services/publicAuth";
+import {
+  forgetSession,
+  RememberedSession,
+  supportsRememberedSession,
+} from "../services/rememberedSession";
 import { TextFileImport } from "./TextFileImport";
 import { ModelConnection } from "./ModelConnection";
 import { PolicyPage, type PolicyKind } from "./PolicyPage";
@@ -68,6 +74,14 @@ const messages: Record<string, string> = {
     "Your session is unavailable. Sign out, then sign in again.",
   pilot_signin_failed:
     "Sign-in failed. Check your account password, then try again.",
+  remembered_session_expired: "Your saved sign-in expired. Sign in again.",
+  remembered_session_unavailable:
+    "Gather couldn’t restore your sign-in. Check your connection and try again.",
+  remembered_session_storage:
+    "Windows couldn’t update your saved sign-in. Try again.",
+  forget_session_failed:
+    "Gather closed your library, but Windows couldn’t remove your saved sign-in. Try forgetting it again before closing Gather.",
+  session_changed: "Your saved sign-in changed. Sign in again.",
   source_unavailable:
     "This saved version is no longer available. Refresh your library to see its current state.",
   original_save_failed:
@@ -352,6 +366,7 @@ function statusLabel(source: LibrarySource) {
 }
 
 export default function Library() {
+  const canRemember = connectedPilot && supportsRememberedSession();
   const [workspace] = useState(() => {
     const endpoint = libraryEndpoint();
     return new LibraryWorkspace(
@@ -372,6 +387,8 @@ export default function Library() {
   const [birthDate, setBirthDate] = useState("");
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [restoring, setRestoring] = useState(canRemember);
+  const [keepSignedIn, setKeepSignedIn] = useState(false);
   const [trial, setTrial] = useState<TrialAccess | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -393,6 +410,7 @@ export default function Library() {
   const password = useRef<HTMLInputElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const auth = useRef<AbortController | null>(null);
+  const remembered = useRef<RememberedSession | null>(null);
   const trialToken = useRef<string | null>(null);
   const signInStarted = useRef<number | null>(null);
   const epoch = useRef(0);
@@ -452,6 +470,7 @@ export default function Library() {
     () => () => {
       epoch.current++;
       auth.current?.abort();
+      remembered.current?.stop();
       workspace.dispose();
     },
     [workspace],
@@ -493,9 +512,70 @@ export default function Library() {
         );
     });
   }
+  const establishSession = useCallback(
+    async (
+      token: string,
+      access: TrialAccess | null,
+      saved: RememberedSession | null,
+    ) => {
+      remembered.current?.stop();
+      remembered.current = saved;
+      trialToken.current = publicTrial ? token : null;
+      setTrial(access);
+      if (!access || access.state === "active" || access.state === "pilot") {
+        workspace.setSession(token, saved?.accessToken);
+        await workspace.loadSources();
+      }
+    },
+    [workspace],
+  );
+  const restoreSession = useCallback(async () => {
+    if (!canRemember || !key) {
+      setRestoring(false);
+      return;
+    }
+    const controller = new AbortController();
+    auth.current?.abort();
+    auth.current = controller;
+    const started = ++epoch.current;
+    const current = () =>
+      !controller.signal.aborted && epoch.current === started;
+    setRestoring(true);
+    setLocalError(null);
+    try {
+      const saved = await RememberedSession.restore(
+        key,
+        publicTrial,
+        controller.signal,
+      );
+      if (!saved || !current()) return;
+      const token = await saved.accessToken();
+      const access = publicTrial
+        ? await checkTrialAccess(token, key, controller.signal)
+        : null;
+      if (!current()) return;
+      setEmail(saved.email);
+      setKeepSignedIn(true);
+      await establishSession(token, access, saved);
+    } catch (error) {
+      if (current())
+        setLocalError(
+          error instanceof LibraryClientError &&
+            error.code !== "trial_status_unavailable"
+            ? error.code
+            : "remembered_session_unavailable",
+        );
+    } finally {
+      if (current()) setRestoring(false);
+    }
+  }, [canRemember, key, establishSession]);
+  useEffect(() => {
+    if (canRemember) void restoreSession();
+  }, [canRemember, restoreSession]);
+
   async function login(event: React.FormEvent) {
     event.preventDefault();
-    if (!key || signingIn) return;
+    if (!key || signingIn || restoring) return;
     const value = password.current?.value ?? "";
     if (password.current) password.current.value = "";
     const controller = new AbortController();
@@ -527,23 +607,24 @@ export default function Library() {
         }
         return;
       }
-      const token = await (publicTrial ? signInPublic : signInPilot)(
-        email,
-        value,
-        key,
-        controller.signal,
-      );
+      const session =
+        canRemember && keepSignedIn
+          ? await signInRenewable(email, value, key, controller.signal, publicTrial)
+          : null;
+      const token = session?.accessToken ??
+        await (publicTrial ? signInPublic : signInPilot)(
+          email, value, key, controller.signal,
+        );
       const access = publicTrial
         ? await checkTrialAccess(token, key, controller.signal)
         : null;
-      if (!controller.signal.aborted && epoch.current === started) {
-        trialToken.current = publicTrial ? token : null;
-        setTrial(access);
-        if (!access || access.state === "active" || access.state === "pilot") {
-          workspace.setSession(token);
-          await workspace.loadSources();
-        }
-      }
+      if (controller.signal.aborted || epoch.current !== started) return;
+      const saved = session
+        ? await RememberedSession.save(session, key, publicTrial)
+        : null;
+      if (canRemember && !saved) await forgetSession();
+      if (!controller.signal.aborted && epoch.current === started)
+        await establishSession(token, access, saved);
     } catch (error) {
       if (!controller.signal.aborted && epoch.current === started)
         setLocalError(
@@ -583,14 +664,26 @@ export default function Library() {
     }, trial.remainingMs);
     return () => window.clearTimeout(timer);
   }, [trial, clearLibrary]);
-  function logout() {
-    epoch.current++;
+  async function logout() {
+    const started = ++epoch.current;
     auth.current?.abort();
+    remembered.current?.stop();
+    remembered.current = null;
     trialToken.current = null;
     setTrial(null);
     clearLibrary();
     setLocalError(null);
-    setSigningIn(false);
+    setKeepSignedIn(false);
+    setRestoring(false);
+    if (canRemember) {
+      setSigningIn(true);
+      try {
+        await forgetSession();
+      } catch {
+        if (epoch.current === started) setLocalError("forget_session_failed");
+      }
+    }
+    if (epoch.current === started) setSigningIn(false);
   }
   async function refreshTrial(requestExtension: boolean) {
     const token = trialToken.current;
@@ -602,8 +695,10 @@ export default function Library() {
     setSigningIn(true);
     setLocalError(null);
     try {
+      const currentToken = await remembered.current?.accessToken() ?? token;
+      if (controller.signal.aborted || epoch.current !== started) return;
       const access = await checkTrialAccess(
-        token,
+        currentToken,
         key,
         controller.signal,
         requestExtension,
@@ -611,7 +706,7 @@ export default function Library() {
       if (controller.signal.aborted || epoch.current !== started) return;
       setTrial(access);
       if (access.state === "active" || access.state === "pilot") {
-        workspace.setSession(token);
+        workspace.setSession(currentToken, remembered.current?.accessToken);
         await workspace.loadSources();
       }
     } catch (error) {
@@ -1013,7 +1108,7 @@ export default function Library() {
               >
                 {signingIn ? "Checking…" : "Check access"}
               </button>
-              <button className="quiet-button" onClick={logout}>
+              <button className="quiet-button" onClick={() => void logout()}>
                 Sign out
               </button>
             </div>
@@ -1046,14 +1141,14 @@ export default function Library() {
                   value={email}
                   required
                   autoComplete="email"
-                  disabled={signingIn}
+                  disabled={signingIn || restoring}
                   onChange={(event) => setEmail(event.target.value)}
                 />
               ) : (
                 <select
                   id="library-account"
                   value={email}
-                  disabled={signingIn}
+                  disabled={signingIn || restoring}
                   onChange={(event) => setEmail(event.target.value)}
                 >
                   {PILOT_EMAILS.map((account) => (
@@ -1073,9 +1168,20 @@ export default function Library() {
                     }
                     minLength={registering ? 12 : undefined}
                     required
-                    disabled={signingIn}
+                    disabled={signingIn || restoring}
                   />
                 </>
+              )}
+              {canRemember && !registering && !recovering && (
+                <label className="library-remember-sign-in">
+                  <input
+                    type="checkbox"
+                    checked={keepSignedIn}
+                    disabled={signingIn || restoring}
+                    onChange={(event) => setKeepSignedIn(event.target.checked)}
+                  />
+                  Keep me signed in on this device
+                </label>
               )}
               {publicTrial && registering && (
                 <>
@@ -1094,9 +1200,11 @@ export default function Library() {
                   </small>
                 </>
               )}
-              <button className="add-file" disabled={signingIn || !key}>
-                {signingIn
-                  ? "Please wait…"
+              <button className="add-file" disabled={signingIn || restoring || !key}>
+                {restoring
+                  ? "Restoring sign-in…"
+                  : signingIn
+                    ? "Please wait…"
                   : recovering
                     ? "Send reset link"
                     : registering
@@ -1107,7 +1215,7 @@ export default function Library() {
                 <button
                   type="button"
                   className="quiet-button"
-                  disabled={signingIn}
+                  disabled={signingIn || restoring}
                   onClick={() => {
                     if (recovering) setRecovering(false);
                     else setRegistering(!registering);
@@ -1124,7 +1232,7 @@ export default function Library() {
                 <button
                   type="button"
                   className="quiet-button"
-                  disabled={signingIn}
+                  disabled={signingIn || restoring}
                   onClick={() => {
                     setRecovering(true);
                     setLocalError(null);
@@ -1148,9 +1256,21 @@ export default function Library() {
                   configured private build.
                 </p>
               )}
-              <small>
-                Your session stays in memory. After a refresh, sign in again.
-              </small>
+              {localError === "remembered_session_unavailable" && (
+                <button
+                  type="button"
+                  className="quiet-button"
+                  disabled={signingIn || restoring}
+                  onClick={() => void restoreSession()}
+                >
+                  Try saved sign-in again
+                </button>
+              )}
+              {localError === "forget_session_failed" && (
+                <button type="button" className="quiet-button" onClick={() => void logout()}>
+                  Forget saved sign-in
+                </button>
+              )}
             </form>
           </section>
         ) : (
@@ -1615,7 +1735,7 @@ export default function Library() {
                   <p>
                     Signed in as <strong>{email}</strong>
                   </p>
-                  <button className="quiet-button" onClick={logout}>
+                  <button className="quiet-button" onClick={() => void logout()}>
                     Sign out
                   </button>
                   <ModelConnection

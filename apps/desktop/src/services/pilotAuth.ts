@@ -1,4 +1,4 @@
-/** Fixed hosted test accounts only. Tokens stay in memory; no signup/refresh storage. */
+/** Fixed hosted test accounts for the operator and Library pilot. */
 import { LibraryClientError } from "./libraryClient";
 export const PILOT_NOTE =
   "Synthetic Gather pilot note. Database records are protected through ownership checks and row-level security policies.";
@@ -12,6 +12,10 @@ const IDS = [
   "903b7ed0-9d21-467c-907a-4032d589f4c4",
 ];
 const BASE = "https://fatolholcjxpwocnpzws.supabase.co";
+export function isPilotIdentity(email: string, id: string): boolean {
+  return IDS[PILOT_EMAILS.findIndex((item) => item === email)] === id;
+}
+
 export async function signInPilot(
   email: string,
   password: string,

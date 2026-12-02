@@ -77,6 +77,11 @@ Date: 26 September 2026. Scope: current desktop source, build configuration, dep
 
 ## 3. Analytics and session replay
 
+The Gather 0.1.4 candidate adds opt-in Windows sign-in persistence. Only a
+renewal token is saved, in Windows Credential Manager. The checkbox, privacy
+notice and removal control describe this storage. There is no new provider,
+telemetry or change to account eligibility. See [Windows sign-in](PUBLIC_TRIAL.md#keep-me-signed-in).
+
 **Found:** No PostHog, Hotjar, FullStory, LogRocket, Clarity, Mixpanel, Sentry Replay, heatmaps or input recording in the app source/dependency manifest. No tracking-cookie or consent-storage code. UI state remains in memory.
 
 **Changed:** Kept tracking absent and documented that fact in the in-app notice. No unnecessary cookie banner. Thinking Orbs, Motion and Lenis run locally; no analytics integration added.

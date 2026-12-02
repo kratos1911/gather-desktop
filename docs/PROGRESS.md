@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 2 December 2026 — Windows sign-in restoration
+
+Built the 0.1.4 installer with opt-in remembered sign-in. Passed 104
+frontend checks, the Windows Credential Manager round-trip and sign-out
+fence test, the desktop build and the updater signature check. The local
+relaunch scenario used synthetic Auth responses. Live sign-in across a
+device reboot and publishing the installer remain unverified.
+
 ## 1 December 2026 — Photo processing timing correction
 
 Hosted timing logs showed an accepted photo stopping before visual inference.

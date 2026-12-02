@@ -104,6 +104,21 @@ The script verifies the native hash before packaging an isolated NSIS copy.
 image. Public trial mode serves the download page at `/` and the exact installer
 at `/download/Gather-Setup.exe`. The normal app API still requires a session.
 
+### Keep me signed in
+
+The Windows desktop sign-in form offers **Keep me signed in on this device**,
+off by default. Gather stores the Supabase renewal token in Windows Credential
+Manager, scoped to the current Windows account, device and Gather build type.
+Passwords and access tokens are never written to that store. The browser
+preview does not offer session persistence.
+
+At launch Gather exchanges the saved token with Supabase and verifies trial
+access before opening the library. A token nearing expiry can renew before the
+next request. Rotation only replaces the token currently stored, so a late
+response cannot restore a cleared sign-in. An unavailable connection leaves the
+saved token in place. **Sign out** clears the app's state and the Windows
+credential for that build.
+
 ### Windows updates
 
 Gather 0.1.1 is the first build with the updater. Earlier installations

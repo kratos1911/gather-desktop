@@ -1,6 +1,16 @@
 import { LibraryClientError } from "./libraryClient";
+import { isPilotIdentity } from "./pilotAuth";
 
 const BASE = "https://fatolholcjxpwocnpzws.supabase.co/auth/v1";
+const REFRESH_PATH = "/token?grant_type=refresh_token";
+const INVALID_REFRESH_CODES = new Set([
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+  "session_not_found",
+  "session_expired",
+  "user_not_found",
+  "user_banned",
+]);
 
 async function authRequest(
   path: string,
@@ -36,7 +46,7 @@ async function authRequest(
     );
     if (path === "/recover" && response.status === 429) return {};
     if (
-      !response.ok ||
+      (!response.ok && path !== REFRESH_PATH) ||
       response.headers.get("content-type")?.split(";")[0] !==
         "application/json" ||
       !response.body
@@ -59,8 +69,20 @@ async function authRequest(
       bytes.set(chunk, offset);
       offset += chunk.length;
     }
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch {
+    const result = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+    );
+    if (!response.ok) {
+      if (
+        [400, 401, 403].includes(response.status) &&
+        INVALID_REFRESH_CODES.has(result?.error_code ?? result?.code)
+      )
+        throw new LibraryClientError("remembered_session_expired");
+      throw new Error();
+    }
+    return result;
+  } catch (error) {
+    if (error instanceof LibraryClientError) throw error;
     throw new LibraryClientError(
       signal.aborted
         ? "cancelled"
@@ -70,7 +92,9 @@ async function authRequest(
             ? "reset_request_failed"
             : path === "/signup"
               ? "signup_failed"
-              : "pilot_signin_failed",
+              : path === REFRESH_PATH
+                ? "remembered_session_unavailable"
+                : "pilot_signin_failed",
     );
   } finally {
     controller.abort();
@@ -155,6 +179,87 @@ export async function signInPublic(
   )
     throw new LibraryClientError("pilot_signin_failed");
   return result.access_token;
+}
+
+export type RenewableSession = {
+  email: string;
+  userId: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+};
+
+function renewableSession(
+  result: Record<string, unknown>,
+  publicTrial: boolean,
+  expectedEmail?: string,
+): RenewableSession {
+  const user = result?.user as Record<string, unknown> | undefined;
+  const email = typeof user?.email === "string" ? user.email.toLowerCase() : "";
+  const userId = user?.id;
+  const { access_token, refresh_token, expires_in } = result ?? {};
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    email.length > 254 ||
+    (expectedEmail !== undefined && email !== expectedEmail) ||
+    typeof userId !== "string" ||
+    (publicTrial
+      ? !user?.email_confirmed_at ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+          userId,
+        )
+      : !isPilotIdentity(email, userId)) ||
+    typeof access_token !== "string" ||
+    !/^[\x21-\x7e]{1,8192}$/.test(access_token) ||
+    typeof refresh_token !== "string" ||
+    !/^[\x21-\x7e]{1,2048}$/.test(refresh_token) ||
+    typeof expires_in !== "number" ||
+    !Number.isSafeInteger(expires_in) ||
+    expires_in < 1 ||
+    expires_in > 86400
+  )
+    throw new LibraryClientError("invalid_session");
+  return {
+    email,
+    userId,
+    accessToken: access_token,
+    refreshToken: refresh_token,
+    expiresAt: Date.now() + expires_in * 1000,
+  };
+}
+
+export async function signInRenewable(
+  email: string,
+  password: string,
+  key: string,
+  signal: AbortSignal,
+  publicTrial: boolean,
+): Promise<RenewableSession> {
+  const normalized = email.trim().toLowerCase();
+  const result = await authRequest(
+    "/token?grant_type=password",
+    { email: normalized, password },
+    key,
+    signal,
+  );
+  return renewableSession(result, publicTrial, normalized);
+}
+
+export async function refreshRenewable(
+  refreshToken: string,
+  key: string,
+  signal: AbortSignal,
+  publicTrial: boolean,
+): Promise<RenewableSession> {
+  return renewableSession(
+    await authRequest(
+      REFRESH_PATH,
+      { refresh_token: refreshToken },
+      key,
+      signal,
+    ),
+    publicTrial,
+  );
 }
 
 export async function signUpPublic(

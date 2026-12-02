@@ -9,7 +9,7 @@ next implementation belongs in [TASKS](../TASKS.md).
 
 | Component | Role | Contract |
 | --- | --- | --- |
-| React/TypeScript in apps/desktop | One connected Library in private/dev builds; separate sample-only build, memory-only bearer, HTTPS API | [Unified Library](UNIFIED_LIBRARY.md), [private delivery](PRIVATE_DESKTOP_DELIVERY.md) |
+| React/TypeScript in apps/desktop | One connected Library, HTTPS API and memory-only access tokens. The opt-in Windows sign-in stores a renewal token in Credential Manager | [Unified Library](UNIFIED_LIBRARY.md), [Windows sign-in](PUBLIC_TRIAL.md#keep-me-signed-in) |
 | ASGI library API | Loopback operator mode or explicit Cloud Run startup; fixed Host/Origins, Auth before privileged work, bounded single-flight HTTP | [LIBRARY_API](LIBRARY_API.md), [Private delivery](PRIVATE_DESKTOP_DELIVERY.md) |
 | Restricted DB transport | Fresh verified-user admission; bounded worker-only job-scoped helpers, transaction reset and separate heartbeat | [DATABASE_TRANSPORT](DATABASE_TRANSPORT.md), [performance](PROCESSING_SPEED.md) |
 | Supabase Sydney | Auth, owned sources/versions, private originals/jobs/staging, publication and vector reads | [Hosted setup](HOSTED_SUPABASE_SETUP.md), [published reads](PUBLISHED_SEARCH.md) |
