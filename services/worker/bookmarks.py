@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit, urlunsplit
 
 MAX_HTML_BYTES = 64 * 1024
+MAX_SNAPSHOT_BYTES = 512 * 1024
 PARSER_VERSION = "bookmark-html-v1"
 
 
@@ -68,6 +69,7 @@ class _Page(HTMLParser):
         self.metadata = {}
         self.body = []
         self.focus = []
+        self.robots_denied = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -75,6 +77,9 @@ class _Page(HTMLParser):
         suppressed = hidden or any(entry[1] for entry in self.stack)
         if tag == "meta" and not suppressed:
             key = attrs.get("property") or attrs.get("name")
+            if (key or "").lower() in {"robots", "gather"}:
+                directives = re.split(r"[\s,]+", (attrs.get("content") or "").lower())
+                self.robots_denied |= bool({"noindex", "noarchive", "none", "nosnippet"}.intersection(directives))
             if key in {"og:title", "og:description", "description", "author", "og:site_name"}:
                 value = " ".join((attrs.get("content") or "").split())
                 if value:
@@ -115,7 +120,7 @@ class _Page(HTMLParser):
 
 
 def extract_bookmark(url: str, html: bytes | None = None, *, notes: str = "",
-                     content_type: str = "text/html") -> dict:
+                     content_type: str = "text/html", article_capture: bool = False) -> dict:
     """Return text/provenance or an honest fallback from caller-supplied bytes.
 
     Offsets refer to normalized extracted text, never raw HTML. UTF-8 only in v1.
@@ -131,7 +136,7 @@ def extract_bookmark(url: str, html: bytes | None = None, *, notes: str = "",
         return result
     if not isinstance(html, bytes):
         raise ValueError("INVALID_CONTENT")
-    if len(html) > MAX_HTML_BYTES:
+    if len(html) > (MAX_SNAPSHOT_BYTES if article_capture else MAX_HTML_BYTES):
         result["reason"] = "CONTENT_TOO_LARGE"
         return result
     if content_type.split(";", 1)[0].strip().lower() != "text/html":
@@ -152,6 +157,9 @@ def extract_bookmark(url: str, html: bytes | None = None, *, notes: str = "",
     except ValueError:
         result["reason"] = "HTML_TOO_DEEP"
         return result
+    if article_capture and page.robots_denied:
+        result["reason"] = "PAGE_INDEXING_DENIED"
+        return result
     metadata = page.metadata
     title = " ".join("".join(page.title).split())
     if title:
@@ -169,3 +177,21 @@ def extract_bookmark(url: str, html: bytes | None = None, *, notes: str = "",
         result["passages"].append({"paragraph": i + 1, "start": start, "end": start + len(paragraph)})
         start += len(paragraph) + 1
     return result
+
+
+def snapshot_text(url: str, raw: bytes, content_type: str):
+    """Bound and sanitize a device-captured page before indexing as UTF-8 text."""
+    if not 0 < len(raw) <= MAX_SNAPSHOT_BYTES:
+        return ""
+    if content_type == "text/plain":
+        try:
+            body = raw.decode("utf-8-sig")
+        except UnicodeError:
+            return ""
+    elif content_type in ("text/html", "application/xhtml+xml"):
+        body = extract_bookmark(url, raw, article_capture=True)["text"]
+    else:
+        return ""
+    # Use the same permitted characters as the ordinary UTF-8 indexer.
+    body = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", " ", body)
+    return body.encode("utf-8")[:16384].decode("utf-8", errors="ignore").strip()

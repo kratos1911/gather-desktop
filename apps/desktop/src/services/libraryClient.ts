@@ -1,7 +1,7 @@
 /** HTTP contract only. No UI activation, credential persistence or automatic retries. */
 import { MODEL_HTTP, type ModelStatus } from "./modelAvailability";
 import { uploadLimit } from "./trialConfiguration";
-import { bookmarkAddress, type Bookmark } from "./bookmarks";
+import { bookmarkAddress, type Bookmark, type CapturedPage } from "./bookmarks";
 export const DOCX_MEDIA =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document" as const;
 export type ImageMedia = "image/png" | "image/jpeg";
@@ -78,6 +78,7 @@ export type SourcePage = {
   docx_enabled?: boolean;
   image_enabled?: boolean;
   bookmarks_enabled?: boolean;
+  bookmark_indexing_enabled?: boolean;
   photo_search_enabled?: boolean;
   search_previews_enabled?: boolean;
   keyword_search_enabled?: boolean;
@@ -140,6 +141,8 @@ export type PreparedImport = Readonly<{
 
 const MAX_REPLY = 512 * 1024;
 const ERROR_HTTP: Record<string, number> = {
+  bookmark_page_unavailable: 422,
+  bookmark_index_failed: 503,
   bookmark_invalid: 400,
   bookmark_disabled: 403,
   trial_storage_exhausted: 429,
@@ -610,6 +613,18 @@ export class LibraryClient {
     return id(receipt.source_id);
   }
 
+  async indexBookmark(sourceId: string, page: CapturedPage, signal?: AbortSignal): Promise<ImportReceipt> {
+    const receipt = record(await this.request("bookmark-index", {
+      source_id: id(sourceId), ...page,
+    }, signal));
+    if (id(receipt.source_id) !== sourceId || receipt.automatic_processing !== true)
+      throw new LibraryClientError("invalid_response");
+    return {
+      source_id: sourceId, version_id: id(receipt.version_id),
+      job_id: id(receipt.job_id), automatic_processing: true,
+    };
+  }
+
   async listSources(
     cursor: string | null = null,
     signal?: AbortSignal,
@@ -691,6 +706,19 @@ export class LibraryClient {
           throw new LibraryClientError("invalid_response");
         }
         source.bookmark = { url, notes };
+        if (bookmark.snapshot !== undefined) {
+          const snapshot = record(bookmark.snapshot);
+          const finalUrl = text(snapshot.final_url), captured = text(snapshot.captured_at);
+          if (!source.published_version_id || !Number.isFinite(Date.parse(captured)) ||
+              !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(captured))
+            throw new LibraryClientError("invalid_response");
+          try {
+            if (bookmarkAddress(finalUrl).protocol !== "https:") throw new Error();
+          } catch {
+            throw new LibraryClientError("invalid_response");
+          }
+          source.bookmark.snapshot = { final_url: finalUrl, captured_at: captured };
+        }
       }
       if (value.photo !== undefined) {
         const photo = record(value.photo);
@@ -715,7 +743,6 @@ export class LibraryClient {
       if (value.document_terms !== undefined) {
         const terms = array(value.document_terms, 512).map(text);
         if (
-          source.kind !== "file" ||
           !source.published_version_id ||
           new Set(terms).size !== terms.length ||
           terms.some((term) => !/^[\p{L}\p{N}]{2,48}$/u.test(term)) ||
@@ -764,6 +791,8 @@ export class LibraryClient {
     if (
       (result.bookmarks_enabled !== undefined &&
         typeof result.bookmarks_enabled !== "boolean") ||
+      (result.bookmark_indexing_enabled !== undefined &&
+        typeof result.bookmark_indexing_enabled !== "boolean") ||
       (result.pdf_enabled !== undefined &&
         typeof result.pdf_enabled !== "boolean") ||
       (result.docx_enabled !== undefined &&
@@ -788,6 +817,9 @@ export class LibraryClient {
       ...(result.bookmarks_enabled === undefined
         ? {}
         : { bookmarks_enabled: result.bookmarks_enabled }),
+      ...(result.bookmark_indexing_enabled === undefined
+        ? {}
+        : { bookmark_indexing_enabled: result.bookmark_indexing_enabled }),
       ...(cleanup === undefined ? {} : { cleanup_source_ids: cleanup }),
       ...(result.docx_enabled === undefined
         ? {}
@@ -1272,7 +1304,7 @@ export class LibraryClient {
         );
       }
       if (
-        response.status !== (route === "import" ? 202 : 200) ||
+        response.status !== (["import", "bookmark-index"].includes(route) ? 202 : 200) ||
         response.headers.get("content-type")?.split(";")[0] !==
           "application/json" ||
         !response.body

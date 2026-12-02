@@ -4,11 +4,13 @@ import { bookmarkAddress } from "../services/bookmarks";
 export default function BookmarkForm({
   disabled,
   error,
+  canIndex,
   onSave,
 }: {
   disabled: boolean;
   error?: string;
-  onSave: (requestId: string, title: string, url: string, notes: string) => Promise<void>;
+  canIndex: boolean;
+  onSave: (requestId: string, title: string, url: string, notes: string, index: boolean) => Promise<void>;
 }) {
   const request = useRef<{ id: string; payload: string } | null>(null);
   const [message, setMessage] = useState("");
@@ -32,7 +34,7 @@ export default function BookmarkForm({
     if (request.current?.payload !== payload)
       request.current = { id: crypto.randomUUID(), payload };
     try {
-      await onSave(request.current.id, title, url, notes);
+      await onSave(request.current.id, title, url, notes, canIndex && fields.has("index"));
     } catch {
       setMessage("The link could not be saved. Try again.");
     }
@@ -46,7 +48,15 @@ export default function BookmarkForm({
       <input id="bookmark-title" name="title" maxLength={500} disabled={disabled} />
       <label htmlFor="bookmark-notes">Notes (optional)</label>
       <textarea id="bookmark-notes" name="notes" rows={4} maxLength={2048} disabled={disabled} />
-      <p>Gather saves the link and notes to your private library. Search matches the address, title and notes.</p>
+      {canIndex && (
+        <>
+          <label className="library-remember-sign-in">
+            <input type="checkbox" name="index" defaultChecked disabled={disabled} />
+            Index readable page text
+          </label>
+          <p>Indexing contacts the website from this device and saves a text snapshot in your private library. If the site can’t be read, you can still find the saved link by title and notes.</p>
+        </>
+      )}
       {(message || error) && <p role="alert">{message || error}</p>}
       <button className="add-file" disabled={disabled}>{disabled ? "Saving…" : "Save link"}</button>
     </form>

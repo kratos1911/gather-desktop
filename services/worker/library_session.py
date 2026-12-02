@@ -4,10 +4,12 @@ Trusted server composition supplies SessionClient, admission factory and inferen
 The factory binds a restricted admission repository to the verified Auth user;
 it must never be supplied by a desktop request. Hosted DB composition is separate.
 """
-from uuid import UUID
+from datetime import datetime
+from uuid import UUID, NAMESPACE_URL, uuid5
 from urllib.parse import urlsplit
 
-from services.worker.ingestion import submit
+from services.worker.ingestion import submit, parse, MODEL, REVISION, DIMENSIONS, VERSION
+from services.inference.chunking import chunk_document
 from services.worker.search import keyword_previews, search, SearchError
 from services.worker.service_clients import SessionClient
 from services.worker.service_transport import TransportError
@@ -15,7 +17,7 @@ from services.worker.source_listing import parameters, page
 from services.worker.model_availability import MODEL_HTTP, status_reply
 from services.worker.document_metadata import checked_original, enrich_published
 from services.worker.ingestion_repository import RepositoryError
-from services.worker.bookmarks import library_bookmark_url
+from services.worker.bookmarks import library_bookmark_url, snapshot_text
 
 
 class LibraryError(Exception):
@@ -31,7 +33,7 @@ def identifier(value):
 class LibrarySession:
     def __init__(self, api, admission_factory, provider, *, query_cache=None, search_prepare=None,
                  hybrid_search=False, admitted_extractions=None, photo_indexer=None,
-                 document_typeahead=False, bookmarks_enabled=False):
+                 document_typeahead=False, bookmarks_enabled=False, bookmark_indexing=False):
         if not isinstance(api, SessionClient) or not callable(admission_factory):
             raise ValueError('invalid_library_configuration')
         self._api, self._admission, self._provider = api, admission_factory, provider
@@ -40,6 +42,7 @@ class LibrarySession:
         self._photo_indexer = photo_indexer
         self._document_typeahead = document_typeahead
         self._bookmarks_enabled = bookmarks_enabled
+        self._bookmark_indexing = bookmark_indexing
         if (search_prepare is not None and not callable(search_prepare)) or type(hybrid_search) is not bool:
             raise ValueError('invalid_library_configuration')
         self._search_prepare, self._hybrid_search = search_prepare, hybrid_search
@@ -151,6 +154,44 @@ class LibrarySession:
         except Exception:
             raise LibraryError('operation_failed') from None
 
+    def bookmark_index(self, source_id, final_url, content_type, original):
+        owner = self._owner()
+        if not self._bookmark_indexing:
+            raise LibraryError('bookmark_disabled')
+        try:
+            url = library_bookmark_url(final_url)
+            if urlsplit(url).scheme != 'https':
+                raise ValueError()
+        except ValueError:
+            raise LibraryError('bookmark_invalid') from None
+        try:
+            rows = self._api('POST','/rest/v1/rpc/list_library_bookmarks',{'p_sources':[source_id]})
+            if type(rows) is not list or len(rows) != 1 or rows[0]['source_id'] != source_id:
+                raise LibraryError('source_unavailable')
+            body = snapshot_text(url, original, content_type)
+            if not body:
+                raise LibraryError('bookmark_page_unavailable')
+            chunks = chunk_document(body, self._provider.count_tokens)
+            if not chunks:
+                raise LibraryError('bookmark_page_unavailable')
+            raw = body[:chunks[min(2, len(chunks)-1)]['end']].encode()
+            parse(raw, 'text/plain')
+            result = self._admission(owner).call('submit_bookmark_snapshot', source_id,
+                str(uuid5(NAMESPACE_URL, 'gather:bookmark-snapshot:'+source_id)), raw, url,
+                VERSION, MODEL, REVISION, DIMENSIONS)
+            if identifier(result['source_id']) != source_id or result['automatic_processing'] is not True:
+                raise ValueError()
+            return {'source_id':source_id,'job_id':identifier(result['job_id']),
+                    'version_id':identifier(result['version_id']),'automatic_processing':True}
+        except LibraryError:
+            raise
+        except RepositoryError as error:
+            if error.code == 'trial_storage_exhausted':
+                raise LibraryError(error.code) from None
+            raise LibraryError('bookmark_index_failed') from None
+        except Exception:
+            raise LibraryError('bookmark_index_failed') from None
+
     def model_status(self, *, cancel=None):
         owner = self._owner()  # Verify identity before any cloud probe.
         try:
@@ -174,6 +215,7 @@ class LibrarySession:
             result = page(rows,limit,cursor)
             if self._bookmarks_enabled:
                 result['bookmarks_enabled'] = True
+                result['bookmark_indexing_enabled'] = self._bookmark_indexing
                 bookmarks = {item['source_id']:item for item in result['items'] if item['kind']=='bookmark'}
                 if bookmarks:
                     metadata = self._api('POST','/rest/v1/rpc/list_library_bookmarks',{'p_sources':list(bookmarks)})
@@ -189,6 +231,20 @@ class LibrarySession:
                         if not isinstance(notes,str) or len(notes.encode()) > 8192:
                             raise ValueError('invalid_bookmark_listing')
                         bookmark['bookmark'] = {'url':url,'notes':notes}
+                if self._bookmark_indexing:
+                    versions = {item['published_version_id']:item['bookmark'] for item in result['items']
+                                if 'bookmark' in item and item['published_version_id'] is not None}
+                    if versions:
+                        snapshots = self._api('POST','/rest/v1/rpc/list_published_bookmark_snapshots',
+                                              {'p_versions':list(versions)})
+                        if type(snapshots) is not list or len(snapshots) > len(versions):
+                            raise ValueError('invalid_bookmark_snapshots')
+                        for row in snapshots:
+                            destination = versions.pop(identifier(row['version_id']))
+                            captured_at = row['captured_at']
+                            datetime.strptime(captured_at, '%Y-%m-%dT%H:%M:%S.%fZ')
+                            destination['snapshot'] = {'captured_at':captured_at,
+                                'final_url':library_bookmark_url(row['final_url'])}
             items = {item['published_version_id']: item for item in result['items']
                      if item['published_version_id'] is not None}
             if items and self._photo_indexer is not None:

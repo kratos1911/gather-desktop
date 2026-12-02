@@ -105,10 +105,12 @@ with private upright-image region metadata and separate original/text hashes.
 The existing disposable parser decodes pixels and invokes the fixed Tesseract C
 API; recognized text enters the existing Qwen text space. Only explicit owned
 exact-version opening retrieves original image bytes. See [OCR contract](IMAGE_OCR.md).
-Bookmark metadata can be saved as an owned source in the local candidate, with
-client-side title, URL and notes search. Destination fetch and text publication
-remain separate work. See [bookmarks](BOOKMARKS.md). R2 originals, PPTX and
-chat remain planned.
+Bookmarks use the same owned source lifecycle. Optional Windows capture
+fetches a bounded public HTTPS response from the user's device. The API
+extracts UTF-8 text and queues an immutable snapshot in existing ingestion,
+with local suggestions and hosted keyword and semantic retrieval after
+publication. See [bookmarks](BOOKMARKS.md). R2 originals, PPTX and chat
+remain planned.
 
 ## Read only when relevant
 

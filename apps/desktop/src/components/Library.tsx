@@ -17,7 +17,7 @@ import {
 } from "../services/libraryClient";
 import { LibraryWorkspace } from "../services/libraryWorkspace";
 import { openSavedOriginal } from "../services/openSavedOriginal";
-import { bookmarkAddress, matchesBookmark, openBookmark } from "../services/bookmarks";
+import { bookmarkAddress, matchesBookmark, openBookmark, supportsBookmarkCapture } from "../services/bookmarks";
 import {
   libraryEndpoint,
   connectedPilot,
@@ -54,6 +54,8 @@ const messages: Record<string, string> = {
   bookmark_invalid: "Enter a public HTTP or HTTPS address.",
   bookmark_disabled: "Saving links is unavailable on this server.",
   bookmark_open_failed: "Gather couldn’t open the link in your browser.",
+  bookmark_page_unavailable: "The link is saved. Gather couldn’t read the page text.",
+  bookmark_index_failed: "The link is saved. Gathering the page text didn’t finish. You can try again.",
   trial_access_denied:
     "Confirm your email before signing in. The trial may also be full or closed.",
   trial_status_unavailable:
@@ -376,11 +378,15 @@ function BookmarkCard({
   busy,
   onOpen,
   onDelete,
+  onIndex,
+  onRead,
 }: {
   source: LibrarySource;
   busy: boolean;
   onOpen: (url: string) => void;
   onDelete: () => void;
+  onIndex?: () => void;
+  onRead?: () => void;
 }) {
   if (!source.bookmark) return null;
   const { url, notes } = source.bookmark;
@@ -392,12 +398,18 @@ function BookmarkCard({
       </div>
       <button className="card-open" disabled={busy} onClick={() => onOpen(url)}>
         <h2>{source.title}</h2>
+        <span className={source.published_version_id ? "ready-label" : "pending-label"}>
+          {source.published_version_id ? "Page text searchable"
+            : source.job_id ? processingLabel(source) : "Link saved"}
+        </span>
         {notes && <span className="result-excerpt library-card-excerpt">{notes}</span>}
       </button>
       <div className="card-actions">
         <button className="quiet-button" disabled={busy} onClick={() => onOpen(url)}>
           Open link
         </button>
+        {onRead && <button className="quiet-button" disabled={busy} onClick={onRead}>Preview snapshot</button>}
+        {onIndex && <button className="quiet-button" disabled={busy} onClick={onIndex}>Index page</button>}
         <button className="quiet-button danger-text" disabled={busy}
           aria-label={`Delete ${source.title}`} onClick={onDelete}>
           Delete
@@ -806,29 +818,47 @@ export default function Library() {
     const previous = grouped.get(id);
     if (!previous || hit.seed_rank < previous.seed_rank) grouped.set(id, hit);
   }
+  const sourceById = new Map(state.sources.map((source) => [source.source_id, source]));
   const results = [...grouped.values()].filter((hit) =>
-    matches(hit.title, filter),
+    sourceById.get(hit.source_id)?.kind === "bookmark"
+      ? filter === "Everything" || filter === "Links"
+      : matches(hit.title, filter),
   );
   const sources = state.sources.filter((source) =>
     source.kind === "bookmark"
     ? filter === "Everything" || filter === "Links"
       : matches(source.title, filter),
   );
-  const bookmarkOnlySearch = filter === "Links" || (state.bookmarksEnabled && knownEmpty);
+  const canIndexBookmark = state.bookmarkIndexingEnabled && supportsBookmarkCapture();
+  const bookmarkOnlySearch =
+    (filter === "Links" && !sources.some((source) => source.published_version_id) && !state.nextCursor)
+    || (state.bookmarksEnabled && knownEmpty);
   const bookmarkMatches = sources.filter((source) =>
-    source.bookmark && matchesBookmark(source.bookmark, source.title, query),
+    source.bookmark && matchesBookmark(source.bookmark, source.title, query, source.document_terms),
   );
   const showBookmarkMatches = bookmarkMatches.length > 0;
+  function openBookmarkAddress(url: string) {
+    act(async () => {
+      try {
+        await openBookmark(url);
+      } catch {
+        throw new LibraryClientError("bookmark_open_failed");
+      }
+    });
+  }
+  async function indexBookmark(sourceId: string, url: string) {
+    const started = epoch.current;
+    if (await workspace.indexBookmark(sourceId, url) && started === epoch.current)
+      await workspace.loadSources();
+  }
   function bookmarkCard(source: LibrarySource) {
     return (
       <BookmarkCard key={source.source_id} source={source} busy={state.busy}
-        onDelete={() => setDeleting(source)} onOpen={(url) => act(async () => {
-          try {
-            await openBookmark(url);
-          } catch {
-            throw new LibraryClientError("bookmark_open_failed");
-          }
-        })}
+        onDelete={() => setDeleting(source)} onOpen={openBookmarkAddress}
+        onRead={source.published_version_id
+          ? () => showPreview(source.source_id, source.published_version_id!, false) : undefined}
+        onIndex={canIndexBookmark && !source.job_id && source.bookmark?.url.startsWith("https:")
+          ? () => act(() => indexBookmark(source.source_id, source.bookmark!.url)) : undefined}
       />
     );
   }
@@ -904,6 +934,7 @@ export default function Library() {
         )
       : undefined;
   const previewFile = previewHit ?? previewSource;
+  const previewBookmark = previewTarget ? sourceById.get(previewTarget.sourceId)?.bookmark : undefined;
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
       if (
@@ -1490,7 +1521,7 @@ export default function Library() {
                         key={`${hit.source_id}/${hit.version_id}`}
                       >
                         <div className="card-meta">
-                          <span>{fileLabel(hit.title)}</span>
+                          <span>{sourceById.get(hit.source_id)?.kind === "bookmark" ? "WEBPAGE" : fileLabel(hit.title)}</span>
                         </div>
                         <button
                           className="card-open result-preview-trigger"
@@ -1772,18 +1803,20 @@ export default function Library() {
               }}
             />
           ) : panel === "bookmark" ? (
-            <BookmarkForm disabled={state.busy}
+            <BookmarkForm disabled={state.busy} canIndex={canIndexBookmark}
               error={state.error ? messages[state.error] ?? "The link could not be saved. Try again." : undefined}
-              onSave={async (requestId, title, url, notes) => {
+              onSave={async (requestId, title, url, notes, index) => {
                 const started = epoch.current;
                 setLocalError(null);
-                if (await workspace.saveBookmark(requestId, title, url, notes) &&
-                    started === epoch.current) {
+                const sourceId = await workspace.saveBookmark(requestId, title, url, notes);
+                if (sourceId && started === epoch.current) {
                   setPanel(null);
                   setQuery("");
                   setSubmitted(null);
                   setFilter("Everything");
                   await workspace.loadSources();
+                  if (index && url.startsWith("https:") && started === epoch.current)
+                    await indexBookmark(sourceId, url);
                 }
               }}
             />
@@ -1893,8 +1926,17 @@ export default function Library() {
           {previewHit && (
             <p className="result-citation">{resultCitation(previewHit)}</p>
           )}
+          {previewBookmark?.snapshot && (
+            <p className="result-citation">
+              Page snapshot saved {new Date(previewBookmark.snapshot.captured_at).toLocaleDateString()}
+            </p>
+          )}
           <div className="file-preview-actions">
-            {state.originalOpenEnabled && (
+            {previewBookmark && (
+              <button className="add-file" disabled={state.busy}
+                onClick={() => openBookmarkAddress(previewBookmark.url)}>Open link</button>
+            )}
+            {state.originalOpenEnabled && !previewBookmark && (
               <button
                 className="add-file"
                 disabled={state.busy}

@@ -126,6 +126,29 @@ async function login() {
 }
 
 describe("unified authenticated library (synthetic HTTP fixtures)", () => {
+  it("uses indexed webpage terms for local suggestions from a saved snapshot", async () => {
+    const send = vi.fn<typeof fetch>().mockImplementation(async () => reply({
+      items: [{
+        ...source, title: "Page link", kind: "bookmark",
+        bookmark: {
+          url: "https://example.org/public", notes: "Check this later", terms: ["orchid"],
+          snapshot: { final_url: "https://example.org/public", captured_at: source.created_at },
+        },
+      }], next_cursor: null, bookmarks_enabled: true, bookmark_indexing_enabled: true,
+    }));
+    setup(send);
+    render(<Library />);
+    await login();
+    fireEvent.change(screen.getByLabelText("Search your library"), {
+      target: { value: "orch" },
+    });
+    expect(within(screen.getByRole("list", { name: "Matching links" }))
+      .getByRole("heading", { name: "Page link" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Preview snapshot" }));
+    expect(screen.getByText(/Page snapshot saved/)).toBeTruthy();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("saves, finds, opens and deletes a link without a model request", async () => {
     const url = "https://example.org/guide?chapter=2";
     const link = {

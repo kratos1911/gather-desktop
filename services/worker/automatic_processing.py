@@ -9,7 +9,7 @@ class AutomaticAdmission:
         self.submit = 'submit_retrying_text' if auto_retry else 'submit_automatic_text'
 
     def call(self, function, *args):
-        if function == 'trial_query_usage':
+        if function in ('trial_query_usage', 'submit_bookmark_snapshot'):
             return self.repository.call(function, *args)
         if function != 'submit_text':
             raise ValueError('unsupported_repository_operation')

@@ -11,6 +11,7 @@ import {
   type SavedOriginal,
 } from "./libraryClient";
 import type { ModelStatus } from "./modelAvailability";
+import { captureBookmarkPage } from "./bookmarks";
 
 export type LibraryState = Readonly<{
   signedIn: boolean;
@@ -40,6 +41,7 @@ export type LibraryState = Readonly<{
   docxEnabled: boolean;
   imageEnabled: boolean;
   bookmarksEnabled: boolean;
+  bookmarkIndexingEnabled: boolean;
   photoSearchEnabled: boolean;
   searchPreviewsEnabled: boolean;
   keywordSearchEnabled: boolean;
@@ -70,6 +72,7 @@ const initial = (): LibraryState => ({
   docxEnabled: false,
   imageEnabled: false,
   bookmarksEnabled: false,
+  bookmarkIndexingEnabled: false,
   photoSearchEnabled: false,
   searchPreviewsEnabled: false,
   keywordSearchEnabled: false,
@@ -440,6 +443,7 @@ export class LibraryWorkspace {
           docxEnabled: page.docx_enabled === true,
           imageEnabled: page.image_enabled === true,
           bookmarksEnabled: page.bookmarks_enabled === true,
+          bookmarkIndexingEnabled: page.bookmark_indexing_enabled === true,
           photoSearchEnabled: page.image_enabled === true && page.photo_search_enabled === true,
           searchPreviewsEnabled: page.search_previews_enabled === true,
           keywordSearchEnabled: page.keyword_search_enabled === true,
@@ -464,12 +468,32 @@ export class LibraryWorkspace {
     );
   }
   async saveBookmark(requestId: string, title: string, url: string, notes: string) {
-    let saved = false;
+    let saved: string | null = null;
     await this.perform(
       (signal) => this.client.saveBookmark(requestId, title, url, notes, signal),
-      () => { saved = true; },
+      (sourceId) => { saved = sourceId; },
     );
     return saved;
+  }
+  async indexBookmark(sourceId: string, url: string): Promise<boolean> {
+    let queued = false;
+    await this.perform(
+      async (signal) => {
+        let page;
+        try {
+          page = await captureBookmarkPage(url);
+        } catch {
+          throw new LibraryClientError("bookmark_page_unavailable");
+        }
+        if (signal.aborted) throw new LibraryClientError("cancelled");
+        return this.client.indexBookmark(sourceId, page, signal);
+      },
+      (imported) => {
+        queued = true;
+        this.update({ imported, processing: null, importTiming: null });
+      },
+    );
+    return queued;
   }
   async search(query: string): Promise<void> {
     // Clear previous results immediately; do not display old hits under a new query.
