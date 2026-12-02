@@ -3,6 +3,15 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 2 December 2026 — Photo pair search
+
+Reproduced the pair-label miss locally. Calibrated the existing label
+without replacing model weights, added numeric pair aliases, and kept
+matching photo queries on the desktop. Validated the supplied photo, a
+separate two-person reference, a single-person portrait and existing
+comparison fixtures. The candidate is local and does not reindex older
+published photos.
+
 ## 2 December 2026 — Compact import, tags and video details
 
 Replaced import previews and the consent checkbox with an explicit Save and

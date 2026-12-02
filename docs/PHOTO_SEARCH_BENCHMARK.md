@@ -80,3 +80,20 @@ The live generated PNG reached Ready on its first attempt and the original
 matched the uploaded bytes. The hosted visual stage took 1.75 seconds.
 The client benchmark above measures already published labels. The live
 import check verified returned labels and thumbnails via the API.
+
+## Pair labels
+
+The 0.1.8 candidate accepts the `two people` label at a raw score of at
+least 0.0004 if it leads the vocabulary by at least 1.5× and no label
+meets the ordinary cutoff. Other labels keep the original threshold.
+The attached photo and Ultralytics' public two-person sample matched.
+The scikit-image astronaut portrait and the existing bee, bus, dog and
+illustration comparisons did not acquire a pair label. This is a small
+local comparison, and the label is a model estimate.
+
+The desktop treats explicit pair queries such as “2 men” and “two people”
+as equivalent for visual label lookup. It uses the generic pair label.
+Matching photo results render without a text-model call. Earlier
+published photos retain the labels saved at the time of processing.
+Before rollout, check for unfinished jobs with visual staging from the
+previous policy because retried staging must match the first write.

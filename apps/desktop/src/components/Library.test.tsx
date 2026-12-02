@@ -338,6 +338,27 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       screen.queryByRole("region", { name: "Matching photos" }),
     ).toBeNull();
   });
+  it("finds an indexed pair by its natural phrase without calling the text model", async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(page([
+      { ...source, title: "pair.jpg", photo: {
+        labels: ["two people"], thumbnail_base64: "/9j/AA==", has_text: false,
+      } },
+      { ...source, title: "solo.jpg", source_id: OTHER, job_id: OTHER,
+        processing_version_id: OTHER, published_version_id: OTHER, photo: {
+          labels: ["person"], thumbnail_base64: "/9j/AA==", has_text: false,
+        } },
+    ]));
+    setup(send);
+    render(<Library />);
+    await login();
+    fireEvent.change(screen.getByLabelText("Search your library"), { target: { value: "2 men" } });
+    const matches = within(screen.getByRole("region", { name: "Matching photos" }));
+    expect(matches.getByRole("button", { name: "Preview pair.jpg" })).toBeTruthy();
+    expect(matches.queryByRole("button", { name: "Preview solo.jpg" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
+    expect(screen.queryByText("Nothing found this time.")).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
   it.each([false, true])(
     "renders the same Orchard hit with keyword support %s",
     async (keywords) => {

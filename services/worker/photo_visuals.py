@@ -15,6 +15,10 @@ VOCABULARY = ("red car", "blue car", "red bicycle", "blue bicycle", "dog",
               "portrait", "two people")
 # Provisional cutoff from the local benchmark. Review on independent photos before release.
 LABEL_THRESHOLD = .02
+# Pair prompts have much lower raw scores than object prompts. Admit a lower
+# score only when the pair label clearly leads the entire vocabulary.
+PAIR_LABEL_MINIMUM = .0004
+PAIR_LABEL_MARGIN = 1.5
 MAX_THUMBNAIL_BYTES = 8192
 PIXEL_SIDE = 224
 
@@ -98,6 +102,10 @@ def visual_result(scores, prepared):
         raise ValueError("invalid_photo_scores")
     matches = sorted(zip(VOCABULARY, scores), key=lambda item: -item[1])
     labels = [label for label, confidence in matches if confidence >= LABEL_THRESHOLD][:10]
+    (best_label, best_score), (_, runner_up) = matches[:2]
+    if (not labels and best_label == "two people" and best_score >= PAIR_LABEL_MINIMUM
+            and best_score >= runner_up * PAIR_LABEL_MARGIN):
+        labels = [best_label]
     return {"revision": REVISION, "labels": labels, "thumbnail_base64": prepared["thumbnail_base64"]}
 
 

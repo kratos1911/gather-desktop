@@ -941,17 +941,23 @@ export default function Library() {
     });
   }, [documentMatchCount, query]);
   const photoPhrase = query.trim().toLowerCase().replace(/\s+/g, " ");
+  const photoLabelQuery = /^(?:2|two) (?:people|persons|men|women)$/.test(photoPhrase)
+    ? "two people"
+    : photoPhrase;
   const photoMatches =
     state.signedIn &&
     photoPhrase &&
     (filter === "Everything" || filter === "Images")
       ? state.sources.filter((source) =>
           source.photo?.labels.some((label) =>
-            label.toLowerCase().startsWith(photoPhrase),
+            label.toLowerCase().startsWith(photoLabelQuery),
           ),
         )
       : [];
-  const showResults = state.results !== null || (bookmarkOnlySearch && submitted !== null);
+  const photoOnlySearch = photoMatches.length > 0 &&
+    (filter === "Images" || photoLabelQuery === "two people");
+  const localOnlySearch = bookmarkOnlySearch || photoOnlySearch;
+  const showResults = state.results !== null || (localOnlySearch && submitted !== null);
   const previewHit = previewTarget?.search
     ? grouped.get(`${previewTarget.sourceId}/${previewTarget.versionId}`)
     : undefined;
@@ -1089,13 +1095,14 @@ export default function Library() {
                   !state.signedIn ||
                   state.busy ||
                   !query.trim() ||
-                  (!bookmarkOnlySearch && (knownEmpty ||
+                  (!localOnlySearch && (knownEmpty ||
                     (!state.keywordSearchEnabled &&
                       state.modelStatus?.state === "model_budget_exhausted")))
                 )
                   return;
                 setSubmitted(query.trim());
-                if (!bookmarkOnlySearch) act(() => workspace.search(query.trim()));
+                if (photoOnlySearch) workspace.clearSearch();
+                if (!localOnlySearch) act(() => workspace.search(query.trim()));
               }}
             >
               <label className="sr-only" htmlFor="library-search">
@@ -1125,7 +1132,7 @@ export default function Library() {
                   !state.signedIn ||
                   state.busy ||
                   !query.trim() ||
-                  (!bookmarkOnlySearch && (knownEmpty ||
+                  (!localOnlySearch && (knownEmpty ||
                     (!state.keywordSearchEnabled &&
                       state.modelStatus?.state === "model_budget_exhausted")))
                 }
@@ -1681,6 +1688,8 @@ export default function Library() {
             </ul>
             {state.libraryStatus === "ready" &&
               !showBookmarkMatches &&
+              !photoMatches.length &&
+              !documentMatches.length &&
               !(showResults ? results.length : sources.length) && (
                 <div className="library-empty" role="status">
                   <h2>

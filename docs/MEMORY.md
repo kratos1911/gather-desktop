@@ -167,6 +167,8 @@ Public bookmarks and bounded page snapshots are live in Gather 0.1.6.
 Use [Bookmarks](BOOKMARKS.md) for supported sites and verification.
 Gather 0.1.7 adds compact import, item details, custom tags and public video
 metadata. Actual Instagram and YouTube metadata availability is unverified.
+The local 0.1.8 photo candidate fixes the pair-label miss and accepts numeric
+pair queries. Publication and reindexing are pending.
 Cold/larger-file
 performance, general Office compatibility and clean-Windows/signing QA remain
 separate acceptance. Both pilot B source slots are full; never raise quotas or

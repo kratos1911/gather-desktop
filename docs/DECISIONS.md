@@ -1,3 +1,7 @@
+2 December: calibrate the existing pair label separately. Its raw scores
+are lower than object scores. Require a clear lead over the visual
+vocabulary, and normalize explicit pair queries to the generic label.
+
 2 December: use optional Windows capture for bookmark snapshots. The desktop pins approved public IPv4 addresses and checks site policy before fetching. The existing cloud API owns text extraction, quotas, immutable publication and retrieval. Keep bookmark terms inside bookmark metadata so older Windows clients can continue listing the library.
 
 2 December: remember a Windows sign-in only by opt-in. Store the renewal token in the current Windows user's Credential Manager with local-machine persistence. Use a fresh Supabase token exchange and trial check on launch. Rotate conditionally against the current credential and remove it on explicit sign-out.
