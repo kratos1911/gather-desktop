@@ -59,8 +59,8 @@ and verification are tracked in [PUBLIC_TRIAL](PUBLIC_TRIAL.md).
 
 Gather 0.1.1 is the first signed updater release. Existing Windows users
 install it once to enable in-app updates for later releases.
-The public updater serves Gather 0.1.4 with opt-in
-[Windows sign-in restoration](PUBLIC_TRIAL.md#keep-me-signed-in).
+The public updater serves Gather 0.1.6. The opt-in
+[Windows sign-in restoration](PUBLIC_TRIAL.md#keep-me-signed-in) remains available.
 
 The production recruiter performance release adds owned keyword search,
 faster processing status checks, original revalidation, and separate read
@@ -163,8 +163,8 @@ verified in API00013-7zd, migration17 and the rebuilt installed app. The selecte
 cold Cedar and warm descriptive queries both return only the cited OCR note.
 Startup precedes one15s embedding; two live embeddings total. HYBRID_SEARCH.md
 owns limits/evidence. Connection reuse/batching remain future performance work.
-Private link save, search, open and delete have passed local verification. Public
-page fetching and indexing remain pending. See [Bookmarks](BOOKMARKS.md).
+Public bookmarks and bounded page snapshots are live in Gather 0.1.6.
+Use [Bookmarks](BOOKMARKS.md) for supported sites and verification.
 Cold/larger-file
 performance, general Office compatibility and clean-Windows/signing QA remain
 separate acceptance. Both pilot B source slots are full; never raise quotas or

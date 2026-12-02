@@ -72,7 +72,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-014 | Gated: production distribution | Signing, final policies, approved destination, backup/restore/rollback and verified artifacts |
 | TASK-015 | After release: monitoring | Privacy-preserving diagnostics; telemetry requires separate review/consent |
 | TASK-016 | Done: offline bookmark contract | Bounded synthetic HTML/URL extraction; not live fetching |
-| TASK-017 | Partial: bookmark metadata implemented locally | Save, find by address/title/notes, open and delete. Hosted rollout and readable-page indexing remain pending. [Bookmark contract](docs/BOOKMARKS.md) |
+| TASK-017 | Public link and page snapshot pilot shipped | Private save, search and opening passed with a live bookmark of Gather’s own public page. Cleanup and owner isolation passed locally. Refresh, editing and video indexing remain future work. [Bookmark contract](docs/BOOKMARKS.md) |
 | TASK-018 | Done: bookmark passage baseline | Versioned field provenance + TF-IDF baseline, not semantic production evidence |
 | TASK-019 | Partial: extraction integration | Offline adapters/runner verified; real tools/network/security gates tracked in 019A/B/C |
 | TASK-019A | Verified build inputs; ongoing review | Extraction image locks/provenance and [dependency review](services/worker/DEPENDENCY_REVIEW.md) |

@@ -86,10 +86,41 @@ select pg_temp.assert_true(
   'https://example.invalid/page','Private notes')->>'source_id'=:'bookmark_id','bookmark save is idempotent');
 select pg_temp.assert_true((select count(*)=1 and bool_and(notes='Private notes')
   from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),'owner can read saved link and notes');
+select pg_temp.expect_error($q$select gather_private.submit_bookmark_snapshot(
+  gen_random_uuid(),gen_random_uuid(),convert_to('owned text','UTF8'),'https://example.invalid/',
+  'fixture','synthetic','v1',256)$q$,'42501','client cannot bypass snapshot admission');
+reset role;
+set local role gather_ingestion_coordinator;
+select gather_private.submit_bookmark_snapshot(:'bookmark_id','40000000-0000-0000-0000-000000000002',
+  convert_to('The orchid reserves a quiet shelf','UTF8'),'https://example.invalid/page',
+  'fixture','synthetic','v1',256) as receipt \gset snap_
+select (:'snap_receipt'::jsonb)->>'job_id' as job,( :'snap_receipt'::jsonb)->>'version_id' as version \gset snap_
+select pg_temp.assert_true(gather_private.submit_bookmark_snapshot(
+  :'bookmark_id','40000000-0000-0000-0000-000000000002',
+  convert_to('new copy after network retry','UTF8'),'https://example.invalid/page',
+  'fixture','synthetic','v1',256)=:'snap_receipt'::jsonb,
+  'snapshot retry retains the same immutable version');
+reset role;
+select j->>'lease_token' as token from (select gather_private.claim_target_text_job(:'snap_job') j) q \gset snap_
+select gather_private.stage_text(:'snap_job',:'snap_token',
+  convert_to('The orchid reserves a quiet shelf','UTF8'),'text/plain',
+  jsonb_build_array(jsonb_build_object('id',repeat('d',64),'start',0,'end',33)));
+select gather_private.stage_vectors(:'snap_job',:'snap_token','synthetic','v1',256,
+  jsonb_build_array(jsonb_build_object('id',repeat('d',64),'vector',to_jsonb(array[1]||array_fill(0,array[255])))));
+select gather_private.publish_text(:'snap_job',:'snap_token');
+set local role authenticated;
+select pg_temp.assert_true((select final_url='https://example.invalid/page'
+  from public.list_published_bookmark_snapshots(array[:'snap_version'::uuid])),
+  'owner can read published page provenance');
+select pg_temp.assert_true((select body='The orchid reserves a quiet shelf'
+  from public.open_published_text(:'bookmark_id',:'snap_version')),
+  'published bookmark opens the immutable article text');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 select pg_temp.assert_true((select count(*)=0 from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),
   'another owner cannot read known bookmark metadata');
 select pg_temp.assert_true(not public.request_source_deletion(:'bookmark_id'),'another owner cannot delete the bookmark');
+select pg_temp.assert_true((select count(*)=0 from public.list_published_bookmark_snapshots(array[:'snap_version'::uuid])),
+  'another owner cannot read published page provenance');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select pg_temp.assert_true(public.request_source_deletion(:'bookmark_id'),'owner can hide the bookmark');
 select pg_temp.assert_true((select count(*)=0 from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),

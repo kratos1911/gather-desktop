@@ -23,10 +23,12 @@ from services.worker.docx_processing import MEDIA as DOCX_MEDIA, validate_bytes 
 from services.worker.image_processing import MEDIA as IMAGE_MEDIA, validate_bytes as validate_image_bytes, ERRORS as IMAGE_ERRORS
 from services.worker.upload_limits import REQUEST_BYTES
 from services.worker.trial_distribution import PUBLIC_PATHS
+from services.worker.bookmarks import MAX_SNAPSHOT_BYTES
 
 ROUTES = {
     '/v1/import': ({'request_id', 'title', 'media', 'content_base64'}, {'source_id','confirm_cloud_storage'}),
     '/v1/bookmark': ({'request_id', 'title', 'url', 'notes'}, set()),
+    '/v1/bookmark-index': ({'source_id', 'final_url', 'content_type', 'content_base64'}, set()),
     '/v1/search': ({'query'}, {'limit'}),
     '/v1/search-previews': ({'query'}, {'limit'}),
     '/v1/search-keywords': ({'query'}, {'limit'}),
@@ -74,6 +76,15 @@ def validate(path, value):
         for k, maximum in (('title',2000),('url',16384),('notes',8192))
     ):
         raise ValueError()
+    if path == '/v1/bookmark-index':
+        if (type(value['final_url']) is not str or len(value['final_url'])>4096
+            or value['content_type'] not in ('text/html','application/xhtml+xml','text/plain')
+            or type(value['content_base64']) is not str
+            or len(value['content_base64'])>4*((MAX_SNAPSHOT_BYTES+2)//3)):
+            raise ValueError()
+        value['original'] = base64.b64decode(value.pop('content_base64'), validate=True)
+        if not 0 < len(value['original']) <= MAX_SNAPSHOT_BYTES:
+            raise ValueError()
     if 'known_sha256' in value and (type(value['known_sha256']) is not str
             or not re.fullmatch('[0-9a-f]{64}', value['known_sha256'])):
         raise ValueError()
@@ -244,7 +255,7 @@ class LibraryAPI:
                 method = getattr(session, {'/v1/import':'import_text','/v1/list':'list_sources',
                     '/v1/model-status':'model_status','/v1/search-previews':'search_previews',
                     '/v1/search-keywords':'search_keywords',
-                    '/v1/open-original':'open_original'}.get(path, path[4:]))
+                    '/v1/open-original':'open_original','/v1/bookmark-index':'bookmark_index'}.get(path, path[4:]))
                 if path in (*SEARCH_ROUTES,'/v1/model-status'):
                     return method(**value, cancel=cancel)
                 if path == '/v1/list' and self.file_previews:
@@ -283,6 +294,8 @@ class LibraryAPI:
                 elif code in ('file_invalid','file_exceeds_pilot_budget'): status = 400
                 elif code == 'bookmark_invalid': status = 400
                 elif code == 'bookmark_disabled': status = 403
+                elif code == 'bookmark_page_unavailable': status = 422
+                elif code == 'source_unavailable': status = 404
                 elif code in DOCX_ERRORS:
                     status=504 if code=='docx_timeout' else 429 if code=='docx_busy' else 503 if code=='docx_parser_unavailable' else 400
                 elif code in IMAGE_ERRORS:
@@ -294,14 +307,14 @@ class LibraryAPI:
                 print('Operator request failed: '+(code if code in safe_codes else 'operation_failed'),file=sys.stderr,flush=True)
                 pdf_codes={'pdf_size','pdf_invalid','pdf_invalid_output','pdf_encrypted','pdf_active_content','pdf_page_limit',
                     'pdf_text_required','pdf_stream_limit','pdf_text_limit','pdf_parser_unavailable','pdf_busy','pdf_timeout','pdf_cancelled'}
-                return await reply(status, {'error': code if code in MODEL_HTTP or code in pdf_codes or code in DOCX_ERRORS or code in IMAGE_ERRORS or code in ('session_unavailable','busy','trial_access_denied','upload_size','trial_storage_exhausted','source_quota_exceeded','bookmark_invalid','bookmark_disabled') else 'operation_failed'})
+                return await reply(status, {'error': code if code in MODEL_HTTP or code in pdf_codes or code in DOCX_ERRORS or code in IMAGE_ERRORS or code in ('session_unavailable','busy','trial_access_denied','upload_size','trial_storage_exhausted','source_quota_exceeded','bookmark_invalid','bookmark_disabled','bookmark_page_unavailable','bookmark_index_failed','source_unavailable') else 'operation_failed'})
             except Exception:
                 return await reply(503, {'error':'operation_failed'})
             if path == '/v1/list' and self.search_previews:
                 result = dict(result, search_previews_enabled=True, keyword_search_enabled=True)
             if path == '/v1/list' and self.file_previews:
                 result = dict(result, original_open_enabled=True, original_revalidation_enabled=True)
-            await reply(202 if path == '/v1/import' else 200, result)
+            await reply(202 if path in ('/v1/import','/v1/bookmark-index') else 200, result)
         finally:
             cancel.set()
             if watcher:

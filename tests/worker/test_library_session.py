@@ -44,6 +44,50 @@ class LibraryTests(unittest.TestCase):
                 session.bookmark(SOURCE, 'Test', url, '')
         self.assertEqual({call.args[1] for call in self.api.call_args_list}, {'/auth/v1/user'})
 
+    def test_snapshot_is_owned_bounded_text_and_keeps_the_bookmark_on_denial(self):
+        session = LibrarySession(self.api, self.factory, self.provider,
+                                 bookmarks_enabled=True, bookmark_indexing=True)
+        url = 'https://example.org/public'
+        item = {'source_id':SOURCE,'url':url,'notes':''}
+        self.provider.count_tokens.side_effect = len
+        self.api.side_effect = [{'id':OWNER}, []]
+        with self.assertRaisesRegex(LibraryError, '^source_unavailable$'):
+            session.bookmark_index(SOURCE, url, 'text/plain', b'Example page')
+        self.factory.assert_not_called()
+        self.api.side_effect = [{'id':OWNER}, [item]]
+        with self.assertRaisesRegex(LibraryError, '^bookmark_page_unavailable$'):
+            session.bookmark_index(SOURCE, url, 'text/html',
+                b'<head><meta name="robots" content="noarchive"></head><article>Excluded text</article>')
+        self.factory.assert_not_called()
+        self.api.side_effect = [{'id':OWNER}, [item]]
+        receipt = dict(source_id=SOURCE,job_id=SOURCE,version_id=OWNER,automatic_processing=True)
+        self.factory.return_value.call.return_value = receipt
+        self.assertEqual(session.bookmark_index(SOURCE, url, 'text/html',
+            b'<article><p>Public orchid notes.</p><script>invisible</script></article>'), receipt)
+        self.factory.assert_called_once_with(OWNER)
+        self.assertEqual(self.factory.return_value.call.call_args.args[0:2], ('submit_bookmark_snapshot', SOURCE))
+        self.assertEqual(self.factory.return_value.call.call_args.args[3:5], (b'Public orchid notes.', url))
+        self.provider.infer.assert_not_called()
+
+    def test_bookmark_terms_keep_old_library_clients_compatible(self):
+        session = LibrarySession(self.api, self.factory, self.provider,
+                                 bookmarks_enabled=True, bookmark_indexing=True,
+                                 document_typeahead=True)
+        url = 'https://example.org/public'
+        timestamp = '2026-12-02T00:00:00.000000Z'
+        row = dict(source_id=SOURCE, title='Test bookmark', kind='bookmark', created_at=timestamp,
+                   published_version_id=OWNER, processing_version_id=OWNER, job_id=SOURCE,
+                   state='ready', attempts=1, error_code=None)
+        self.api.side_effect = [
+            {'id':OWNER}, [row], [{'source_id':SOURCE,'url':url,'notes':''}],
+            [{'version_id':OWNER,'final_url':url,'captured_at':timestamp}],
+            [{'version_id':OWNER,'terms':['orchid']}],
+        ]
+        result = session.list_sources()
+        item, = result['items']
+        self.assertNotIn('document_terms', item)
+        self.assertEqual(item['bookmark']['terms'], ['orchid'])
+
     def test_search_preserves_only_allowlisted_dependency_diagnostic(self):
         for code in ('session_unavailable','model_unavailable','library_unavailable','search_failed'):
             with patch('services.worker.library_session.search',side_effect=SearchError(code)):

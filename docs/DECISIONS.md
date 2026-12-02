@@ -1,3 +1,5 @@
+2 December: use optional Windows capture for bookmark snapshots. The desktop pins approved public IPv4 addresses and checks site policy before fetching. The existing cloud API owns text extraction, quotas, immutable publication and retrieval. Keep bookmark terms inside bookmark metadata so older Windows clients can continue listing the library.
+
 2 December: remember a Windows sign-in only by opt-in. Store the renewal token in the current Windows user's Credential Manager with local-machine persistence. Use a fresh Supabase token exchange and trial check on launch. Rotate conditionally against the current credential and remove it on explicit sign-out.
 
 30 November: serve photo labels with a CPU ONNX export of the pinned vision encoder and precomputed label scorer. This fits the existing API resources. Publish valid photos when OCR finds no text, including when no visual label passes the confidence cutoff. Save labels and thumbnails with the exact published version.

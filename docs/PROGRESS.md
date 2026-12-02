@@ -3,6 +3,17 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 2 December 2026 — Public bookmark snapshots
+
+Shipped bookmark save, search and page snapshots in Gather 0.1.6. The
+hosted test used Gather’s own public page and reached Ready on attempt one
+in about 71 seconds, including model startup. The Windows app found a word
+from the page text as the operator typed and opened the saved snapshot.
+Gather 0.1.4 still listed the bookmark and offered the signed update.
+Passed 106 frontend and 66 backend checks, native capture checks and the
+isolated SQL publication and ownership checks. Live evidence is under
+`output/public-trial/bookmark-rollout/`.
+
 ## 2 December 2026 — Private saved links
 
 Added a gated Library flow for owner-scoped URL, title and notes. Search

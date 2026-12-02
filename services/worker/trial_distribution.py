@@ -61,7 +61,8 @@ async def serve_download(scope, send, *, support, directory=Path('/app/release')
 <p>Free 24-hour trial for ages 18+. Confirm your email and sign in to start. You can request more access in Gather after the trial ends.</p>
 <small>Windows x64 · pre-release · unsigned installer</small>
 <details><summary>Files, privacy and trial limits</summary><p>PDF and Word originals up to 2 MiB, PNG/JPEG images up to 1 MiB, and UTF-8 text up to 64 KiB. Extraction and account usage limits apply. Saving sends selected files to Supabase in Sydney, and extracted text to Gather’s private embedding service in Mumbai. Encrypted query embeddings can be cached in Upstash, Mumbai, for ten minutes.</p>
-<p>Passwords are handled by Supabase Authentication. Your date of birth is checked for signup eligibility and removed from the new profile. Sessions stay in the app’s memory. Delete saved files through the Library.</p></details>
+<p>Passwords are handled by Supabase Authentication. Your date of birth is checked for signup eligibility and removed from the new profile. Keep me signed in saves a renewal token to Windows Credential Manager. Delete saved items through the Library.</p>
+<p>Save link keeps a private bookmark. Optional page indexing visits the public site from your device and sends a bounded snapshot to Gather for text extraction and indexing.</p></details>
 <p>Account help and deletion requests · <a href="mailto:'''+escape(support,quote=True)+'">'+escape(support)+'''</a></p><small>Installer SHA-256<br>'''+digest.lower()+'''</small></main></html>''').encode('utf-8')
         await send({'type':'http.response.start','status':200,'headers':[
             (b'content-type',b'text/html; charset=utf-8'),(b'cache-control',b'no-store'),

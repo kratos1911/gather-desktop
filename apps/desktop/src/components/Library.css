@@ -542,7 +542,7 @@
   display: grid;
   gap: 10px;
 }
-.bookmark-form :is(input, textarea) {
+.bookmark-form :is(input:not([type="checkbox"]), textarea) {
   min-height: 46px;
   padding: 10px 12px;
   border: 1px solid #69788a;
