@@ -1,6 +1,7 @@
 /** HTTP contract only. No UI activation, credential persistence or automatic retries. */
 import { MODEL_HTTP, type ModelStatus } from "./modelAvailability";
 import { uploadLimit } from "./trialConfiguration";
+import { bookmarkAddress, type Bookmark } from "./bookmarks";
 export const DOCX_MEDIA =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document" as const;
 export type ImageMedia = "image/png" | "image/jpeg";
@@ -59,6 +60,7 @@ export type LibrarySource = {
   published_version_id: string | null;
   photo?: { labels: string[]; thumbnail_base64: string; has_text: boolean };
   document_terms?: string[];
+  bookmark?: Bookmark;
   processing_version_id: string | null;
   job_id: string | null;
   state: "queued" | "processing" | "ready" | "failed" | "cancelled" | null;
@@ -75,6 +77,7 @@ export type SourcePage = {
   pdf_enabled?: boolean;
   docx_enabled?: boolean;
   image_enabled?: boolean;
+  bookmarks_enabled?: boolean;
   photo_search_enabled?: boolean;
   search_previews_enabled?: boolean;
   keyword_search_enabled?: boolean;
@@ -137,6 +140,8 @@ export type PreparedImport = Readonly<{
 
 const MAX_REPLY = 512 * 1024;
 const ERROR_HTTP: Record<string, number> = {
+  bookmark_invalid: 400,
+  bookmark_disabled: 403,
   trial_storage_exhausted: 429,
   source_quota_exceeded: 429,
   trial_access_denied: 403,
@@ -592,6 +597,19 @@ export class LibraryClient {
     });
   }
 
+  async saveBookmark(
+    requestId: string,
+    title: string,
+    url: string,
+    notes: string,
+    signal?: AbortSignal,
+  ): Promise<string> {
+    const receipt = record(await this.request("bookmark", {
+      request_id: id(requestId), title, url, notes,
+    }, signal));
+    return id(receipt.source_id);
+  }
+
   async listSources(
     cursor: string | null = null,
     signal?: AbortSignal,
@@ -660,6 +678,19 @@ export class LibraryClient {
         )
           throw new LibraryClientError("invalid_response");
         source.preview = preview?.trim() ? preview : null;
+      }
+      if (value.bookmark !== undefined) {
+        const bookmark = record(value.bookmark);
+        const url = text(bookmark.url);
+        const notes = text(bookmark.notes);
+        try {
+          if (source.kind !== "bookmark" || encoder.encode(notes).length > 8192)
+            throw new Error();
+          bookmarkAddress(url);
+        } catch {
+          throw new LibraryClientError("invalid_response");
+        }
+        source.bookmark = { url, notes };
       }
       if (value.photo !== undefined) {
         const photo = record(value.photo);
@@ -731,6 +762,8 @@ export class LibraryClient {
     if (cleanup && new Set(cleanup).size !== cleanup.length)
       throw new LibraryClientError("invalid_response");
     if (
+      (result.bookmarks_enabled !== undefined &&
+        typeof result.bookmarks_enabled !== "boolean") ||
       (result.pdf_enabled !== undefined &&
         typeof result.pdf_enabled !== "boolean") ||
       (result.docx_enabled !== undefined &&
@@ -752,6 +785,9 @@ export class LibraryClient {
     return {
       items,
       next_cursor: next,
+      ...(result.bookmarks_enabled === undefined
+        ? {}
+        : { bookmarks_enabled: result.bookmarks_enabled }),
       ...(cleanup === undefined ? {} : { cleanup_source_ids: cleanup }),
       ...(result.docx_enabled === undefined
         ? {}

@@ -39,6 +39,7 @@ export type LibraryState = Readonly<{
   pdfEnabled: boolean;
   docxEnabled: boolean;
   imageEnabled: boolean;
+  bookmarksEnabled: boolean;
   photoSearchEnabled: boolean;
   searchPreviewsEnabled: boolean;
   keywordSearchEnabled: boolean;
@@ -68,6 +69,7 @@ const initial = (): LibraryState => ({
   pdfEnabled: false,
   docxEnabled: false,
   imageEnabled: false,
+  bookmarksEnabled: false,
   photoSearchEnabled: false,
   searchPreviewsEnabled: false,
   keywordSearchEnabled: false,
@@ -437,6 +439,7 @@ export class LibraryWorkspace {
           pdfEnabled: page.pdf_enabled === true,
           docxEnabled: page.docx_enabled === true,
           imageEnabled: page.image_enabled === true,
+          bookmarksEnabled: page.bookmarks_enabled === true,
           photoSearchEnabled: page.image_enabled === true && page.photo_search_enabled === true,
           searchPreviewsEnabled: page.search_previews_enabled === true,
           keywordSearchEnabled: page.keyword_search_enabled === true,
@@ -459,6 +462,14 @@ export class LibraryWorkspace {
       },
       () => this.update({ libraryStatus: "error" }),
     );
+  }
+  async saveBookmark(requestId: string, title: string, url: string, notes: string) {
+    let saved = false;
+    await this.perform(
+      (signal) => this.client.saveBookmark(requestId, title, url, notes, signal),
+      () => { saved = true; },
+    );
+    return saved;
   }
   async search(query: string): Promise<void> {
     // Clear previous results immediately; do not display old hits under a new query.

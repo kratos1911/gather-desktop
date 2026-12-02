@@ -3,13 +3,24 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 2 December 2026 — Private saved links
+
+Added a gated Library flow for owner-scoped URL, title and notes. Search
+matches loaded bookmark fields without inference. Saving uses the existing
+source quota and idempotent receipts. Explicit opening uses the browser.
+The local frontend, backend, Windows build and isolated ownership tests
+passed. The bookmark migration is prepared locally, and the live 0.1.4
+revision contains only the sign-in update.
+
 ## 2 December 2026 — Windows sign-in restoration
 
 Built the 0.1.4 installer with opt-in remembered sign-in. Passed 104
 frontend checks, the Windows Credential Manager round-trip and sign-out
 fence test, the desktop build and the updater signature check. The local
-relaunch scenario used synthetic Auth responses. Live sign-in across a
-device reboot and publishing the installer remain unverified.
+relaunch scenario used synthetic Auth responses. An isolated Windows build
+then passed live sign-in, process relaunch, sign-out and signed-out
+relaunch. Published the installer and verified update discovery and the
+downloaded artifact's signature. No device reboot was performed.
 
 ## 1 December 2026 — Photo processing timing correction
 

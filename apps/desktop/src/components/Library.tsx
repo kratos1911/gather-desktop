@@ -17,6 +17,7 @@ import {
 } from "../services/libraryClient";
 import { LibraryWorkspace } from "../services/libraryWorkspace";
 import { openSavedOriginal } from "../services/openSavedOriginal";
+import { bookmarkAddress, matchesBookmark, openBookmark } from "../services/bookmarks";
 import {
   libraryEndpoint,
   connectedPilot,
@@ -38,6 +39,7 @@ import {
   supportsRememberedSession,
 } from "../services/rememberedSession";
 import { TextFileImport } from "./TextFileImport";
+import BookmarkForm from "./BookmarkForm";
 import { ModelConnection } from "./ModelConnection";
 import { PolicyPage, type PolicyKind } from "./PolicyPage";
 import AppUpdate from "./AppUpdate";
@@ -48,7 +50,10 @@ const messages: Record<string, string> = {
   trial_storage_exhausted:
     "Your trial storage is full. Delete an unneeded file and finish its cleanup before saving another.",
   source_quota_exceeded:
-    "Your library has reached its file limit. Delete an unneeded file and finish its cleanup to free a slot.",
+    "Your library has reached its limit. Delete an unneeded item and finish its cleanup to free a slot.",
+  bookmark_invalid: "Enter a public HTTP or HTTPS address.",
+  bookmark_disabled: "Saving links is unavailable on this server.",
+  bookmark_open_failed: "Gather couldn’t open the link in your browser.",
   trial_access_denied:
     "Confirm your email before signing in. The trial may also be full or closed.",
   trial_status_unavailable:
@@ -167,9 +172,10 @@ const filters = [
   "Images",
   "Markdown",
   "Text files",
+  "Links",
 ] as const;
 type Filter = (typeof filters)[number];
-type Panel = "import" | "settings" | PolicyKind | null;
+type Panel = "import" | "bookmark" | "settings" | PolicyKind | null;
 
 function Icon({
   kind,
@@ -365,6 +371,42 @@ function statusLabel(source: LibrarySource) {
   return processingLabel(source);
 }
 
+function BookmarkCard({
+  source,
+  busy,
+  onOpen,
+  onDelete,
+}: {
+  source: LibrarySource;
+  busy: boolean;
+  onOpen: (url: string) => void;
+  onDelete: () => void;
+}) {
+  if (!source.bookmark) return null;
+  const { url, notes } = source.bookmark;
+  return (
+    <li className="saved-card published">
+      <div className="card-meta">
+        <span>LINK</span>
+        <small title={url}>{bookmarkAddress(url).hostname}</small>
+      </div>
+      <button className="card-open" disabled={busy} onClick={() => onOpen(url)}>
+        <h2>{source.title}</h2>
+        {notes && <span className="result-excerpt library-card-excerpt">{notes}</span>}
+      </button>
+      <div className="card-actions">
+        <button className="quiet-button" disabled={busy} onClick={() => onOpen(url)}>
+          Open link
+        </button>
+        <button className="quiet-button danger-text" disabled={busy}
+          aria-label={`Delete ${source.title}`} onClick={onDelete}>
+          Delete
+        </button>
+      </div>
+    </li>
+  );
+}
+
 export default function Library() {
   const canRemember = connectedPilot && supportsRememberedSession();
   const [workspace] = useState(() => {
@@ -406,6 +448,7 @@ export default function Library() {
   const [deleting, setDeleting] = useState<{
     source_id: string;
     title: string;
+    kind?: LibrarySource["kind"];
   } | null>(null);
   const password = useRef<HTMLInputElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -767,8 +810,28 @@ export default function Library() {
     matches(hit.title, filter),
   );
   const sources = state.sources.filter((source) =>
-    matches(source.title, filter),
+    source.kind === "bookmark"
+    ? filter === "Everything" || filter === "Links"
+      : matches(source.title, filter),
   );
+  const bookmarkOnlySearch = filter === "Links" || (state.bookmarksEnabled && knownEmpty);
+  const bookmarkMatches = sources.filter((source) =>
+    source.bookmark && matchesBookmark(source.bookmark, source.title, query),
+  );
+  const showBookmarkMatches = bookmarkMatches.length > 0;
+  function bookmarkCard(source: LibrarySource) {
+    return (
+      <BookmarkCard key={source.source_id} source={source} busy={state.busy}
+        onDelete={() => setDeleting(source)} onOpen={(url) => act(async () => {
+          try {
+            await openBookmark(url);
+          } catch {
+            throw new LibraryClientError("bookmark_open_failed");
+          }
+        })}
+      />
+    );
+  }
   const documentIndex = useMemo(
     () =>
       state.sources
@@ -828,7 +891,7 @@ export default function Library() {
           ),
         )
       : [];
-  const showResults = state.results !== null;
+  const showResults = state.results !== null || (bookmarkOnlySearch && submitted !== null);
   const previewHit = previewTarget?.search
     ? grouped.get(`${previewTarget.sourceId}/${previewTarget.versionId}`)
     : undefined;
@@ -930,6 +993,12 @@ export default function Library() {
                 <Icon kind="add" />
                 Add file
               </button>
+              {state.bookmarksEnabled && (
+                <button className="top-link" disabled={state.busy || !!state.pendingImport}
+                  onClick={() => setPanel("bookmark")}>
+                  Save link
+                </button>
+              )}
             </nav>
           )}
         </header>
@@ -942,7 +1011,8 @@ export default function Library() {
             state.busy ||
             !!state.pendingImport ||
             openingOriginal ||
-            panel === "import"
+            panel === "import" ||
+            panel === "bookmark"
           }
         />
         {state.signedIn && (
@@ -955,13 +1025,13 @@ export default function Library() {
                   !state.signedIn ||
                   state.busy ||
                   !query.trim() ||
-                  knownEmpty ||
-                  (!state.keywordSearchEnabled &&
-                    state.modelStatus?.state === "model_budget_exhausted")
+                  (!bookmarkOnlySearch && (knownEmpty ||
+                    (!state.keywordSearchEnabled &&
+                      state.modelStatus?.state === "model_budget_exhausted")))
                 )
                   return;
                 setSubmitted(query.trim());
-                act(() => workspace.search(query.trim()));
+                if (!bookmarkOnlySearch) act(() => workspace.search(query.trim()));
               }}
             >
               <label className="sr-only" htmlFor="library-search">
@@ -991,9 +1061,9 @@ export default function Library() {
                   !state.signedIn ||
                   state.busy ||
                   !query.trim() ||
-                  knownEmpty ||
-                  (!state.keywordSearchEnabled &&
-                    state.modelStatus?.state === "model_budget_exhausted")
+                  (!bookmarkOnlySearch && (knownEmpty ||
+                    (!state.keywordSearchEnabled &&
+                      state.modelStatus?.state === "model_budget_exhausted")))
                 }
               >
                 <Icon kind="search" />
@@ -1016,6 +1086,7 @@ export default function Library() {
                 {filters
                   .filter(
                     (value) =>
+                      (value !== "Links" || state.bookmarksEnabled) &&
                       (value !== "Images" ||
                         state.imageEnabled ||
                         state.sources.some((source) =>
@@ -1358,6 +1429,16 @@ export default function Library() {
                 </ul>
               </section>
             )}
+            {showBookmarkMatches && (
+              <section aria-labelledby="bookmark-matches-heading">
+                <div className="library-summary">
+                  <p id="bookmark-matches-heading">Matching links</p>
+                </div>
+                <ul className="saved-grid" aria-label="Matching links">
+                  {bookmarkMatches.map(bookmarkCard)}
+                </ul>
+              </section>
+            )}
             <div className="library-summary">
               <p>
                 {showResults ? (
@@ -1379,7 +1460,7 @@ export default function Library() {
               ) : (
                 <span>
                   {state.libraryStatus === "ready"
-                    ? `${state.sources.length}${state.nextCursor ? "+" : ""} saved ${state.sources.length === 1 ? "file" : "files"}`
+                    ? `${state.sources.length}${state.nextCursor ? "+" : ""} saved ${state.bookmarksEnabled ? "items" : state.sources.length === 1 ? "file" : "files"}`
                     : state.libraryStatus === "loading"
                       ? "Loading…"
                       : "Library unavailable"}
@@ -1442,7 +1523,7 @@ export default function Library() {
                       </li>
                     );
                   })
-                : sources.map((source) => (
+                : sources.filter((source) => !source.bookmark || !showBookmarkMatches).map((source) => source.bookmark ? bookmarkCard(source) : (
                     <li
                       className={`saved-card ${source.published_version_id ? "published" : "unpublished"}`}
                       key={source.source_id}
@@ -1534,6 +1615,7 @@ export default function Library() {
                   ))}
             </ul>
             {state.libraryStatus === "ready" &&
+              !showBookmarkMatches &&
               !(showResults ? results.length : sources.length) && (
                 <div className="library-empty" role="status">
                   <h2>
@@ -1552,7 +1634,7 @@ export default function Library() {
                   </p>
                 </div>
               )}
-            {knownEmpty && (
+            {knownEmpty && !state.sources.some((source) => source.bookmark) && (
               <p className="library-footnote">
                 No published files to search yet. Search becomes available after
                 processing; an empty library makes no model request.
@@ -1652,7 +1734,9 @@ export default function Library() {
           title={
             panel === "import"
               ? "Add to your library"
-              : panel === "settings"
+              : panel === "bookmark"
+                ? "Save a link"
+                : panel === "settings"
                 ? "Connection & account"
                 : "Gather information"
           }
@@ -1685,6 +1769,22 @@ export default function Library() {
                   await workspace.loadSources();
                 }
                 return saved;
+              }}
+            />
+          ) : panel === "bookmark" ? (
+            <BookmarkForm disabled={state.busy}
+              error={state.error ? messages[state.error] ?? "The link could not be saved. Try again." : undefined}
+              onSave={async (requestId, title, url, notes) => {
+                const started = epoch.current;
+                setLocalError(null);
+                if (await workspace.saveBookmark(requestId, title, url, notes) &&
+                    started === epoch.current) {
+                  setPanel(null);
+                  setQuery("");
+                  setSubmitted(null);
+                  setFilter("Everything");
+                  await workspace.loadSources();
+                }
               }}
             />
           ) : panel === "settings" ? (
@@ -1928,13 +2028,14 @@ export default function Library() {
       )}
       {deleting && (
         <PanelDialog
-          title="Delete this file?"
+          title={deleting.kind === "bookmark" ? "Delete this link?" : "Delete this file?"}
           dismiss={() => setDeleting(null)}
         >
           <p>
             <strong>{deleting.title}</strong> will disappear from search
-            immediately. Gather will then remove its stored text and derived
-            data. This cannot be undone.
+            immediately. {deleting.kind === "bookmark"
+              ? "Gather will remove the saved address and notes."
+              : "Gather will then remove its stored text and derived data."} This cannot be undone.
           </p>
           <div className="delete-actions">
             <button
@@ -1942,7 +2043,7 @@ export default function Library() {
               disabled={state.busy}
               onClick={() => setDeleting(null)}
             >
-              Keep file
+              {deleting.kind === "bookmark" ? "Keep link" : "Keep file"}
             </button>
             <button
               className="add-file"
@@ -1955,7 +2056,7 @@ export default function Library() {
                 })
               }
             >
-              Delete file permanently
+              {deleting.kind === "bookmark" ? "Delete link permanently" : "Delete file permanently"}
             </button>
           </div>
           {notice}

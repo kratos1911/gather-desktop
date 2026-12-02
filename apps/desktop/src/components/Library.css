@@ -538,6 +538,25 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
+.bookmark-form {
+  display: grid;
+  gap: 10px;
+}
+.bookmark-form :is(input, textarea) {
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #69788a;
+  border-radius: 8px;
+  background: var(--lib-surface);
+  color: var(--lib-ink);
+  font: inherit;
+}
+.bookmark-form textarea {
+  resize: vertical;
+}
+.bookmark-form p {
+  color: var(--lib-muted);
+}
 .library-error {
   color: #ffcec1;
   border-color: #865e55;

@@ -26,6 +26,7 @@ from services.worker.trial_distribution import PUBLIC_PATHS
 
 ROUTES = {
     '/v1/import': ({'request_id', 'title', 'media', 'content_base64'}, {'source_id','confirm_cloud_storage'}),
+    '/v1/bookmark': ({'request_id', 'title', 'url', 'notes'}, set()),
     '/v1/search': ({'query'}, {'limit'}),
     '/v1/search-previews': ({'query'}, {'limit'}),
     '/v1/search-keywords': ({'query'}, {'limit'}),
@@ -68,6 +69,11 @@ def validate(path, value):
         elif value['media']=='application/pdf': validate_pdf_bytes(raw)
         else: parse(raw, value['media'])
         value['original'] = raw
+    if path == '/v1/bookmark' and any(
+        type(value[k]) is not str or len(value[k].encode()) > maximum
+        for k, maximum in (('title',2000),('url',16384),('notes',8192))
+    ):
+        raise ValueError()
     if 'known_sha256' in value and (type(value['known_sha256']) is not str
             or not re.fullmatch('[0-9a-f]{64}', value['known_sha256'])):
         raise ValueError()
@@ -275,6 +281,8 @@ class LibraryAPI:
                 elif code == 'busy': status = 429
                 elif code in ('file_import_disabled','file_confirmation_required'): status = 403
                 elif code in ('file_invalid','file_exceeds_pilot_budget'): status = 400
+                elif code == 'bookmark_invalid': status = 400
+                elif code == 'bookmark_disabled': status = 403
                 elif code in DOCX_ERRORS:
                     status=504 if code=='docx_timeout' else 429 if code=='docx_busy' else 503 if code=='docx_parser_unavailable' else 400
                 elif code in IMAGE_ERRORS:
@@ -286,7 +294,7 @@ class LibraryAPI:
                 print('Operator request failed: '+(code if code in safe_codes else 'operation_failed'),file=sys.stderr,flush=True)
                 pdf_codes={'pdf_size','pdf_invalid','pdf_invalid_output','pdf_encrypted','pdf_active_content','pdf_page_limit',
                     'pdf_text_required','pdf_stream_limit','pdf_text_limit','pdf_parser_unavailable','pdf_busy','pdf_timeout','pdf_cancelled'}
-                return await reply(status, {'error': code if code in MODEL_HTTP or code in pdf_codes or code in DOCX_ERRORS or code in IMAGE_ERRORS or code in ('session_unavailable','busy','trial_access_denied','upload_size','trial_storage_exhausted','source_quota_exceeded') else 'operation_failed'})
+                return await reply(status, {'error': code if code in MODEL_HTTP or code in pdf_codes or code in DOCX_ERRORS or code in IMAGE_ERRORS or code in ('session_unavailable','busy','trial_access_denied','upload_size','trial_storage_exhausted','source_quota_exceeded','bookmark_invalid','bookmark_disabled') else 'operation_failed'})
             except Exception:
                 return await reply(503, {'error':'operation_failed'})
             if path == '/v1/list' and self.search_previews:

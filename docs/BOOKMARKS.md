@@ -1,6 +1,23 @@
 # Links and bookmarks
 
-Requested 28 September 2026. Offline parsing implemented; live integration pending. Chat deferred until search works.
+Requested 28 September 2026. Private link metadata is implemented locally.
+Offline parsing is implemented. Hosted bookmark admission and webpage
+indexing remain pending.
+
+## Local metadata flow
+
+The Library displays **Save link** when the authenticated API advertises the
+bookmark feature. Enter a public HTTP(S) address and optional title and notes.
+Gather saves a scoped source using the existing source quota and idempotent
+request receipt. The Links filter and Library search match words in loaded
+bookmark titles, addresses and notes by prefix, with no model request.
+**Open link** hands the saved address to the default browser. The existing
+owner deletion and cleanup flow removes the metadata.
+
+The optional local API flag is `--bookmarks`; the hosted configuration flag
+is `GATHER_BOOKMARKS=1`. Both require migration
+`202612020001_library_bookmarks.sql`. The flags default to off. This slice
+saves metadata without fetching or caching the destination page.
 
 ## Flow
 
@@ -88,9 +105,10 @@ semantic indexing and deletion. Chat is deferred. Test two-user isolation, redir
 addresses, DNS rebinding, retries/restart, duplicates, refresh and disappearing
 pages. Add bookmark evaluation in a new version; preserve frozen text-v1.
 
-No desktop bookmark input, persistence or semantic bookmark results are implemented
-by this specification. A separate backend-only HTTP transport now passes controlled
-local tests; it is not enabled for live bookmarks (services/worker/SUPERVISION.md). Provider selection and deployment remain deferred.
+A separate backend-only HTTP transport passes controlled local tests.
+Production containment, public URL coverage and durable passage publication
+remain open before connecting it to the bookmark workflow.
+See [fetch supervision](../services/worker/SUPERVISION.md).
 
 ## TASK-018 checkpoint
 

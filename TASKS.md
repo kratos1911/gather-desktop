@@ -72,7 +72,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-014 | Gated: production distribution | Signing, final policies, approved destination, backup/restore/rollback and verified artifacts |
 | TASK-015 | After release: monitoring | Privacy-preserving diagnostics; telemetry requires separate review/consent |
 | TASK-016 | Done: offline bookmark contract | Bounded synthetic HTML/URL extraction; not live fetching |
-| TASK-017 | Partial/planned: bookmark user flow | Private save/search/delete plus safe enrichment, SSRF and isolation gates |
+| TASK-017 | Partial: bookmark metadata implemented locally | Save, find by address/title/notes, open and delete. Hosted rollout and readable-page indexing remain pending. [Bookmark contract](docs/BOOKMARKS.md) |
 | TASK-018 | Done: bookmark passage baseline | Versioned field provenance + TF-IDF baseline, not semantic production evidence |
 | TASK-019 | Partial: extraction integration | Offline adapters/runner verified; real tools/network/security gates tracked in 019A/B/C |
 | TASK-019A | Verified build inputs; ongoing review | Extraction image locks/provenance and [dependency review](services/worker/DEPENDENCY_REVIEW.md) |
@@ -101,7 +101,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-040 | Photo search benchmark passed locally | SigLIP 2 ranked the correct category first on 16 local queries. [Photo search benchmark](docs/PHOTO_SEARCH_BENCHMARK.md) |
 | TASK-041 | Text-free photo import verified on hosted Gather 0.1.3 | Generated PNG reached Ready on attempt one. Owned listing returned its label and thumbnail, and the published original matched byte for byte. Wider label calibration remains open. [Library integration](docs/PHOTO_SEARCH_BENCHMARK.md#library-integration) |
 | TASK-042 | Document typeahead live in Gather 0.1.2 | PDF, DOCX, TXT and Markdown display loaded Library matches while typing. Hosted migration and update discovery were verified. [Document typeahead](docs/SEARCH_LATENCY.md#document-search-as-you-type) |
-| TASK-043 | Windows sign-in restoration verified locally | Opt-in sign-in, restart restoration, token renewal, trial gating and device sign-out pass local checks. Published update and live reboot are unverified. [Windows sign-in](docs/PUBLIC_TRIAL.md#keep-me-signed-in) |
+| TASK-043 | Windows sign-in restoration published in 0.1.4 | Live Windows app relaunch and sign-out passed. Update detection and the live installer signature were verified. Device reboot remains unverified. [Windows sign-in](docs/PUBLIC_TRIAL.md#keep-me-signed-in) |
 
 ## Latest verification
 

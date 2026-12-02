@@ -77,4 +77,34 @@ select public.request_source_deletion('10000000-0000-0000-0000-000000000003');
 select pg_temp.assert_true((select count(*)=0 from public.list_library_sources() where title='A 3'),'deleted source disappears immediately on reload');
 select pg_temp.assert_true((select count(*)=0 from public.open_published_text('10000000-0000-0000-0000-000000000003',:'pub_version')),'deleted publication no longer opens');
 reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select public.save_library_bookmark('40000000-0000-0000-0000-000000000001','Fixture',
+  'https://example.invalid/page','Private notes')->>'source_id' as id \gset bookmark_
+select pg_temp.assert_true(
+  public.save_library_bookmark('40000000-0000-0000-0000-000000000001','Fixture',
+  'https://example.invalid/page','Private notes')->>'source_id'=:'bookmark_id','bookmark save is idempotent');
+select pg_temp.assert_true((select count(*)=1 and bool_and(notes='Private notes')
+  from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),'owner can read saved link and notes');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select pg_temp.assert_true((select count(*)=0 from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),
+  'another owner cannot read known bookmark metadata');
+select pg_temp.assert_true(not public.request_source_deletion(:'bookmark_id'),'another owner cannot delete the bookmark');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select pg_temp.assert_true(public.request_source_deletion(:'bookmark_id'),'owner can hide the bookmark');
+select pg_temp.assert_true((select count(*)=0 from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),
+  'tombstoned bookmark metadata is hidden');
+select pg_temp.assert_true(public.complete_source_cleanup(:'bookmark_id'),'owner completes bookmark cleanup');
+select pg_temp.assert_true(
+  public.save_library_bookmark('40000000-0000-0000-0000-000000000001','Fixture',
+  'https://example.invalid/page','Private notes')->>'source_id'=:'bookmark_id'
+  and (select count(*)=0 from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),
+  'a delayed duplicate save cannot restore deleted bookmark data');
+reset role;
+insert into gather_private.trial_eligibility(owner_id)
+  values('00000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select pg_temp.expect_error($q$select public.save_library_bookmark('40000000-0000-0000-0000-000000000003',
+  'Expired trial','https://example.invalid/page','')$q$,'42501','expired trial cannot save bookmarks');
+reset role;
 rollback;

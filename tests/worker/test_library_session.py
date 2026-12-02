@@ -24,6 +24,26 @@ class LibraryTests(unittest.TestCase):
         self.factory.assert_not_called()
         self.provider.infer.assert_not_called()
 
+    def test_bookmark_admission_saves_metadata_without_inference(self):
+        session = LibrarySession(self.api, self.factory, self.provider, bookmarks_enabled=True)
+        self.api.side_effect = [{'id':OWNER}, {'source_id':SOURCE}]
+        self.assertEqual(session.bookmark(SOURCE, '', 'HTTPS://Example.org/article?x=1#top', 'Private notes'),
+                         {'source_id':SOURCE})
+        self.api.assert_called_with('POST', '/rest/v1/rpc/save_library_bookmark', {
+            'p_request':SOURCE,'p_title':'example.org',
+            'p_url':'https://example.org/article?x=1#top','p_notes':'Private notes',
+        })
+        self.provider.infer.assert_not_called()
+        self.factory.assert_not_called()
+
+    def test_bookmark_rejects_invalid_destinations_after_auth(self):
+        session = LibrarySession(self.api, self.factory, self.provider, bookmarks_enabled=True)
+        for url in ('file:///example.txt', 'https://user@example.org/', 'https://example.org:444/',
+                    'http://127.1/', 'http://192.168.0.1/'):
+            with self.subTest(url=url), self.assertRaisesRegex(LibraryError, '^bookmark_invalid$'):
+                session.bookmark(SOURCE, 'Test', url, '')
+        self.assertEqual({call.args[1] for call in self.api.call_args_list}, {'/auth/v1/user'})
+
     def test_search_preserves_only_allowlisted_dependency_diagnostic(self):
         for code in ('session_unavailable','model_unavailable','library_unavailable','search_failed'):
             with patch('services.worker.library_session.search',side_effect=SearchError(code)):

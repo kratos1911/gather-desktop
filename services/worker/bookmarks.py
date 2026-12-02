@@ -45,6 +45,17 @@ def normalize_url(url: str) -> str:
         raise ValueError("INVALID_URL") from None
 
 
+def library_bookmark_url(url: str) -> str:
+    """Normalize a saved address without attempting DNS or contacting the site."""
+    normalized = normalize_url(url)
+    parsed = urlsplit(normalized)
+    if parsed.port not in (None, 80, 443) or all(
+        part.isdigit() or part.startswith("0x") for part in parsed.hostname.split(".")
+    ):
+        raise ValueError("INVALID_URL")
+    return normalized
+
+
 class _Page(HTMLParser):
     SKIP = {"script", "style", "template", "noscript", "nav", "footer", "aside", "iframe", "svg"}
     BLOCK = {"p", "div", "section", "article", "main", "h1", "h2", "h3", "li", "br", "tr"}

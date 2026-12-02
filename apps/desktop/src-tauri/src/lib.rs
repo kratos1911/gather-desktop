@@ -9,6 +9,7 @@ pub fn run() {
     #[cfg(windows)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         original::open_saved_original,
+        original::open_saved_bookmark,
         remembered_session::read_remembered_session,
         remembered_session::write_remembered_session,
     ]);

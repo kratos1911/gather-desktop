@@ -110,6 +110,8 @@ class SessionClient:
             '/rest/v1/rpc/request_source_deletion': ('POST', {'p_source_id'}),
             '/rest/v1/rpc/request_automatic_processing': ('POST', {'p_source','p_job','p_attempts'}),
             '/rest/v1/rpc/list_source_cleanup': ('POST', set()),
+            '/rest/v1/rpc/save_library_bookmark': ('POST', {'p_request','p_title','p_url','p_notes'}),
+            '/rest/v1/rpc/list_library_bookmarks': ('POST', {'p_sources'}),
             '/rest/v1/rpc/complete_source_cleanup': ('POST', {'p_source'}),
         }
         if path not in routes:

@@ -5,6 +5,7 @@ The factory binds a restricted admission repository to the verified Auth user;
 it must never be supplied by a desktop request. Hosted DB composition is separate.
 """
 from uuid import UUID
+from urllib.parse import urlsplit
 
 from services.worker.ingestion import submit
 from services.worker.search import keyword_previews, search, SearchError
@@ -14,6 +15,7 @@ from services.worker.source_listing import parameters, page
 from services.worker.model_availability import MODEL_HTTP, status_reply
 from services.worker.document_metadata import checked_original, enrich_published
 from services.worker.ingestion_repository import RepositoryError
+from services.worker.bookmarks import library_bookmark_url
 
 
 class LibraryError(Exception):
@@ -29,7 +31,7 @@ def identifier(value):
 class LibrarySession:
     def __init__(self, api, admission_factory, provider, *, query_cache=None, search_prepare=None,
                  hybrid_search=False, admitted_extractions=None, photo_indexer=None,
-                 document_typeahead=False):
+                 document_typeahead=False, bookmarks_enabled=False):
         if not isinstance(api, SessionClient) or not callable(admission_factory):
             raise ValueError('invalid_library_configuration')
         self._api, self._admission, self._provider = api, admission_factory, provider
@@ -37,6 +39,7 @@ class LibrarySession:
         self._admitted_extractions = admitted_extractions
         self._photo_indexer = photo_indexer
         self._document_typeahead = document_typeahead
+        self._bookmarks_enabled = bookmarks_enabled
         if (search_prepare is not None and not callable(search_prepare)) or type(hybrid_search) is not bool:
             raise ValueError('invalid_library_configuration')
         self._search_prepare, self._hybrid_search = search_prepare, hybrid_search
@@ -121,6 +124,33 @@ class LibrarySession:
         name = 'source_processing_health' if include_health else 'source_processing_status_with_recovery'
         return self._rpc(name, {'p_source':source_id})
 
+    def bookmark(self, request_id, title, url, notes):
+        self._owner()
+        if not self._bookmarks_enabled:
+            raise LibraryError('bookmark_disabled')
+        try:
+            identifier(request_id)
+            normalized = library_bookmark_url(url.strip())
+            address = urlsplit(normalized)
+            if (not isinstance(title, str) or len(title) > 500
+                    or not isinstance(notes, str) or len(notes)>2048 or len(notes.encode())>8192):
+                raise ValueError()
+            if '\0' in title or '\0' in notes:
+                raise ValueError()
+        except (ValueError, AttributeError, UnicodeError):
+            raise LibraryError('bookmark_invalid') from None
+        try:
+            result = self._api('POST', '/rest/v1/rpc/save_library_bookmark',
+                               {'p_request':request_id,'p_title':title.strip() or address.hostname,
+                                'p_url':normalized,'p_notes':notes})
+            if result == {'error':'source_quota_exceeded'}:
+                raise LibraryError('source_quota_exceeded')
+            return {'source_id':identifier(result['source_id'])}
+        except LibraryError:
+            raise
+        except Exception:
+            raise LibraryError('operation_failed') from None
+
     def model_status(self, *, cancel=None):
         owner = self._owner()  # Verify identity before any cloud probe.
         try:
@@ -142,6 +172,23 @@ class LibrarySession:
                 payload['p_include_previews'] = include_previews
             rows = self._api('POST','/rest/v1/rpc/'+name,payload)
             result = page(rows,limit,cursor)
+            if self._bookmarks_enabled:
+                result['bookmarks_enabled'] = True
+                bookmarks = {item['source_id']:item for item in result['items'] if item['kind']=='bookmark'}
+                if bookmarks:
+                    metadata = self._api('POST','/rest/v1/rpc/list_library_bookmarks',{'p_sources':list(bookmarks)})
+                    if type(metadata) is not list or len(metadata) > len(bookmarks):
+                        raise ValueError('invalid_bookmark_listing')
+                    for row in metadata:
+                        bookmark = bookmarks.pop(identifier(row['source_id']))
+                        try:
+                            url = library_bookmark_url(row['url'])
+                        except ValueError:
+                            continue  # Earlier direct saves can contain an invalid address.
+                        notes = row['notes']
+                        if not isinstance(notes,str) or len(notes.encode()) > 8192:
+                            raise ValueError('invalid_bookmark_listing')
+                        bookmark['bookmark'] = {'url':url,'notes':notes}
             items = {item['published_version_id']: item for item in result['items']
                      if item['published_version_id'] is not None}
             if items and self._photo_indexer is not None:

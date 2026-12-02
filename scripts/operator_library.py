@@ -36,10 +36,10 @@ PILOT_USERS = frozenset(('8b8de9a3-6600-465d-9ae6-8a0f2271c1dc',
 
 
 class PilotSession(LibrarySession):
-    def __init__(self, *args, text_files=False, dispatcher=None,pdf_files=False,docx_files=False,image_files=False,cancel=None,query_cache=None,search_prepare=None,hybrid_search=False,record_search=None,public_trial=False,admitted_extractions=None,photo_indexer=None,document_typeahead=False):
+    def __init__(self, *args, text_files=False, dispatcher=None,pdf_files=False,docx_files=False,image_files=False,cancel=None,query_cache=None,search_prepare=None,hybrid_search=False,record_search=None,public_trial=False,admitted_extractions=None,photo_indexer=None,document_typeahead=False,bookmarks_enabled=False):
         super().__init__(*args,query_cache=query_cache,search_prepare=search_prepare,hybrid_search=hybrid_search,
                          admitted_extractions=admitted_extractions, photo_indexer=photo_indexer,
-                         document_typeahead=document_typeahead)
+                         document_typeahead=document_typeahead, bookmarks_enabled=bookmarks_enabled)
         self.text_files = text_files
         self.dispatcher = dispatcher
         self.pdf_files=pdf_files
@@ -247,7 +247,7 @@ def run_ready_worker(worker, identity):
 def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,automatic=False,record=None,pdf_files=False,
                   reuse_worker=False,early_prepare=False,record_timings=False,docx_files=False,image_files=False,
                   query_cache=None,search_previews=False,reuse_search_http=False,record_search=None,file_previews=False,
-                  auto_retry=False,public_trial=False,photo_indexer=None,document_typeahead=False):
+                  auto_retry=False,public_trial=False,photo_indexer=None,document_typeahead=False,bookmarks_enabled=False):
     """Shared trusted composition for operator and explicit managed-cloud startup."""
     if public_trial and (not isinstance(provider,TrialModel) or not automatic or not auto_retry or not file_previews):
         raise ValueError('public_trial_requires_complete_metered_pipeline')
@@ -285,7 +285,7 @@ def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,
             search_prepare=lambda cancelled:wait_for_automatic_startup(identity,cancel=cancelled),
             hybrid_search=True,record_search=record_search,public_trial=public_trial,
             admitted_extractions=admitted_extractions, photo_indexer=photo_indexer,
-            document_typeahead=document_typeahead)
+            document_typeahead=document_typeahead,bookmarks_enabled=bookmarks_enabled)
     return LibraryAPI(session,dispatcher=dispatcher,search_previews=search_previews,file_previews=file_previews,public_trial=public_trial)
 
 
@@ -297,6 +297,7 @@ def main():
     parser.add_argument('--job-id')
     parser.add_argument('--text-files',action='store_true',help='Private two-account TXT/Markdown pilot; explicit storage confirmation, no automatic worker.')
     parser.add_argument('--auto-process',action='store_true',help='Process new imports using durable opt-in markers. Requires migrations 10/11; no automatic inference retries.')
+    parser.add_argument('--bookmarks',action='store_true',help='Allow private bookmark metadata after its database migration is installed.')
     args = parser.parse_args()
     if args.work:
         identifier(args.job_id)
@@ -304,6 +305,8 @@ def main():
         parser.error('--job-id requires --work')
     if args.auto_process and args.work:
         parser.error('--auto-process is a server option')
+    if args.bookmarks and not args.serve:
+        parser.error('--bookmarks is a server option')
     if not args.serve and not args.work:
         print('Preview: --serve binds 127.0.0.1:8765; --work --job-id UUID warms and checks readiness before claiming one exact pilot job, then restores minimum zero. Two pilot accounts only; fixed synthetic content by default. --text-files enables reviewed TXT/Markdown and custom queries. --auto-process enrolls only new imports; migration 10 required. At most 3 real model calls per process, shared by automatic processing and search. No automatic retry.')
         return
@@ -344,7 +347,8 @@ def main():
         else:
             from services.worker.library_server import create_server
             worker_config=replace(database_config('gather_worker'),connect_timeout=10) if args.auto_process else None
-            app=compose_pilot(config,worker_config,provider,identity,key,text_files=args.text_files,automatic=args.auto_process)
+            app=compose_pilot(config,worker_config,provider,identity,key,text_files=args.text_files,
+                              automatic=args.auto_process,bookmarks_enabled=args.bookmarks)
             mode = 'reviewed private TXT/Markdown' if args.text_files else 'fixed synthetic pilot content'
             print('Operator API: http://127.0.0.1:8765; '+mode+' only. '+
                 ('New imports process automatically; 3 shared model attempts, no capacity changes.' if app.dispatcher else 'Worker is a separate command.'),flush=True)

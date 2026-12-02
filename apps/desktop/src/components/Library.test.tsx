@@ -126,6 +126,71 @@ async function login() {
 }
 
 describe("unified authenticated library (synthetic HTTP fixtures)", () => {
+  it("saves, finds, opens and deletes a link without a model request", async () => {
+    const url = "https://example.org/guide?chapter=2";
+    const link = {
+      ...source,
+      title: "Project guide",
+      kind: "bookmark",
+      published_version_id: null,
+      processing_version_id: null,
+      job_id: null,
+      state: null,
+      attempts: null,
+      bookmark: { url, notes: "Orchard retention policy" },
+    };
+    let saved = false;
+    const send = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      switch (new URL(String(input)).pathname) {
+        case "/v1/list":
+          return reply({ items: saved ? [link] : [], next_cursor: null,
+            cleanup_source_ids: [], bookmarks_enabled: true });
+        case "/v1/bookmark":
+          saved = true;
+          return reply({ source_id: ID });
+        case "/v1/delete":
+          saved = false;
+          return reply(true);
+        case "/v1/cleanup":
+          return reply(true);
+        default:
+          throw new Error("Unexpected network request");
+      }
+    });
+    setup(send);
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    try {
+      render(<Library />);
+      await login();
+      fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+      const dialog = within(screen.getByRole("dialog", { name: "Save a link" }));
+      fireEvent.change(dialog.getByLabelText("Web address"), { target: { value: url } });
+      fireEvent.change(dialog.getByLabelText("Title (optional)"), { target: { value: link.title } });
+      fireEvent.change(dialog.getByLabelText("Notes (optional)"), { target: { value: link.bookmark.notes } });
+      fireEvent.click(dialog.getByRole("button", { name: "Save link" }));
+      await screen.findByRole("heading", { name: link.title });
+      const submission = send.mock.calls.find(([input]) => String(input).endsWith("/v1/bookmark"));
+      expect(JSON.parse(submission?.[1]?.body as string)).toEqual({
+        request_id: expect.any(String), title: link.title, url, notes: link.bookmark.notes,
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Links" }));
+      fireEvent.change(screen.getByLabelText("Search your library"), { target: { value: "orch reten" } });
+      const matches = within(screen.getByRole("list", { name: "Matching links" }));
+      expect(matches.getByRole("heading", { name: link.title })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
+      fireEvent.click(matches.getByRole("button", { name: "Open link" }));
+      expect(open).toHaveBeenCalledWith(url, "_blank", "noopener,noreferrer");
+      fireEvent.click(matches.getByRole("button", { name: "Delete Project guide" }));
+      fireEvent.click(screen.getByRole("button", { name: "Delete link permanently" }));
+      await waitFor(() => expect(screen.queryByRole("heading", { name: link.title })).toBeNull());
+      expect(send.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
+        "/v1/list", "/v1/bookmark", "/v1/list", "/v1/delete", "/v1/cleanup",
+      ]);
+    } finally {
+      open.mockRestore();
+    }
+  });
+
   it("finds indexed PDF, Word, TXT and Markdown entries as you type", async () => {
     const files = [
       ["Bill.pdf", "electricity"],

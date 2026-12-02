@@ -5,6 +5,31 @@ use std::ptr::{null, null_mut};
 use tauri::{AppHandle, Manager};
 use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
 
+#[tauri::command]
+pub fn open_saved_bookmark(address: String) -> Result<(), &'static str> {
+    let failed = "bookmark_open_failed";
+    if address.len() > 16_384 || address.contains(['\0', '\r', '\n', '\\']) {
+        return Err(failed);
+    }
+    let url = tauri::Url::parse(&address).map_err(|_| failed)?;
+    if !matches!(url.scheme(), "https" | "http")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || !matches!(url.port(), None | Some(80 | 443))
+    {
+        return Err(failed);
+    }
+    let wide: Vec<u16> = url.as_str().encode_utf16().chain(Some(0)).collect();
+    let opened = unsafe {
+        ShellExecuteW(null_mut(), null(), wide.as_ptr(), null(), null(), SW_SHOWNORMAL)
+    } as isize;
+    if opened <= 32 {
+        return Err(failed);
+    }
+    Ok(())
+}
+
 fn extension(media: &str, bytes: &[u8]) -> Option<&'static str> {
     match media {
         "text/plain" if std::str::from_utf8(bytes).is_ok() => Some("txt"),
