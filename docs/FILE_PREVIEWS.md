@@ -22,6 +22,23 @@ original takes one API request. The API calls Auth and then the original RPC.
 The previous API continues to support the preview for existing search results
 and the saved-text reader. That compatibility path uses its existing listing.
 
+## Compact browsing candidate
+
+Saved cards and submitted search results show up to 144 characters on two
+lines. Link cards prefer the saved summary, captured caption or snapshot
+excerpt, then fall back to the owner's notes. Image cards use the existing
+80 × 68 display slot for a real published thumbnail. The preview dialog
+displays the thumbnail at its native scale and caps excerpts at 240
+characters. The published version must match the card or search result before
+its thumbnail can be used. These changes reuse data already loaded by the
+Library and by search.
+
+**Open original** still verifies the exact stored file. **Read snapshot**
+opens the exact saved text for a published bookmark, including a captured
+public caption. **Open link** goes to the original website. Opening the compact
+preview itself makes no additional request. Local typeahead and submitted
+hybrid search keep their existing paths.
+
 ## Verified rollout on 17 November 2026
 
 The update passed 84 frontend, 51 backend and 31 disposable PostgreSQL checks.

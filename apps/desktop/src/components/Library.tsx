@@ -285,8 +285,9 @@ function matches(title: string, filter: Filter) {
 function documentWords(value: string) {
   return value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 }
-function resultExcerpt(text: string, query: string) {
-  const limit = 240;
+const CARD_EXCERPT_LIMIT = 144;
+
+function resultExcerpt(text: string, query = "", limit = 240) {
   const excerpt = text.replace(/\s+/gu, " ").trim();
   const points = Array.from(excerpt);
   if (points.length <= limit) return excerpt;
@@ -319,6 +320,48 @@ function resultExcerpt(text: string, query: string) {
       ? snippet.slice(0, wordEnd)
       : snippet;
   return prefix + visible + suffix;
+}
+
+function photoForVersion(
+  source: LibrarySource | undefined,
+  versionId: string | null | undefined,
+) {
+  return versionId != null && source?.published_version_id === versionId
+    ? source.photo
+    : undefined;
+}
+
+function bookmarkExcerpt(source: LibrarySource) {
+  return source.bookmark?.insights?.summary ||
+    source.bookmark?.social?.caption.trim() || source.preview || source.bookmark?.notes || "";
+}
+
+function CardPreview({
+  photo,
+  onThumbnailLoad,
+  children,
+}: {
+  photo?: LibrarySource["photo"];
+  onThumbnailLoad?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <span className={photo ? "card-preview with-thumbnail" : "card-preview"}>
+      {photo && (
+        <img
+          className="photo-thumbnail"
+          alt=""
+          width="80"
+          height="68"
+          loading={onThumbnailLoad ? "eager" : "lazy"}
+          decoding="async"
+          src={`data:image/jpeg;base64,${photo.thumbnail_base64}`}
+          onLoad={onThumbnailLoad}
+        />
+      )}
+      <span className="card-preview-copy">{children}</span>
+    </span>
+  );
 }
 function resultCitation(hit: SearchWindow) {
   if (hit.photo_description) return "Generated photo description";
@@ -409,7 +452,8 @@ function BookmarkCard({
   onRead?: () => void;
 }) {
   if (!source.bookmark) return null;
-  const { url, notes } = source.bookmark;
+  const { url } = source.bookmark;
+  const excerpt = resultExcerpt(bookmarkExcerpt(source), "", CARD_EXCERPT_LIMIT);
   return (
     <li className="saved-card published">
       <div className="card-meta">
@@ -417,13 +461,13 @@ function BookmarkCard({
         <small title={url}>{bookmarkAddress(url).hostname}</small>
       </div>
       <button className="card-open" disabled={busy} onClick={() => onRead ? onRead() : onOpen(url)}>
-        <h2>{source.title}</h2>
+        <span className="card-title" role="heading" aria-level={2} title={source.title}>{source.title}</span>
         <span className={`inline-progress ${source.published_version_id ? "ready-label" : "pending-label"}`}>
           {processingActively(source) && <span className="loading-ring" aria-hidden="true" />}
           {source.published_version_id ? "Page text searchable"
             : source.job_id ? processingLabel(source) : "Link saved"}
         </span>
-        {notes && <span className="result-excerpt library-card-excerpt">{notes}</span>}
+        {excerpt && <span className="result-excerpt library-card-excerpt">{excerpt}</span>}
       </button>
       <div className="card-actions">
         <button className="quiet-button" disabled={busy} onClick={() => onOpen(url)}>
@@ -982,12 +1026,17 @@ export default function Library() {
       : undefined;
   const previewFile = previewHit ?? previewSource;
   const detailSource = previewTarget ? sourceById.get(previewTarget.sourceId) : undefined;
+  const previewVersion = previewTarget?.versionId;
   const previewBookmark = detailSource?.bookmark;
   const previewPlatform = previewBookmark ? videoPlatform(previewBookmark.url) : null;
-  const previewVersion = previewTarget?.versionId;
-  const bookmarkSummary = detailSource?.published_version_id === previewVersion
-    ? previewBookmark?.insights?.summary : undefined;
-  const previewPhoto = detailSource?.published_version_id === previewVersion ? detailSource?.photo : undefined;
+  const bookmarkVersion = detailSource?.published_version_id === previewVersion ? previewBookmark : undefined;
+  const bookmarkSummary = resultExcerpt(bookmarkVersion?.insights?.summary ?? "");
+  const previewPhoto = photoForVersion(detailSource, previewVersion);
+  const previewExcerpt = previewHit && !previewHit.photo_description
+    ? resultExcerpt(previewHit.text, submitted ?? "")
+    : bookmarkSummary ? ""
+      : resultExcerpt(bookmarkVersion?.social?.caption.trim() || previewSource?.preview ||
+          previewBookmark?.notes || "");
   const photoDescription = previewHit?.photo_description ? previewHit.text : previewPhoto?.description;
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -1456,11 +1505,9 @@ export default function Library() {
                           )
                         }
                       >
-                        <img
-                          className="photo-thumbnail"
-                          alt=""
-                          src={`data:image/jpeg;base64,${source.photo!.thumbnail_base64}`}
-                          onLoad={() => {
+                        <CardPreview
+                          photo={photoForVersion(source, source.published_version_id)}
+                          onThumbnailLoad={() => {
                             const started = photoQueryStarted.current;
                             if (
                               started?.query !== query ||
@@ -1476,8 +1523,9 @@ export default function Library() {
                               { start: started.at },
                             );
                           }}
-                        />
-                        <span className="result-title">{source.title}</span>
+                        >
+                          <span className="result-title">{source.title}</span>
+                        </CardPreview>
                       </button>
                     </li>
                   ))}
@@ -1569,14 +1617,15 @@ export default function Library() {
             >
               {showResults
                 ? results.map((hit) => {
-                    const excerpt = resultExcerpt(hit.text, submitted ?? "");
+                    const excerpt = resultExcerpt(hit.text, submitted ?? "", CARD_EXCERPT_LIMIT);
+                    const source = sourceById.get(hit.source_id);
                     return (
                       <li
                         className="saved-card result-card"
                         key={`${hit.source_id}/${hit.version_id}`}
                       >
                         <div className="card-meta">
-                          <span>{sourceById.get(hit.source_id)?.kind === "bookmark" ? "WEBPAGE" : fileLabel(hit.title)}</span>
+                          <span>{source?.kind === "bookmark" ? "WEBPAGE" : fileLabel(hit.title)}</span>
                         </div>
                         <button
                           className="card-open result-preview-trigger"
@@ -1586,15 +1635,17 @@ export default function Library() {
                             showPreview(hit.source_id, hit.version_id, true)
                           }
                         >
-                          <span className="result-title" title={hit.title}>
-                            {hit.title}
-                          </span>
-                          {excerpt && (
-                            <span className="result-excerpt">{excerpt}</span>
-                          )}
-                          <small className="result-citation">
-                            {resultCitation(hit)}
-                          </small>
+                          <CardPreview photo={photoForVersion(source, hit.version_id)}>
+                            <span className="result-title" title={hit.title}>
+                              {hit.title}
+                            </span>
+                            {excerpt && (
+                              <span className="result-excerpt">{excerpt}</span>
+                            )}
+                            <small className="result-citation">
+                              {resultCitation(hit)}
+                            </small>
+                          </CardPreview>
                         </button>
                         <div className="card-actions">
                           <button
@@ -1636,22 +1687,18 @@ export default function Library() {
                             );
                         }}
                       >
-                        <h2>{source.title}</h2>
-                        <span
-                          className={
-                            `inline-progress ${source.published_version_id
-                              ? "ready-label"
-                              : "pending-label"}`
-                          }
-                        >
-                          {processingActively(source) && <span className="loading-ring" aria-hidden="true" />}
-                          {statusLabel(source)}
-                        </span>
-                        {source.preview && (
-                          <span className="result-excerpt library-card-excerpt">
-                            {source.preview}
+                        <CardPreview photo={photoForVersion(source, source.published_version_id)}>
+                          <span className="card-title" role="heading" aria-level={2} title={source.title}>{source.title}</span>
+                          <span className={`inline-progress ${source.published_version_id ? "ready-label" : "pending-label"}`}>
+                            {processingActively(source) && <span className="loading-ring" aria-hidden="true" />}
+                            {statusLabel(source)}
                           </span>
-                        )}
+                          {(source.preview || source.photo?.description) && (
+                            <span className="result-excerpt library-card-excerpt">
+                              {resultExcerpt(source.preview || source.photo?.description || "", "", CARD_EXCERPT_LIMIT)}
+                            </span>
+                          )}
+                        </CardPreview>
                       </button>
                       {source.error_code && (
                         <p className="card-error">
@@ -1973,6 +2020,9 @@ export default function Library() {
             <img
               className="photo-preview"
               alt={previewFile.title}
+              width="128"
+              height="128"
+              decoding="async"
               src={`data:image/jpeg;base64,${previewPhoto.thumbnail_base64}`}
             />
           )}
@@ -1982,43 +2032,30 @@ export default function Library() {
               <p className="file-preview-excerpt">{photoDescription}</p>
             </>
           )}
+          {previewPlatform && (
+            <p className="item-detail-origin">{bookmarkVersion?.social?.creator || previewPlatform}</p>
+          )}
           {bookmarkSummary && (
             <section className="bookmark-summary" aria-label="Link summary">
               <h3>{previewPlatform ? "Summary of public caption" : "Summary of saved page"}</h3>
               <p className="file-preview-excerpt">{bookmarkSummary}</p>
             </section>
           )}
-          {previewPlatform ? (
-            <>
-              <p className="item-detail-origin">{previewBookmark?.social?.creator || previewPlatform}</p>
-              {previewBookmark?.social?.caption ? (
-                bookmarkSummary ? (
-                  bookmarkSummary !== previewBookmark.social.caption && (
-                    <details className="original-caption">
-                      <summary>Public caption</summary>
-                      <p className="file-preview-excerpt">{previewBookmark.social.caption}</p>
-                    </details>
-                  )
-                ) : <p className="file-preview-excerpt">{previewBookmark.social.caption}</p>
-              ) : !bookmarkSummary && (
-                <p className="file-preview-excerpt">{previewBookmark?.notes || "Open the link to view this video."}</p>
-              )}
-            </>
-          ) : (!bookmarkSummary || previewHit) &&
+          {previewExcerpt && previewExcerpt !== bookmarkSummary &&
             !previewHit?.photo_description && previewPhoto?.has_text !== false && (
             <p className="file-preview-excerpt">
-              {previewHit
-                ? resultExcerpt(previewHit.text, submitted ?? "")
-                : (previewSource?.preview ??
-                  "A short preview isn’t available for this file.")}
+              {previewExcerpt}
             </p>
+          )}
+          {!previewBookmark && !previewPhoto && !photoDescription && !previewExcerpt && (
+            <p className="file-preview-excerpt">A short preview isn’t available for this file.</p>
           )}
           {previewHit && !previewHit.photo_description && (
             <p className="result-citation">{resultCitation(previewHit)}</p>
           )}
-          {previewBookmark?.snapshot && (
+          {bookmarkVersion?.snapshot && (
             <p className="result-citation">
-              Page snapshot saved {new Date(previewBookmark.snapshot.captured_at).toLocaleDateString()}
+              Page snapshot saved {new Date(bookmarkVersion.snapshot.captured_at).toLocaleDateString()}
             </p>
           )}
           <div className="file-preview-actions">
@@ -2047,7 +2084,7 @@ export default function Library() {
                 {openingOriginal && state.busy ? "Opening…" : "Open original"}
               </button>
             )}
-            {previewVersion && !previewBookmark?.social && (previewPhoto
+            {previewVersion && (previewPhoto
               ? previewPhoto.has_text : !previewHit?.photo_description) && (
               <button
                 className={
@@ -2070,7 +2107,7 @@ export default function Library() {
                   );
                 }}
               >
-                Read saved text
+                {previewBookmark ? "Read snapshot" : "Read saved text"}
               </button>
             )}
           </div>
@@ -2090,7 +2127,7 @@ export default function Library() {
                     return false;
                   }
                 }} />
-              {previewBookmark?.social && previewBookmark.notes && (
+              {previewBookmark?.notes && previewExcerpt !== resultExcerpt(previewBookmark.notes) && (
                 <div className="item-detail-note">
                   <h3>Notes</h3>
                   <p>{previewBookmark.notes}</p>

@@ -41,6 +41,9 @@ is historical and must not override this file.
 - The link-summary and tag-autocomplete candidate passed local checks.
   Hosted bookmark summaries still require the additive migration and
   feature flag. See [Link summaries](BOOKMARKS.md#link-summaries-and-reusable-tags).
+- Compact Library previews passed local Windows and frontend checks.
+  The desktop candidate reuses existing list and search data.
+  See [compact previews](FILE_PREVIEWS.md#compact-browsing-candidate).
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing

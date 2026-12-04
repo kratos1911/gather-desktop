@@ -1,3 +1,8 @@
+5 December: use the existing published thumbnails and capped excerpts in
+the Library cards. Match the saved version before drawing a thumbnail for a
+search result. Open originals and full snapshots through their existing
+explicit read actions.
+
 5 December: derive link summaries and suggestions from the saved page text
 or public caption, and return them with the owned snapshot metadata. Use a
 bounded extractive ranker to keep summaries grounded and avoid another model

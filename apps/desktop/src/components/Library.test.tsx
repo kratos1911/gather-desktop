@@ -183,6 +183,41 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a short public caption and reads the saved snapshot only on request", async () => {
+    const caption = "Mix the bass before moving on to the rest of the track. ".repeat(8) +
+      "This last detail belongs only in the saved snapshot.";
+    const snapshot = caption + "\nAudio Studio\n#SoundDesign";
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({
+      items: [{
+        ...source, kind: "bookmark", title: "Audio edit",
+        bookmark: {
+          url: "https://www.instagram.com/reel/Fixture/", notes: "",
+          snapshot: { final_url: "https://www.instagram.com/reel/Fixture/", captured_at: source.created_at },
+          social: { platform: "Instagram", caption, creator: "Audio Studio", tags: ["#SoundDesign"] },
+        },
+      }], next_cursor: null, bookmarks_enabled: true,
+    })).mockResolvedValueOnce(reply([{
+      ...source, title: "Audio edit", version_id: ID, source_sha256: "0".repeat(64),
+      body: snapshot, model_id: "test-model", model_revision: "fixture", dimensions: 512,
+      passages: [{ id: "p1", start: 0, end: snapshot.length }],
+    }]));
+    setup(send);
+    render(<Library />);
+    await login();
+    const excerpt = within(screen.getByRole("list", { name: "Saved files" }))
+      .getByText(/^Mix the bass/);
+    expect(Array.from(excerpt.textContent ?? "").length).toBeLessThanOrEqual(144);
+    fireEvent.click(screen.getByRole("button", { name: "Preview snapshot" }));
+    const detail = within(screen.getByRole("dialog", { name: "Audio edit" }));
+    expect(detail.queryByText(/This last detail/)).toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
+    fireEvent.click(detail.getByRole("button", { name: "Read snapshot" }));
+    expect((await screen.findByLabelText("Saved document text")).textContent).toBe(snapshot);
+    expect(JSON.parse(send.mock.calls[1][1]?.body as string)).toEqual({
+      source_id: ID, version_id: ID,
+    });
+  });
+
   it("shows a version-bound link summary and reuses owned tag labels", async () => {
     let tags: string[] = [];
     const summary = "Orchids grow best with indirect light.";
@@ -355,6 +390,11 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     setup(send);
     render(<Library />);
     await login();
+    const card = within(screen.getByRole("list", { name: "Saved files" }))
+      .getByRole("button", { name: "Preview IMG_0421.jpg" });
+    const thumbnail = card.querySelector("img");
+    expect(thumbnail?.getAttribute("src")).toBe("data:image/jpeg;base64,/9j/AA==");
+    expect(thumbnail?.getAttribute("loading")).toBe("lazy");
     fireEvent.change(screen.getByLabelText("Search your library"), {
       target: { value: "red c" },
     });
@@ -405,7 +445,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     expect(screen.queryByText("Nothing found this time.")).toBeNull();
     expect(send).toHaveBeenCalledTimes(1);
   });
-  it("opens a generated photo description from semantic results without offering an OCR reader", async () => {
+  it.each([ID, OTHER])("keeps search photo previews scoped to version %s", async (hitVersion) => {
     const caption = "Two people sitting in a room.";
     const send = vi.fn<typeof fetch>().mockImplementation(async (input, options) => {
       const route = new URL(String(input)).pathname;
@@ -419,7 +459,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       if (route === "/v1/search-previews") {
         expect(JSON.parse(options?.body as string).photo_descriptions).toBe(true);
         return reply({ version: "search-previews-v1", windows: [{
-          source_id: ID, version_id: ID, source_sha256: "0".repeat(64), title: "pair.jpg",
+          source_id: ID, version_id: hitVersion, source_sha256: "0".repeat(64), title: "pair.jpg",
           text: caption, start: 0, end: caption.length, offset_unit: "unicode_code_point",
           passage_ids: ["photo-description"], seed_rank: 1, similarity: 0.7, photo_description: true,
         }], utf8_bytes: caption.length, omitted_sources: [] });
@@ -432,12 +472,17 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     fireEvent.change(screen.getByLabelText("Search your library"), { target: { value: "friends indoors" } });
     fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
     const resultsList = await screen.findByRole("list", { name: "Search results" });
-    fireEvent.click(within(resultsList).getByRole("button", { name: "Preview pair.jpg" }));
-    const detail = within(screen.getByRole("dialog", { name: "pair.jpg" }));
+    const result = within(resultsList).getByRole("button", { name: "Preview pair.jpg" });
+    expect(Boolean(result.querySelector("img"))).toBe(hitVersion === ID);
+    fireEvent.click(result);
+    const dialog = screen.getByRole("dialog", { name: "pair.jpg" });
+    const detail = within(dialog);
+    expect(Boolean(dialog.querySelector("img"))).toBe(hitVersion === ID);
     expect(detail.getByText(caption)).toBeTruthy();
     expect(detail.getByText("Generated photo description")).toBeTruthy();
     expect(detail.getByRole("button", { name: "Open original" })).toBeTruthy();
     expect(detail.queryByRole("button", { name: "Read saved text" })).toBeNull();
+    expect(send).toHaveBeenCalledTimes(2);
   });
   it.each([false, true])(
     "renders the same Orchard hit with keyword support %s",

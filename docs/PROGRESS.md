@@ -3,6 +3,15 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 5 December 2026 — Compact Library previews
+
+Added published thumbnails to saved and matching-version search cards.
+Shortened card excerpts and put the full bookmark snapshot behind an
+explicit read action. The 115 frontend tests, lint and connected Windows
+build passed. The isolated Windows fixture at 1,280 and 640 pixels confirmed
+an 80 × 68 thumbnail, no overflow, zero preview requests and one full snapshot
+request on open. No hosted changes or calls were needed for verification.
+
 ## 5 December 2026 — Link summaries and reusable tags
 
 Added extractive summaries and ranked tag suggestions from the exact saved
