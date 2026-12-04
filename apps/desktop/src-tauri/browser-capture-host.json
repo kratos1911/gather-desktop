@@ -1,0 +1,7 @@
+{
+  "name": "dev.gather.browser_capture",
+  "description": "Gather for Windows browser capture",
+  "path": "gather-desktop.exe",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://bifjcbcncmegbbaecepkgkmfeiebkbnd/"]
+}

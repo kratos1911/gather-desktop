@@ -120,7 +120,7 @@ const trialPages: typeof pages = {
       },
       {
         title: "Your files and processing",
-        body: "Saving sends the file and filename through Gather’s Google Cloud API in Mumbai to Supabase in Sydney. Extracted text is sent to Gather’s private embedding model in Mumbai. Encrypted query embeddings may be cached for ten minutes in Upstash, Mumbai. The app shows your account’s files and checks current ownership on each operation.",
+        body: "Saving sends the file and filename through Gather’s Google Cloud API in Mumbai to Supabase in Sydney. Gather can generate a short description of an image and store it with the photo. Extracted text and generated descriptions may be sent to Gather’s private embedding model in Mumbai. Encrypted query embeddings may be cached for ten minutes in Upstash, Mumbai. The app shows your account’s files and checks current ownership on each operation.",
       },
       {
         title: "Deletion and local copies",

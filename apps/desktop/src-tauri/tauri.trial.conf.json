@@ -1,7 +1,7 @@
 {
   "productName": "Gather",
   "identifier": "dev.gather.trial",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "app": {
     "security": {
       "capabilities": [
@@ -19,7 +19,16 @@
     }
   },
   "bundle": {
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "resources": {
+      "../../browser-capture/": "browser-capture/",
+      "./browser-capture-host.json": "browser-capture-host.json"
+    },
+    "windows": {
+      "nsis": {
+        "installerHooks": "./browser-capture.nsh"
+      }
+    }
   },
   "plugins": {
     "updater": {

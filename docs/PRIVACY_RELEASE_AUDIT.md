@@ -1,11 +1,11 @@
 # Privacy and release audit
 
-The local photo-description candidate generates text in Gather's existing
+Gather 0.1.9 generates image descriptions in its existing
 worker boundary. It stores the bounded description and optional vector with
 the owned photo version and deletes both with that version. The existing
 Qwen service receives generated text for embedding. The caption model runs
-locally with no additional external recipient. The hosted capture disclosure
-must include generated descriptions if the feature is activated.
+on Gather's API with no additional external recipient. The file picker,
+browser opt-in and hosted download page disclose generated descriptions.
 
 17 November automatic recovery uses the same reviewed file/model processors.
 Temporary processing failures may send the same incomplete passage again in

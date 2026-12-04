@@ -3,6 +3,20 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 4 December 2026 — Gather 0.1.9 live rollout
+
+Applied the photo-description migration and activated Mumbai API revision
+`gather-library-pilot-trial-52b884e6` on the existing resource limits. Matched
+the live update manifest and installer digest to the signed candidate.
+Chrome's real extension worker sent a public JPEG and a test bookmark through
+the native app to the live API. Both reached ready. Gather's Windows search
+returned the photo for a paraphrase and identified the generated description
+as evidence. Both temporary source trees were removed. The database confirmed
+two original sources and the restored two-slot limit on pilot A. The native
+build and 112 frontend tests passed. The combined caption and label image
+used 911 MiB peak in one local 2 GiB fixture. Edge and live text capture were
+not exercised.
+
 ## 4 December 2026 — Browser capture for Windows
 
 Built the Chrome and Edge capture extension and Windows bridge for tabs,

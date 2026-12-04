@@ -166,8 +166,8 @@ the delivery plan, not additional live functionality.
 
 ## Browser capture for Windows
 
-Gather Browser Capture works with a native Gather build that includes the
-bridge. With Gather open and signed in, pin the extension and click its toolbar
+Gather Browser Capture is bundled with Gather 0.1.9 for Windows. With Gather
+open and signed in, pin the extension and click its toolbar
 icon to save the tab. The right-click menu can save the page, selected text
 as a TXT file, or a public HTTPS PNG or JPEG. First use opens the opt-in
 settings. After enabling capture, each save is an explicit browser action.
@@ -177,23 +177,26 @@ check the Library or use its existing retry control before saving again.
 
 ### Local setup
 
-1. Build the connected Windows trial with
-   `scripts/trial-desktop.ps1 -Action native -SupportEmail <existing support email>`.
-   Keep the earlier installed app if you also use it for the live trial.
-2. Run `scripts/register-browser-capture.ps1 -AppPath <full path to the new Gather executable>`.
-   This registers the native host for Chrome and Edge for your Windows user.
-   Use `-Browser Chrome` or `-Browser Edge` to choose just one.
-3. In `chrome://extensions` or `edge://extensions`, enable Developer mode and
-   choose **Load unpacked**. Select `apps/browser-capture`.
-4. Open the newly built Gather and sign in. Keep one signed-in Gather window
+1. Install or update to Gather 0.1.9. The installer registers the Gather host
+   for your Windows user in Chrome and Edge.
+2. In `chrome://extensions` or `edge://extensions`, enable Developer mode and
+   choose **Load unpacked**. Select the `browser-capture` folder inside the
+   Gather installation folder, usually `%LOCALAPPDATA%\Gather\browser-capture`.
+3. Open Gather and sign in. Keep one signed-in Gather window
    open for capture. Open the extension's options and enable browser capture.
 
 Disable capture in the extension's options or remove it from the browser.
-If the executable moves, rerun registration with its new path. The public
-key in the extension manifest supplies a stable unpacked extension ID.
-The host manifest and native executable both check that ID.
+The extension is loaded from the installer files. For a checkout build, use
+`scripts/register-browser-capture.ps1 -AppPath <full executable path>` and
+load `apps/browser-capture` instead. The public key in the extension manifest
+supplies a stable unpacked extension ID checked by the host.
 See [Chrome Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
 for the host registration and message format.
+
+Chrome captured one public JPEG and one public bookmark into the live Library
+through the installed host protocol. Both reached ready. Selected-text
+capture passed the local Windows fixture. Edge and normal-profile installation
+were not part of the live check.
 
 ### Data and limits
 

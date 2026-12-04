@@ -103,6 +103,8 @@ The script verifies the native hash before packaging an isolated NSIS copy.
 `output/public-trial/Gather-Setup.exe` and its digest are bundled in the API
 image. Public trial mode serves the download page at `/` and the exact installer
 at `/download/Gather-Setup.exe`. The normal app API still requires a session.
+Gather 0.1.9 also bundles the unpacked Chrome and Edge capture extension and
+registers the per-user native host. See [browser setup](BOOKMARKS.md#local-setup).
 
 ### Keep me signed in
 

@@ -33,9 +33,11 @@ is historical and must not override this file.
 
 ## Current limitations and next work
 
-- Browser capture is available in a local Windows candidate. The extension
-  requires one-time Chrome or Edge setup. Browser distribution and hosted
-  acceptance remain open. See [browser capture](BOOKMARKS.md#browser-capture-for-windows).
+- Gather 0.1.9 serves generated photo descriptions and bundles browser capture.
+  A real Chrome photo and bookmark save reached ready. Windows semantic search
+  found the photo by its description. Loading the bundled extension is a
+  one-time browser step. Edge and selected-text capture lack hosted evidence.
+  See [browser capture](BOOKMARKS.md#browser-capture-for-windows).
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing
@@ -173,9 +175,8 @@ Gather 0.1.7 adds compact import, item details, custom tags and public video
 metadata. Actual Instagram and YouTube metadata availability is unverified.
 The hosted 0.1.8 photo correction fixes the tested pair-label miss and
 accepts numeric pair queries. Existing published photos retain their labels.
-Generated photo descriptions are implemented locally with a pinned CPU
-model and owner-scoped preview indexing. Hosted enablement and backfill
-remain open. See [Generated descriptions](PHOTO_SEARCH_BENCHMARK.md#generated-descriptions).
+Generated photo descriptions apply to new photo versions. Existing images
+retain their published metadata. See [Generated descriptions](PHOTO_SEARCH_BENCHMARK.md#generated-descriptions).
 Cold/larger-file
 performance, general Office compatibility and clean-Windows/signing QA remain
 separate acceptance. Both pilot B source slots are full; never raise quotas or

@@ -118,6 +118,7 @@ export function TextFileImport({
       />
       <p id="file-upload-note">
         Saving uploads the file to your private cloud library for search.
+        {allowImages && " Gather may generate a short description of an image to help you find it."}
       </p>
       {error && (
         <p role="alert">
