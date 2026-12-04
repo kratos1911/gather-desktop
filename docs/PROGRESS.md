@@ -3,6 +3,15 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 5 December 2026 — Link summaries and reusable tags
+
+Added extractive summaries and ranked tag suggestions from the exact saved
+page text or captured public caption. The detail panel can accept suggestions
+and autocomplete a custom label from the loaded Library. The isolated SQL
+listing checks confirmed owner access, publication gating, unchanged replay
+content and deletion. The 25 backend tests, 113 frontend tests, lint and
+native Windows build passed. No hosted schema or traffic change was made.
+
 ## 4 December 2026 — Gather 0.1.9 live rollout
 
 Applied the photo-description migration and activated Mumbai API revision

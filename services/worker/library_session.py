@@ -18,6 +18,7 @@ from services.worker.model_availability import MODEL_HTTP, status_reply
 from services.worker.document_metadata import checked_original, enrich_published
 from services.worker.ingestion_repository import RepositoryError
 from services.worker.bookmarks import library_bookmark_url, snapshot_text, social_page_metadata
+from services.worker.bookmark_insights import bookmark_insights
 
 
 class LibraryError(Exception):
@@ -34,7 +35,7 @@ class LibrarySession:
     def __init__(self, api, admission_factory, provider, *, query_cache=None, search_prepare=None,
                  hybrid_search=False, admitted_extractions=None, photo_indexer=None,
                  document_typeahead=False, bookmarks_enabled=False, bookmark_indexing=False,
-                 source_tags=False, photo_descriptions=False):
+                 source_tags=False, photo_descriptions=False, bookmark_enrichment=False):
         if not isinstance(api, SessionClient) or not callable(admission_factory):
             raise ValueError('invalid_library_configuration')
         self._api, self._admission, self._provider = api, admission_factory, provider
@@ -45,6 +46,7 @@ class LibrarySession:
         self._bookmarks_enabled = bookmarks_enabled
         self._bookmark_indexing = bookmark_indexing
         self._source_tags = source_tags
+        self._bookmark_enrichment = bookmark_enrichment
         self._photo_descriptions = photo_descriptions
         if (search_prepare is not None and not callable(search_prepare)) or type(hybrid_search) is not bool:
             raise ValueError('invalid_library_configuration')
@@ -188,8 +190,18 @@ class LibrarySession:
             arguments = (source_id, str(uuid5(NAMESPACE_URL, 'gather:bookmark-snapshot:'+source_id)),
                          raw, url, VERSION, MODEL, REVISION, DIMENSIONS)
             repository = self._admission(owner)
-            result = (repository.call('submit_social_snapshot', *arguments, social) if social else
-                      repository.call('submit_bookmark_snapshot', *arguments))
+            insights = None
+            if self._bookmark_enrichment:
+                stored = raw.decode()
+                public_caption = social is not None
+                evidence = social['caption'][:len(stored)] if public_caption else stored
+                insights = bookmark_insights(evidence, public_caption=public_caption)
+            if insights is not None:
+                result = repository.call('submit_enriched_bookmark_snapshot', *arguments, social, insights)
+            elif social:
+                result = repository.call('submit_social_snapshot', *arguments, social)
+            else:
+                result = repository.call('submit_bookmark_snapshot', *arguments)
             if identifier(result['source_id']) != source_id or result['automatic_processing'] is not True:
                 raise ValueError()
             return {'source_id':source_id,'job_id':identifier(result['job_id']),
@@ -276,8 +288,9 @@ class LibrarySession:
                     versions = {item['published_version_id']:item['bookmark'] for item in result['items']
                                 if 'bookmark' in item and item['published_version_id'] is not None}
                     if versions:
-                        snapshots = self._api('POST','/rest/v1/rpc/list_published_bookmark_snapshots',
-                                              {'p_versions':list(versions)})
+                        snapshot_rpc = ('list_published_bookmark_details' if self._bookmark_enrichment
+                                        else 'list_published_bookmark_snapshots')
+                        snapshots = self._api('POST','/rest/v1/rpc/'+snapshot_rpc, {'p_versions':list(versions)})
                         if type(snapshots) is not list or len(snapshots) > len(versions):
                             raise ValueError('invalid_bookmark_snapshots')
                         for row in snapshots:
@@ -286,7 +299,11 @@ class LibrarySession:
                             datetime.strptime(captured_at, '%Y-%m-%dT%H:%M:%S.%fZ')
                             destination['snapshot'] = {'captured_at':captured_at,
                                 'final_url':library_bookmark_url(row['final_url'])}
-                        if self._source_tags:
+                            if self._bookmark_enrichment:
+                                for key in ('social', 'insights'):
+                                    if row.get(key) is not None:
+                                        destination[key] = row[key]
+                        if self._source_tags and not self._bookmark_enrichment:
                             by_version = {item['published_version_id']:item['bookmark']
                                           for item in result['items']
                                           if 'bookmark' in item and item['published_version_id'] is not None}

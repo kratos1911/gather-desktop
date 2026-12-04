@@ -105,6 +105,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-043 | Windows sign-in restoration published in 0.1.4 | Live Windows app relaunch and sign-out passed. Update detection and the live installer signature were verified. Device reboot remains unverified. [Windows sign-in](docs/PUBLIC_TRIAL.md#keep-me-signed-in) |
 | TASK-044 | Compact Library and tags deployed in Gather 0.1.7 | Hosted tag add, fresh listing, and removal verified on the test bookmark. Windows layout and public video metadata fixtures passed locally. Real provider metadata and generated summaries remain open. [Tags](docs/BOOKMARKS.md#tags-and-video-link-details) |
 | TASK-046 | Browser capture distributed in the 0.1.9 installer | Live Chrome sends a public tab and photo to the signed-in Windows Library, both ready. Selected text passed locally. Edge and normal-profile installation remain unverified. [Setup and limits](docs/BOOKMARKS.md#browser-capture-for-windows) |
+| TASK-047 | Link summaries and reusable tags verified locally | Extractive page and caption summaries, clickable suggestions, and autocomplete for owned tags. Snapshot SQL ownership and frontend checks passed. Hosted activation and live verification remain open. [Contract](docs/BOOKMARKS.md#link-summaries-and-reusable-tags) |
 
 ## Latest verification
 

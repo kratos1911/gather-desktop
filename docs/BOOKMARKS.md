@@ -140,6 +140,30 @@ pages can still be saved as links with notes and custom tags. This version
 does not play, download or transcribe video, and does not generate new
 caption summaries.
 
+## Link summaries and reusable tags
+
+The local enrichment candidate selects up to two sentences from the saved
+page text or the captured public caption. It ranks sentences using recurring
+terms and suggests up to five tags from that same text. For a caption without
+sentence punctuation it can use a short excerpt. The panel gives the source
+of the summary and keeps the captured caption or saved page available.
+Summarization uses the existing API and makes no additional model call.
+
+Suggestions become searchable custom tags after the owner adds them.
+The tag field autocompletes matching custom labels from the currently
+loaded Library. It also supports typing a new label and removing a saved
+one. Choosing a suggestion uses the same owned tag operation.
+
+The summary belongs to the exact bookmark snapshot. It is returned only for
+a published, nondeleted source owned by the signed-in account. Private notes,
+creator names and inaccessible pages do not enter the summary. Previewing
+a saved link makes no new page request. Older bookmarks display their
+existing metadata until they have an enriched snapshot.
+
+Hosted enablement requires migration `202612050001_bookmark_insights.sql`,
+`GATHER_BOOKMARK_INSIGHTS=1`, existing bookmark indexing and source tags.
+The current live deployment does not enable this flag.
+
 ## Delivery tasks
 
 TASK-016: synthetic URL/HTML processing contract; test metadata/article extraction,

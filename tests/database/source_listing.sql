@@ -89,17 +89,32 @@ select pg_temp.assert_true((select count(*)=1 and bool_and(notes='Private notes'
 select pg_temp.expect_error($q$select gather_private.submit_bookmark_snapshot(
   gen_random_uuid(),gen_random_uuid(),convert_to('owned text','UTF8'),'https://example.invalid/',
   'fixture','synthetic','v1',256)$q$,'42501','client cannot bypass snapshot admission');
+select pg_temp.expect_error($q$select gather_private.submit_enriched_bookmark_snapshot(
+  gen_random_uuid(),gen_random_uuid(),convert_to('owned text','UTF8'),'https://example.invalid/',
+  'fixture','synthetic','v1',256,null,'{"summary":"Owned text","suggested_tags":[]}')
+  $q$,'42501','client cannot directly write bookmark enrichment');
 reset role;
 set local role gather_ingestion_coordinator;
-select gather_private.submit_bookmark_snapshot(:'bookmark_id','40000000-0000-0000-0000-000000000002',
+select gather_private.submit_enriched_bookmark_snapshot(:'bookmark_id','40000000-0000-0000-0000-000000000002',
   convert_to('The orchid reserves a quiet shelf','UTF8'),'https://example.invalid/page',
-  'fixture','synthetic','v1',256) as receipt \gset snap_
+  'fixture','synthetic','v1',256,null,
+  '{"summary":"The orchid reserves a quiet shelf","suggested_tags":["orchid"]}') as receipt \gset snap_
 select (:'snap_receipt'::jsonb)->>'job_id' as job,( :'snap_receipt'::jsonb)->>'version_id' as version \gset snap_
 select pg_temp.assert_true(gather_private.submit_bookmark_snapshot(
   :'bookmark_id','40000000-0000-0000-0000-000000000002',
   convert_to('new copy after network retry','UTF8'),'https://example.invalid/page',
   'fixture','synthetic','v1',256)=:'snap_receipt'::jsonb,
   'snapshot retry retains the same immutable version');
+select pg_temp.assert_true(gather_private.submit_enriched_bookmark_snapshot(
+  :'bookmark_id','40000000-0000-0000-0000-000000000002',
+  convert_to('Alternate content after retry','UTF8'),'https://example.invalid/page',
+  'fixture','synthetic','v1',256,null,
+  '{"summary":"Alternate content after retry","suggested_tags":["different"]}')=:'snap_receipt'::jsonb,
+  'enrichment retry preserves the original version');
+reset role;
+set local role authenticated;
+select pg_temp.assert_true((select count(*)=0 from public.list_published_bookmark_details(array[:'snap_version'::uuid])),
+  'bookmark enrichment remains private until publication');
 reset role;
 select j->>'lease_token' as token from (select gather_private.claim_target_text_job(:'snap_job') j) q \gset snap_
 select gather_private.stage_text(:'snap_job',:'snap_token',
@@ -112,6 +127,10 @@ set local role authenticated;
 select pg_temp.assert_true((select final_url='https://example.invalid/page'
   from public.list_published_bookmark_snapshots(array[:'snap_version'::uuid])),
   'owner can read published page provenance');
+select pg_temp.assert_true((select insights->>'summary'='The orchid reserves a quiet shelf'
+  and insights->'suggested_tags'='["orchid"]'::jsonb
+  from public.list_published_bookmark_details(array[:'snap_version'::uuid])),
+  'owner reads only the original version-bound summary and tags');
 select pg_temp.assert_true(
   public.change_library_tag(:'bookmark_id','Audio Notes',true) = '{"tags":["Audio Notes"]}'::jsonb,
   'owner can add a saved tag');
@@ -131,6 +150,8 @@ select pg_temp.assert_true((select count(*)=0 from public.list_library_tags(arra
   'another owner cannot list known tags');
 select pg_temp.assert_true((select count(*)=0 from public.list_published_bookmark_snapshots(array[:'snap_version'::uuid])),
   'another owner cannot read published page provenance');
+select pg_temp.assert_true((select count(*)=0 from public.list_published_bookmark_details(array[:'snap_version'::uuid])),
+  'another owner cannot read known bookmark enrichment');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select pg_temp.assert_true(
   public.change_library_tag(:'bookmark_id','audio notes',false) = '{"tags":[]}'::jsonb,
@@ -138,6 +159,8 @@ select pg_temp.assert_true(
 select pg_temp.assert_true(public.request_source_deletion(:'bookmark_id'),'owner can hide the bookmark');
 select pg_temp.assert_true((select count(*)=0 from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),
   'tombstoned bookmark metadata is hidden');
+select pg_temp.assert_true((select count(*)=0 from public.list_published_bookmark_details(array[:'snap_version'::uuid])),
+  'deleted bookmark enrichment is hidden immediately');
 select pg_temp.assert_true(public.complete_source_cleanup(:'bookmark_id'),'owner completes bookmark cleanup');
 select pg_temp.assert_true(
   public.save_library_bookmark('40000000-0000-0000-0000-000000000001','Fixture',

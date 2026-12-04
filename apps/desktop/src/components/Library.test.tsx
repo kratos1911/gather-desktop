@@ -183,6 +183,52 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a version-bound link summary and reuses owned tag labels", async () => {
+    let tags: string[] = [];
+    const summary = "Orchids grow best with indirect light.";
+    const send = vi.fn<typeof fetch>().mockImplementation(async (input, options) => {
+      const route = new URL(String(input)).pathname;
+      if (route === "/v1/list") return reply({
+        items: [{
+          ...source, title: "Orchid care", kind: "bookmark", tags,
+          bookmark: {
+            url: "https://example.org/orchids", notes: "",
+            snapshot: { final_url: "https://example.org/orchids", captured_at: source.created_at },
+            insights: { summary, suggested_tags: ["orchids", "lighting"] },
+          },
+        }, {
+          ...source, source_id: OTHER, published_version_id: OTHER,
+          processing_version_id: OTHER, job_id: OTHER, tags: ["Plant Care", "Orchids"],
+        }],
+        next_cursor: null, bookmarks_enabled: true, source_tags_enabled: true,
+      });
+      if (route === "/v1/tag") {
+        const change = JSON.parse(options?.body as string);
+        expect(change).toMatchObject({ source_id: ID, add: true });
+        tags = [...tags, change.label];
+        return reply({ tags });
+      }
+      throw new Error("Unexpected network request");
+    });
+    setup(send);
+    render(<Library />);
+    await login();
+    fireEvent.click(screen.getByRole("button", { name: "Preview snapshot" }));
+    const detail = within(screen.getByRole("dialog", { name: "Orchid care" }));
+    expect(detail.getByRole("heading", { name: "Summary of saved page" })).toBeTruthy();
+    expect(detail.getByText(summary)).toBeTruthy();
+    expect(send).toHaveBeenCalledTimes(1);
+    fireEvent.click(detail.getByRole("button", { name: "Add suggested tag orchids" }));
+    await detail.findByRole("button", { name: "Remove tag Orchids" });
+    const input = detail.getByLabelText("Add a tag");
+    fireEvent.change(input, { target: { value: "pla" } });
+    expect((input as HTMLInputElement).list?.options[0]?.value).toBe("Plant Care");
+    fireEvent.change(input, { target: { value: "plant care" } });
+    fireEvent.click(detail.getByRole("button", { name: "Add" }));
+    await detail.findByRole("button", { name: "Remove tag Plant Care" });
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
   it("saves, finds, opens and deletes a link without a model request", async () => {
     const url = "https://example.org/guide?chapter=2";
     const link = {

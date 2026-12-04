@@ -30,6 +30,7 @@ FUNCTIONS = {
     'stage_photo_description_embedding': 3,
     'submit_bookmark_snapshot': 8,
     'submit_social_snapshot': 9,
+    'submit_enriched_bookmark_snapshot': 10,
     'trial_query_usage': 1, 'charge_trial_document': 2,
     'authorize_trial_job': 2, 'pause_trial_job': 3,
 }

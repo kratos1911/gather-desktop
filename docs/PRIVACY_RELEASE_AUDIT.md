@@ -7,6 +7,11 @@ Qwen service receives generated text for embedding. The caption model runs
 on Gather's API with no additional external recipient. The file picker,
 browser opt-in and hosted download page disclose generated descriptions.
 
+The local bookmark enrichment candidate selects text from the versioned
+snapshot and stores the summary and candidate tags with that snapshot. It adds
+no external recipient and uses existing publication and deletion boundaries.
+Tag autocomplete uses only the current account's loaded Library.
+
 17 November automatic recovery uses the same reviewed file/model processors.
 Temporary processing failures may send the same incomplete passage again in
 a new job attempt. The pilot retains three attempts and existing model capacity.

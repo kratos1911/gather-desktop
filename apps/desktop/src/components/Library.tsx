@@ -985,6 +985,8 @@ export default function Library() {
   const previewBookmark = detailSource?.bookmark;
   const previewPlatform = previewBookmark ? videoPlatform(previewBookmark.url) : null;
   const previewVersion = previewTarget?.versionId;
+  const bookmarkSummary = detailSource?.published_version_id === previewVersion
+    ? previewBookmark?.insights?.summary : undefined;
   const previewPhoto = detailSource?.published_version_id === previewVersion ? detailSource?.photo : undefined;
   const photoDescription = previewHit?.photo_description ? previewHit.text : previewPhoto?.description;
   useEffect(() => {
@@ -1980,16 +1982,30 @@ export default function Library() {
               <p className="file-preview-excerpt">{photoDescription}</p>
             </>
           )}
+          {bookmarkSummary && (
+            <section className="bookmark-summary" aria-label="Link summary">
+              <h3>{previewPlatform ? "Summary of public caption" : "Summary of saved page"}</h3>
+              <p className="file-preview-excerpt">{bookmarkSummary}</p>
+            </section>
+          )}
           {previewPlatform ? (
             <>
               <p className="item-detail-origin">{previewBookmark?.social?.creator || previewPlatform}</p>
               {previewBookmark?.social?.caption ? (
-                <p className="file-preview-excerpt">{previewBookmark.social.caption}</p>
-              ) : (
+                bookmarkSummary ? (
+                  bookmarkSummary !== previewBookmark.social.caption && (
+                    <details className="original-caption">
+                      <summary>Public caption</summary>
+                      <p className="file-preview-excerpt">{previewBookmark.social.caption}</p>
+                    </details>
+                  )
+                ) : <p className="file-preview-excerpt">{previewBookmark.social.caption}</p>
+              ) : !bookmarkSummary && (
                 <p className="file-preview-excerpt">{previewBookmark?.notes || "Open the link to view this video."}</p>
               )}
             </>
-          ) : !previewHit?.photo_description && previewPhoto?.has_text !== false && (
+          ) : (!bookmarkSummary || previewHit) &&
+            !previewHit?.photo_description && previewPhoto?.has_text !== false && (
             <p className="file-preview-excerpt">
               {previewHit
                 ? resultExcerpt(previewHit.text, submitted ?? "")
@@ -2062,6 +2078,7 @@ export default function Library() {
           {detailSource && state.sourceTagsEnabled && (
             <aside className="item-detail-sidebar">
               <SourceTags key={detailSource.source_id} source={detailSource} busy={state.busy}
+                libraryTags={state.sources.flatMap((source) => source.tags ?? [])}
                 onChange={async (label, add) => {
                   const started = epoch.current;
                   setLocalError(null);

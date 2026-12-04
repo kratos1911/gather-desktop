@@ -255,7 +255,7 @@ function array(value: unknown, max: number): unknown[] {
 
 function tagLabels(value: unknown, max = 16): string[] {
   return array(value, max).map(text).map((label) => {
-    if (!label.trim() || Array.from(label).length > 48 || /[\x00-\x1f\x7f-\x9f]/.test(label))
+    if (!label.trim() || Array.from(label).length > 48 || /\p{Cc}/u.test(label))
       throw new LibraryClientError("invalid_response");
     return label;
   });
@@ -750,6 +750,17 @@ export class LibraryClient {
             throw new LibraryClientError("invalid_response");
           }
           source.bookmark.snapshot = { final_url: finalUrl, captured_at: captured };
+        }
+        if (bookmark.insights !== undefined) {
+          const insights = record(bookmark.insights);
+          const summary = text(insights.summary);
+          if (!source.bookmark.snapshot || !summary.trim() ||
+              Array.from(summary).length > 440 || /\p{Cc}/u.test(summary))
+            throw new LibraryClientError("invalid_response");
+          source.bookmark.insights = {
+            summary,
+            suggested_tags: tagLabels(insights.suggested_tags, 5),
+          };
         }
       }
       if (value.photo !== undefined) {

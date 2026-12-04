@@ -38,6 +38,9 @@ is historical and must not override this file.
   found the photo by its description. Loading the bundled extension is a
   one-time browser step. Edge and selected-text capture lack hosted evidence.
   See [browser capture](BOOKMARKS.md#browser-capture-for-windows).
+- The link-summary and tag-autocomplete candidate passed local checks.
+  Hosted bookmark summaries still require the additive migration and
+  feature flag. See [Link summaries](BOOKMARKS.md#link-summaries-and-reusable-tags).
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing

@@ -669,10 +669,13 @@
   border-left: 1px solid var(--lib-line);
 }
 .item-detail-origin,
+.original-caption summary,
+.tag-suggestions > p,
 .source-tags small {
   color: var(--lib-muted);
   font-size: 13px;
 }
+.bookmark-summary h3,
 .source-tags h3,
 .item-detail-note h3 {
   margin: 0 0 12px;
@@ -706,6 +709,23 @@
 }
 .source-tag-saved {
   color: var(--lib-sage);
+}
+.tag-suggestions > p {
+  margin: 12px 0 6px;
+}
+.source-tag-suggestion {
+  border: 1px solid var(--lib-line);
+  font-family: inherit;
+  min-height: 26px;
+  cursor: pointer;
+}
+.source-tag-suggestion:hover:not(:disabled) {
+  color: var(--lib-ink);
+  border-color: var(--lib-muted);
+}
+.original-caption summary {
+  width: fit-content;
+  cursor: pointer;
 }
 .source-tag button {
   border: 0;

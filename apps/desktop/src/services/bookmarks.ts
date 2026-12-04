@@ -5,6 +5,7 @@ export type Bookmark = {
   notes: string;
   snapshot?: { final_url: string; captured_at: string };
   social?: { platform: "Instagram" | "YouTube"; caption: string; creator: string; tags: string[] };
+  insights?: { summary: string; suggested_tags: string[] };
 };
 
 export function videoPlatform(value: string): "Instagram" | "YouTube" | null {

@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
+from services.worker.bookmark_insights import bookmark_insights
 from services.worker.library_session import LibrarySession, LibraryError
 from services.worker.search import SearchError
 from services.worker.service_clients import SessionClient
@@ -10,6 +11,17 @@ SOURCE = '00000000-0000-0000-0000-000000000002'
 
 
 class LibraryTests(unittest.TestCase):
+    def test_article_summary_keeps_complete_saved_sentences_in_order(self):
+        first = 'Orchid lighting should be indirect during the summer months.'
+        second = 'For orchids, artificial lighting also works during winter.'
+        result = bookmark_insights(
+            first + '\n' + second + '\nTruncated unrelated passage here',
+            public_caption=False,
+        )
+        self.assertEqual(result['summary'], first + ' ' + second)
+        self.assertIn('lighting', result['suggested_tags'])
+        self.assertIsNone(bookmark_insights('Log in', public_caption=True))
+
     def setUp(self):
         self.api = Mock(spec=SessionClient, return_value={'id':OWNER})
         self.factory, self.provider = Mock(), Mock()
@@ -87,6 +99,46 @@ class LibraryTests(unittest.TestCase):
         item, = result['items']
         self.assertNotIn('document_terms', item)
         self.assertEqual(item['bookmark']['terms'], ['orchid'])
+
+    def test_bookmark_enrichment_uses_only_the_stored_caption_and_no_inference(self):
+        session = LibrarySession(self.api, self.factory, self.provider, bookmarks_enabled=True,
+                                 bookmark_indexing=True, source_tags=True, bookmark_enrichment=True)
+        url = 'https://www.instagram.com/reel/Fixture/'
+        article = (b'<head><meta property="og:description" content="Balance treble for a clear audio mix. '
+                   b'Lower the treble during the final transition. #SoundDesign">'
+                   b'<meta name="author" content="Studio Example"></head>'
+                   b'<article>Subscribe to see the hidden video.</article>')
+        self.api.side_effect = [{'id':OWNER}, [{'source_id':SOURCE,'url':url,'notes':'Private orchard'}]]
+        self.provider.count_tokens.side_effect = len
+        self.factory.return_value.call.return_value = dict(
+            source_id=SOURCE,job_id=SOURCE,version_id=OWNER,automatic_processing=True)
+        session.bookmark_index(SOURCE, url, 'text/html', article)
+        operation, *args = self.factory.return_value.call.call_args.args
+        self.assertEqual(operation, 'submit_enriched_bookmark_snapshot')
+        self.assertIn('treble', args[-1]['suggested_tags'])
+        self.assertIn('Balance treble', args[-1]['summary'])
+        for unrelated in ('Studio Example', 'Subscribe', '#SoundDesign', 'Private orchard'):
+            self.assertNotIn(unrelated, args[-1]['summary'])
+        self.provider.infer.assert_not_called()
+
+    def test_enriched_list_uses_one_version_scoped_snapshot_lookup(self):
+        session = LibrarySession(self.api, self.factory, self.provider, bookmarks_enabled=True,
+                                 bookmark_indexing=True, source_tags=True, bookmark_enrichment=True)
+        url = 'https://example.org/public'
+        timestamp = '2026-12-05T00:00:00.000000Z'
+        row = dict(source_id=SOURCE,title='Test bookmark',kind='bookmark',created_at=timestamp,
+                   published_version_id=OWNER,processing_version_id=OWNER,job_id=SOURCE,
+                   state='ready',attempts=1,error_code=None)
+        insights = {'summary':'Orchids grow best with indirect light.', 'suggested_tags':['orchids']}
+        self.api.side_effect = [
+            {'id':OWNER}, [row], [], [{'source_id':SOURCE,'url':url,'notes':''}],
+            [{'version_id':OWNER,'final_url':url,'captured_at':timestamp,'social':None,'insights':insights}],
+        ]
+        bookmark = session.list_sources()['items'][0]['bookmark']
+        self.assertEqual(bookmark['insights'], insights)
+        self.assertNotIn('social', bookmark)
+        self.api.assert_called_with('POST', '/rest/v1/rpc/list_published_bookmark_details',
+                                    {'p_versions':[OWNER]})
 
     def test_search_preserves_only_allowlisted_dependency_diagnostic(self):
         for code in ('session_unavailable','model_unavailable','library_unavailable','search_failed'):

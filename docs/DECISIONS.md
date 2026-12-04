@@ -1,3 +1,8 @@
+5 December: derive link summaries and suggestions from the saved page text
+or public caption, and return them with the owned snapshot metadata. Use a
+bounded extractive ranker to keep summaries grounded and avoid another model
+request. Treat suggestions as optional until the owner adds them.
+
 4 December: connect explicit browser captures through Windows Native Messaging.
 The active Library keeps credentials and handles owned admission. A confirmed
 bookmark save can be acknowledged before public-page extraction starts.
