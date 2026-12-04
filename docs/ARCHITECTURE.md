@@ -105,6 +105,9 @@ with private upright-image region metadata and separate original/text hashes.
 The existing disposable parser decodes pixels and invokes the fixed Tesseract C
 API; recognized text enters the existing Qwen text space. Only explicit owned
 exact-version opening retrieves original image bytes. See [OCR contract](IMAGE_OCR.md).
+The local photo-description candidate stores generated captions and optional
+vectors separately from OCR passages. It can add owned caption evidence to
+compact search when the caption capability is negotiated.
 Bookmarks use the same owned source lifecycle. Optional Windows capture
 fetches a bounded public HTTPS response from the user's device. The API
 extracts UTF-8 text and queues an immutable snapshot in existing ingestion,

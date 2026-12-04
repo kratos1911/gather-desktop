@@ -18,6 +18,7 @@ from services.worker.service_transport import (
 SEARCH_PATHS = frozenset('/rest/v1/rpc/'+name for name in (
     'enroll_public_trial',
     'list_library_sources', 'search_published_previews', 'search_published_text',
+    'search_published_previews_with_photo_descriptions',
     'search_published_keywords', 'open_published_text', 'read_published_pdf',
     'read_published_docx', 'read_published_image',
 )) | {'/auth/v1/user'}

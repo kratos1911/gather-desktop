@@ -5,6 +5,7 @@ retry/backoff and publication correctness remain in existing PostgreSQL function
 """
 import base64
 import json
+import math
 import threading
 import time
 from collections import OrderedDict
@@ -22,6 +23,7 @@ from services.worker.docx_processing import (MEDIA as DOCX_MEDIA, PARSER_VERSION
     DOCXError, extract_docx, validate_document as validate_docx)
 from services.worker.image_processing import (MEDIA as IMAGE_MEDIA, PARSER_VERSION as IMAGE_PARSER,
     ImageError, extract_image, validate_document as validate_image)
+from services.worker.photo_caption import CaptionUnavailable
 
 MAX_JOB_REQUESTS = 16  # Preserve the embedding client's default request budget.
 MAX_JOB_TOKENS = MAX_JOB_REQUESTS * MAX_TOKENS
@@ -187,7 +189,46 @@ class Lease:
             self.thread.join(wait)  # Includes the explicitly selected repository bound.
 
 
-def run_once(repository, provider, *, cancel=None, timing=None, admitted_extractions=None, photo_indexer=None):
+def index_photo_description(repository, provider, captioner, raw, args, lease, stage, token_budget):
+    stage('describe_photo')
+    saved = repository.call('read_photo_description', *args)
+    if saved is None:
+        try:
+            description = captioner.describe(raw, cancel=lease.cancelled)
+        except (CaptionUnavailable, ImageError):
+            description = None
+        lease.check()
+        saved = repository.call('stage_photo_description', *args, description)
+    description = saved['description']
+    if not description or saved['embedded'] or token_budget <= 0:
+        return
+
+    def send(body):
+        lease.check()
+        result = provider.infer({'role':'document','texts':body['input']}, cancel=lease.cancelled)
+        lease.check()
+        if (not isinstance(result, dict) or
+            (result.get('model'),result.get('revision'),result.get('dimensions')) != (MODEL,REVISION,DIMENSIONS)):
+            raise EmbeddingError('invalid_description_model')
+        return result
+
+    stage('embed_photo_description')
+    try:
+        budget = min(token_budget, MAX_TOKENS)
+        result = embed_texts([description], model=MODEL, limits=Limits(DIMENSIONS,budget,budget,1,1),
+                            count_tokens=provider.count_tokens, send=send)
+    except (EmbeddingError, InferenceError):
+        # The caption still supports keyword search if its optional embedding fails.
+        lease.check()
+        return
+    lease.check()
+    vector = result['vectors'][0]
+    if abs(math.hypot(*vector)-1)<=.001:
+        repository.call('stage_photo_description_embedding', *args, vector)
+
+
+def run_once(repository, provider, *, cancel=None, timing=None, admitted_extractions=None, photo_indexer=None,
+             photo_captioner=None):
     """Provider supplies count_tokens(text), infer(request, cancel=event).
 
     The tokenizer must match the pinned Qwen revision. An already-started Runtime
@@ -239,6 +280,9 @@ def run_once(repository, provider, *, cancel=None, timing=None, admitted_extract
                 lease.check()
                 repository.call('stage_photo_visual', *args, metadata, document is None)
                 if document is None:
+                    if photo_captioner is not None:
+                        index_photo_description(repository, provider, photo_captioner, raw, args,
+                                                lease, stage, MAX_TOKENS)
                     with lease.lock:
                         lease.check()
                         stage('publish')
@@ -303,6 +347,9 @@ def run_once(repository, provider, *, cancel=None, timing=None, admitted_extract
                 stage('stage_vectors')
                 repository.call('stage_vectors', *args, MODEL, REVISION, DIMENSIONS,
                                 [{'id':chunk['id'],'vector':result['vectors'][0]}])
+            if visual and photo_captioner is not None:
+                budget = MAX_JOB_TOKENS - sum(c['tokens'] for c in chunks) if len(chunks) < MAX_JOB_REQUESTS else 0
+                index_photo_description(repository, provider, photo_captioner, raw, args, lease, stage, budget)
             # Prevent heartbeat racing a successful ready transition.
             with lease.lock:
                 lease.check()

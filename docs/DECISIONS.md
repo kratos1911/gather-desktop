@@ -1,3 +1,5 @@
+4 December: generate one bounded description per new photo version with the self-hosted quantized ViT-GPT2 model. Keep generated evidence and its optional vector beside the photo data so OCR citation offsets are preserved. The existing search routes and quotas still apply. Gate the expanded preview RPC by capability.
+
 2 December: calibrate the existing pair label separately. Its raw scores
 are lower than object scores. Require a clear lead over the visual
 vocabulary, and normalize explicit pair queries to the generic label.

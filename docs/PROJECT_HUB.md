@@ -21,7 +21,7 @@ reload the full conversation or historical snapshots for routine coding.
 - [[docs/PDF_IMPORT]]: bounded native-text PDF parsing, page provenance and private pilot evidence
 - [[docs/DOCX_IMPORT]]: bounded DOCX body text/paragraph provenance and verified private hosted/native flow
 - [[docs/IMAGE_OCR]]: bounded PNG/JPEG English OCR, image/text-region provenance and private rollout evidence
-- [[docs/PHOTO_SEARCH_BENCHMARK]]: photo labels, typeahead, worker limits and rollout evidence
+- [[docs/PHOTO_SEARCH_BENCHMARK]]: photo labels, generated descriptions, typeahead and worker limits
 - [[docs/PROCESSING_RECOVERY]]: authoritative recovery controls, bounded startup and measured latency limits
 - [[docs/PROCESSING_SPEED]]: stage profiling, bounded worker reuse and controlled latency evidence
 - [[docs/WINDOWS_INSTALL_QA]]: verified current-PC installer lifecycle; clean-machine acceptance pending

@@ -36,11 +36,12 @@ PILOT_USERS = frozenset(('8b8de9a3-6600-465d-9ae6-8a0f2271c1dc',
 
 
 class PilotSession(LibrarySession):
-    def __init__(self, *args, text_files=False, dispatcher=None,pdf_files=False,docx_files=False,image_files=False,cancel=None,query_cache=None,search_prepare=None,hybrid_search=False,record_search=None,public_trial=False,admitted_extractions=None,photo_indexer=None,document_typeahead=False,bookmarks_enabled=False,bookmark_indexing=False,source_tags=False):
+    def __init__(self, *args, text_files=False, dispatcher=None,pdf_files=False,docx_files=False,image_files=False,cancel=None,query_cache=None,search_prepare=None,hybrid_search=False,record_search=None,public_trial=False,admitted_extractions=None,photo_indexer=None,document_typeahead=False,bookmarks_enabled=False,bookmark_indexing=False,source_tags=False,photo_descriptions=False):
         super().__init__(*args,query_cache=query_cache,search_prepare=search_prepare,hybrid_search=hybrid_search,
                          admitted_extractions=admitted_extractions, photo_indexer=photo_indexer,
                          document_typeahead=document_typeahead, bookmarks_enabled=bookmarks_enabled,
-                         bookmark_indexing=bookmark_indexing,source_tags=source_tags)
+                         bookmark_indexing=bookmark_indexing,source_tags=source_tags,
+                         photo_descriptions=photo_descriptions)
         self.text_files = text_files
         self.dispatcher = dispatcher
         self.pdf_files=pdf_files
@@ -146,14 +147,15 @@ class PilotSession(LibrarySession):
             raise LibraryError('model_budget_exhausted')
         return document
 
-    def search_keywords(self, query, *, limit=20):
+    def search_keywords(self, query, *, limit=20, photo_descriptions=False):
         with self._api.search_authentication():
             if not self.text_files and query != QUERY:
                 self._owner()
                 raise LibraryError('pilot_fixture_only')
-            return super().search_keywords(query, limit=limit)
+            options = {'photo_descriptions':True} if photo_descriptions else {}
+            return super().search_keywords(query, limit=limit, **options)
 
-    def search(self, query, *, limit=20, cancel=None, compact=False):
+    def search(self, query, *, limit=20, cancel=None, compact=False, photo_descriptions=False):
         timing = SearchTiming() if self.record_search is not None else None
         succeeded = False
         try:
@@ -161,7 +163,8 @@ class PilotSession(LibrarySession):
                 timed(timing, 'auth', self._owner)  # Verify the private-user allowlist.
                 if not self.text_files and query != QUERY:
                     raise LibraryError('pilot_fixture_only')
-                result = super().search(query,limit=limit,cancel=cancel,compact=compact,timing=timing)
+                options = {'photo_descriptions':True} if photo_descriptions else {}
+                result = super().search(query,limit=limit,cancel=cancel,compact=compact,timing=timing,**options)
             succeeded = True
             return result
         finally:
@@ -254,12 +257,14 @@ def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,
                   reuse_worker=False,early_prepare=False,record_timings=False,docx_files=False,image_files=False,
                   query_cache=None,search_previews=False,reuse_search_http=False,record_search=None,file_previews=False,
                   auto_retry=False,public_trial=False,photo_indexer=None,document_typeahead=False,
-                  bookmarks_enabled=False,bookmark_indexing=False,source_tags=False):
+                  bookmarks_enabled=False,bookmark_indexing=False,source_tags=False,photo_captioner=None):
     """Shared trusted composition for operator and explicit managed-cloud startup."""
     if public_trial and (not isinstance(provider,TrialModel) or not automatic or not auto_retry or not file_previews):
         raise ValueError('public_trial_requires_complete_metered_pipeline')
     if photo_indexer is not None and not (automatic and image_files and file_previews):
         raise ValueError('photo_search_requires_image_worker_and_originals')
+    if photo_captioner is not None and not (photo_indexer is not None and search_previews and public_trial):
+        raise ValueError('photo_descriptions_require_metered_photo_search')
     if bookmark_indexing and not (bookmarks_enabled and automatic and auto_retry and public_trial):
         raise ValueError('bookmark_indexing_requires_metered_bookmarks')
     dispatcher=None
@@ -272,7 +277,8 @@ def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,
             return WorkerRun(worker,
                 StartupProvider(model,lambda cancel:wait_for_automatic_startup(identity,cancel=cancel),
                                 background=early_prepare),record_timings=record_timings,
-                admitted_extractions=admitted_extractions, photo_indexer=photo_indexer)
+                admitted_extractions=admitted_extractions, photo_indexer=photo_indexer,
+                photo_captioner=photo_captioner)
         def local_record(job,result):
             target=ROOT/'output/operator-pilot'/('automatic-'+uuid4().hex+'.json')
             target.parent.mkdir(parents=True,exist_ok=True)
@@ -295,7 +301,8 @@ def compose_pilot(config,worker_config,provider,identity,key,*,text_files=False,
             hybrid_search=True,record_search=record_search,public_trial=public_trial,
             admitted_extractions=admitted_extractions, photo_indexer=photo_indexer,
             document_typeahead=document_typeahead,bookmarks_enabled=bookmarks_enabled,
-            bookmark_indexing=bookmark_indexing,source_tags=source_tags)
+            bookmark_indexing=bookmark_indexing,source_tags=source_tags,
+            photo_descriptions=photo_captioner is not None)
     return LibraryAPI(session,dispatcher=dispatcher,search_previews=search_previews,file_previews=file_previews,public_trial=public_trial)
 
 

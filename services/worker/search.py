@@ -65,6 +65,10 @@ def _validate_rows(rows, limit, *, ordered):
 def _preview_location(row):
     media = row['media_type']
     numbers = row['locations']
+    if media == 'photo-description':
+        if numbers != [] or row['start_offset'] != 0 or row['passage_id'] != 'photo-description':
+            raise ValueError('invalid_photo_description_preview')
+        return {'photo_description':True}
     if media in ('text/plain', 'text/markdown'):
         if numbers != []:
             raise ValueError('unexpected_preview_locations')
@@ -120,20 +124,25 @@ def _preview_response(batch, limit, query):
             'utf8_bytes': sum(len(item['text'].encode('utf-8')) for item in windows)}
 
 
-def keyword_previews(query, limit, api):
+def keyword_previews(query, limit, api, *, photo_descriptions=False):
     if type(query) is not str or not query.strip() or len(query.encode('utf-8')) > 8192:
         raise ValueError('invalid_query')
     if type(limit) is not int or not 1 <= limit <= 20:
         raise ValueError('invalid_query')
-    batch = api('POST', '/rest/v1/rpc/search_published_previews', {
+    batch = api('POST', _preview_route(photo_descriptions), {
         'p_text': query, 'p_query': None, 'p_model': MODEL, 'p_revision': REVISION,
         'p_dimensions': DIMENSIONS, 'p_limit': limit,
     })
     return _preview_response(batch, limit, query)
 
 
+def _preview_route(photo_descriptions):
+    return ('/rest/v1/rpc/search_published_previews_with_photo_descriptions' if photo_descriptions
+            else '/rest/v1/rpc/search_published_previews')
+
+
 def search(query, *, api, provider, limit=20, cancel=None, query_cache=None, hybrid=False, compact=False,
-           timing=None):
+           timing=None, photo_descriptions=False):
     """Owned metadata preflight, at most one embedding/ranking and five reads.
 
     No automatic retries, model startup, synthetic fallback or owner payload.
@@ -220,7 +229,7 @@ def search(query, *, api, provider, limit=20, cancel=None, query_cache=None, hyb
             raise ValueError('invalid_vector_norm')
         stage = 'retrieval'
         if compact:
-            batch = call('POST', '/rest/v1/rpc/search_published_previews', {
+            batch = call('POST', _preview_route(photo_descriptions), {
                 'p_text': query, 'p_query': vector, 'p_model': MODEL, 'p_revision': REVISION,
                 'p_dimensions': DIMENSIONS, 'p_limit': limit,
             })

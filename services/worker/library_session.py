@@ -34,7 +34,7 @@ class LibrarySession:
     def __init__(self, api, admission_factory, provider, *, query_cache=None, search_prepare=None,
                  hybrid_search=False, admitted_extractions=None, photo_indexer=None,
                  document_typeahead=False, bookmarks_enabled=False, bookmark_indexing=False,
-                 source_tags=False):
+                 source_tags=False, photo_descriptions=False):
         if not isinstance(api, SessionClient) or not callable(admission_factory):
             raise ValueError('invalid_library_configuration')
         self._api, self._admission, self._provider = api, admission_factory, provider
@@ -45,6 +45,7 @@ class LibrarySession:
         self._bookmarks_enabled = bookmarks_enabled
         self._bookmark_indexing = bookmark_indexing
         self._source_tags = source_tags
+        self._photo_descriptions = photo_descriptions
         if (search_prepare is not None and not callable(search_prepare)) or type(hybrid_search) is not bool:
             raise ValueError('invalid_library_configuration')
         self._search_prepare, self._hybrid_search = search_prepare, hybrid_search
@@ -84,26 +85,29 @@ class LibrarySession:
         except Exception:
             raise LibraryError('import_failed') from None
 
-    def search_previews(self, query, *, limit=20, cancel=None):
-        return self.search(query, limit=limit, cancel=cancel, compact=True)
+    def search_previews(self, query, *, limit=20, cancel=None, photo_descriptions=False):
+        options = {'photo_descriptions':True} if photo_descriptions else {}
+        return self.search(query, limit=limit, cancel=cancel, compact=True, **options)
 
-    def search_keywords(self, query, *, limit=20):
+    def search_keywords(self, query, *, limit=20, photo_descriptions=False):
         self._owner()
         try:
-            return keyword_previews(query, limit, self._api)
+            options = {'photo_descriptions':True} if photo_descriptions and self._photo_descriptions else {}
+            return keyword_previews(query, limit, self._api, **options)
         except Exception:
             raise LibraryError('search_failed') from None
 
-    def search(self, query, *, limit=20, cancel=None, compact=False, timing=None):
+    def search(self, query, *, limit=20, cancel=None, compact=False, timing=None, photo_descriptions=False):
         try:
             # Fresh Auth per request; a search scope may reuse its verified ID.
             provider = self._search_model()
             from services.worker.search_startup import SearchStartupProvider
             if self._search_prepare is not None:
                 provider = SearchStartupProvider(provider, self._search_prepare, timing=timing)
+            options = {'photo_descriptions':True} if photo_descriptions and self._photo_descriptions else {}
             return search(query, api=self._api, provider=provider, limit=limit, cancel=cancel,
                           query_cache=self._query_cache, hybrid=self._hybrid_search, compact=compact,
-                          timing=timing)
+                          timing=timing, **options)
         except SearchError as error:
             if str(error) in MODEL_HTTP or str(error) in ('cancelled','invalid_query','session_unavailable',
                               'library_unavailable','search_failed'):
@@ -239,6 +243,8 @@ class LibrarySession:
                 payload['p_include_previews'] = include_previews
             rows = self._api('POST','/rest/v1/rpc/'+name,payload)
             result = page(rows,limit,cursor)
+            if self._photo_descriptions:
+                result['photo_descriptions_enabled'] = True
             if self._source_tags:
                 result['source_tags_enabled'] = True
                 owning = {item['source_id']:item for item in result['items']}
@@ -302,6 +308,19 @@ class LibrarySession:
                     if 'photo' in item:
                         raise ValueError('invalid_photo_listing')
                     item['photo'] = {key: photo[key] for key in ('labels','thumbnail_base64','has_text')}
+                if photos and self._photo_descriptions:
+                    owned = {item['version_id'] for item in photos}
+                    descriptions = self._api('POST','/rest/v1/rpc/list_published_photo_descriptions',
+                                             {'p_versions':sorted(owned)})
+                    if type(descriptions) is not list or len(descriptions)>len(owned):
+                        raise ValueError('invalid_photo_descriptions')
+                    for row in descriptions:
+                        version = identifier(row['version_id'])
+                        owned.remove(version)
+                        description = row['description']
+                        if not isinstance(description,str) or not 1<=len(description)<=240:
+                            raise ValueError('invalid_photo_description')
+                        items[version]['photo']['description'] = description
             if items and self._document_typeahead:
                 documents = self._api('POST', '/rest/v1/rpc/list_published_document_terms',
                                       {'p_versions':list(items)})

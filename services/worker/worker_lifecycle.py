@@ -18,7 +18,8 @@ class WorkerStartError(Exception):
 
 
 class WorkerRun:
-    def __init__(self, repository, provider, *, record_timings=False, admitted_extractions=None, photo_indexer=None):
+    def __init__(self, repository, provider, *, record_timings=False, admitted_extractions=None, photo_indexer=None,
+                 photo_captioner=None):
         if type(record_timings) is not bool:raise ValueError('invalid_timing_mode')
         self.repository, self.provider = repository, provider
         self.cancel = threading.Event()
@@ -26,6 +27,7 @@ class WorkerRun:
         self.record_timings=record_timings
         self.admitted_extractions=admitted_extractions
         self.photo_indexer=photo_indexer
+        self.photo_captioner=photo_captioner
 
     def stop(self):
         self.cancel.set()
@@ -53,6 +55,8 @@ class WorkerRun:
                                 options['admitted_extractions'] = self.admitted_extractions
                             if self.photo_indexer is not None:
                                 options['photo_indexer'] = self.photo_indexer
+                            if self.photo_captioner is not None:
+                                options['photo_captioner'] = self.photo_captioner
                             result = run_once(self.repository, self.provider, **options)
                         finally:
                             if callable(getattr(type(self.provider),'close_preparation',None)):

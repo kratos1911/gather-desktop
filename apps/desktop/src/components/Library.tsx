@@ -320,6 +320,7 @@ function resultExcerpt(text: string, query: string) {
   return prefix + visible + suffix;
 }
 function resultCitation(hit: SearchWindow) {
+  if (hit.photo_description) return "Generated photo description";
   const location = hit.ocr_regions
     ? `OCR regions ${hit.ocr_regions.join(", ")}`
     : hit.paragraphs
@@ -944,15 +945,19 @@ export default function Library() {
   const photoLabelQuery = /^(?:2|two) (?:people|persons|men|women)$/.test(photoPhrase)
     ? "two people"
     : photoPhrase;
+  const photoTerms = documentWords(query).filter((word) => word.length > 2);
   const photoMatches =
     state.signedIn &&
     photoPhrase &&
     (filter === "Everything" || filter === "Images")
-      ? state.sources.filter((source) =>
-          source.photo?.labels.some((label) =>
-            label.toLowerCase().startsWith(photoLabelQuery),
-          ),
-        )
+      ? state.sources.filter(({ photo }) => {
+          if (!photo) return false;
+          if (photo.labels.some((label) => label.toLowerCase().startsWith(photoLabelQuery))) return true;
+          const words = documentWords(photo.description ?? "");
+          return photoTerms.length > 0 && photoTerms.every((term) =>
+            words.some((word) => word.startsWith(term)),
+          );
+        })
       : [];
   const photoOnlySearch = photoMatches.length > 0 &&
     (filter === "Images" || photoLabelQuery === "two people");
@@ -974,6 +979,8 @@ export default function Library() {
   const previewBookmark = detailSource?.bookmark;
   const previewPlatform = previewBookmark ? videoPlatform(previewBookmark.url) : null;
   const previewVersion = previewTarget?.versionId;
+  const previewPhoto = detailSource?.published_version_id === previewVersion ? detailSource?.photo : undefined;
+  const photoDescription = previewHit?.photo_description ? previewHit.text : previewPhoto?.description;
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
       if (
@@ -1876,7 +1883,9 @@ export default function Library() {
               )}
               {state.imageEnabled && (
                 <p>
-                  {state.photoSearchEnabled
+                  {state.photoDescriptionsEnabled
+                    ? "Gather generates descriptions for supported photos. Descriptions are saved with your photo and sent as text to the embedding service for search."
+                    : state.photoSearchEnabled
                     ? "PNG/JPEG images up to one megapixel can be saved and searched by detected visual labels or readable English text."
                     : "PNG/JPEG images with printed English text are supported through OCR, up to one megapixel."}
                 </p>
@@ -1952,12 +1961,18 @@ export default function Library() {
         >
           <div className="item-detail-layout">
           <div className="item-detail-main">
-          {previewSource?.photo && (
+          {previewPhoto && (
             <img
               className="photo-preview"
-              alt={previewSource.title}
-              src={`data:image/jpeg;base64,${previewSource.photo.thumbnail_base64}`}
+              alt={previewFile.title}
+              src={`data:image/jpeg;base64,${previewPhoto.thumbnail_base64}`}
             />
+          )}
+          {photoDescription && (
+            <>
+              <p className="result-citation">Generated photo description</p>
+              <p className="file-preview-excerpt">{photoDescription}</p>
+            </>
           )}
           {previewPlatform ? (
             <>
@@ -1968,7 +1983,7 @@ export default function Library() {
                 <p className="file-preview-excerpt">{previewBookmark?.notes || "Open the link to view this video."}</p>
               )}
             </>
-          ) : previewSource?.photo?.has_text !== false && (
+          ) : !previewHit?.photo_description && previewPhoto?.has_text !== false && (
             <p className="file-preview-excerpt">
               {previewHit
                 ? resultExcerpt(previewHit.text, submitted ?? "")
@@ -1976,7 +1991,7 @@ export default function Library() {
                   "A short preview isn’t available for this file.")}
             </p>
           )}
-          {previewHit && (
+          {previewHit && !previewHit.photo_description && (
             <p className="result-citation">{resultCitation(previewHit)}</p>
           )}
           {previewBookmark?.snapshot && (
@@ -2010,7 +2025,8 @@ export default function Library() {
                 {openingOriginal && state.busy ? "Opening…" : "Open original"}
               </button>
             )}
-            {previewVersion && !previewBookmark?.social && previewSource?.photo?.has_text !== false && (
+            {previewVersion && !previewBookmark?.social && (previewPhoto
+              ? previewPhoto.has_text : !previewHit?.photo_description) && (
               <button
                 className={
                   state.originalOpenEnabled || previewBookmark ? "quiet-button" : "add-file"

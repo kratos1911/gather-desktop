@@ -58,7 +58,7 @@ export type LibrarySource = {
   kind: "file" | "bookmark";
   created_at: string;
   published_version_id: string | null;
-  photo?: { labels: string[]; thumbnail_base64: string; has_text: boolean };
+  photo?: { labels: string[]; thumbnail_base64: string; has_text: boolean; description?: string };
   document_terms?: string[];
   tags?: string[];
   bookmark?: Bookmark;
@@ -82,12 +82,14 @@ export type SourcePage = {
   bookmark_indexing_enabled?: boolean;
   source_tags_enabled?: boolean;
   photo_search_enabled?: boolean;
+  photo_descriptions_enabled?: boolean;
   search_previews_enabled?: boolean;
   keyword_search_enabled?: boolean;
   original_open_enabled?: boolean;
   original_revalidation_enabled?: boolean;
 };
 export type SearchWindow = {
+  photo_description?: true;
   source_id: string;
   version_id: string;
   source_sha256: string;
@@ -768,6 +770,12 @@ export class LibraryClient {
           thumbnail_base64: thumbnail,
           has_text: photo.has_text,
         };
+        if (photo.description !== undefined) {
+          const description = text(photo.description);
+          if (!description.trim() || Array.from(description).length > 240)
+            throw new LibraryClientError("invalid_response");
+          source.photo.description = description;
+        }
       }
       const termsValue = value.bookmark !== undefined
         ? record(value.bookmark).terms ?? value.document_terms
@@ -834,6 +842,8 @@ export class LibraryClient {
         typeof result.image_enabled !== "boolean") ||
       (result.photo_search_enabled !== undefined &&
         typeof result.photo_search_enabled !== "boolean") ||
+      (result.photo_descriptions_enabled !== undefined &&
+        typeof result.photo_descriptions_enabled !== "boolean") ||
       (result.search_previews_enabled !== undefined &&
         typeof result.search_previews_enabled !== "boolean") ||
       (result.keyword_search_enabled !== undefined &&
@@ -847,6 +857,9 @@ export class LibraryClient {
     return {
       items,
       next_cursor: next,
+      ...(result.photo_descriptions_enabled === undefined
+        ? {}
+        : { photo_descriptions_enabled: result.photo_descriptions_enabled }),
       ...(result.source_tags_enabled === undefined ? {} : { source_tags_enabled: result.source_tags_enabled }),
       ...(result.bookmarks_enabled === undefined
         ? {}
@@ -889,6 +902,7 @@ export class LibraryClient {
     signal?: AbortSignal,
     compact = false,
     keywords = false,
+    photoDescriptions = false,
   ): Promise<SearchResult> {
     compact = compact || keywords;
     if (!query.trim() || encoder.encode(query).length > 8192)
@@ -896,7 +910,7 @@ export class LibraryClient {
     const result = record(
       await this.request(
         keywords ? "search-keywords" : compact ? "search-previews" : "search",
-        { query, limit: 20 },
+        { query, limit: 20, ...(compact && photoDescriptions ? { photo_descriptions: true } : {}) },
         signal,
       ),
     );
@@ -914,9 +928,15 @@ export class LibraryClient {
         throw new LibraryClientError("invalid_response");
       let locations: Pick<
         SearchWindow,
-        "media_type" | "pages" | "paragraphs" | "ocr_regions"
+        "media_type" | "pages" | "paragraphs" | "ocr_regions" | "photo_description"
       > = {};
-      if (isImageMedia(value.media_type)) {
+      if (value.photo_description !== undefined) {
+        if (!compact || !photoDescriptions || value.photo_description !== true ||
+            value.start !== 0 || value.media_type !== undefined || value.pages !== undefined ||
+            value.ocr_regions !== undefined || value.paragraphs !== undefined)
+          throw new LibraryClientError("invalid_response");
+        locations = { photo_description: true };
+      } else if (isImageMedia(value.media_type)) {
         const numbers = array(value.ocr_regions, 128).map(integer);
         if (
           value.pages !== undefined ||
@@ -953,6 +973,8 @@ export class LibraryClient {
       }
       const passageIds = array(value.passage_ids, compact ? 1 : 256).map(text);
       if (compact && passageIds.length !== 1)
+        throw new LibraryClientError("invalid_response");
+      if (value.photo_description === true && passageIds[0] !== "photo-description")
         throw new LibraryClientError("invalid_response");
       return {
         ...identity(value),

@@ -100,3 +100,39 @@ The preflight found zero active or waiting staged photos. The packaged real
 model passed the public pair, single-person and red-car examples. The
 Windows fixture matched “2 men” with zero text search requests. No hosted
 reprocessing was performed.
+
+## Generated descriptions
+
+The local candidate generates a short caption once per new PNG or JPEG
+version. It uses the CPU ONNX conversion of
+[ViT-GPT2](https://huggingface.co/Xenova/vit-gpt2-image-captioning/tree/077550ae0729f9af280c9d885ea9b0380fc8e815)
+with pinned Apache-2.0 weights, file digests and a bounded generation loop.
+Set `GATHER_PHOTO_CAPTION_MODEL_PATH` to the model directory on a
+caption-enabled API candidate. Name the upstream quantized encoder,
+non-cached decoder and tokenizer `encoder.onnx`, `decoder.onnx` and
+`tokenizer.json`. Weights are kept outside Git.
+
+Captions have a private row bound to the exact source version. The worker
+keeps the first result through retries and can reserve one additional
+embedding within existing metered attempts and document limits. If that
+optional embedding fails, the description still participates in keyword
+search and local suggestions. Preview results label generated evidence
+separately. OCR keeps its original character and region offsets.
+
+New clients use the extra preview RPC only when the API advertises this
+capability. Existing clients keep the original response contract. Only
+published, owned captions can be listed or searched. Cleanup cascades
+through the existing version delete. Existing photos keep their published
+versions. The migration and serving setting remain local until approved.
+
+In a four-photo local check with real caption and Qwen checkpoints, all
+three tested pair phrases found just the pair. The bus phrasing matched
+only the bus. The unanchored dog paraphrase missed, and the unrelated
+query was empty. Generated descriptions can contain recognition errors.
+The Library labels them accordingly. The existing embedding service
+receives caption text only.
+
+The visual label model and caption model ran together under the local
+1 CPU/2 GiB container limit. One public pair capture used 2.84 seconds
+for description generation and peaked at about 1.28 GiB across both runtimes.
+This sample excludes hosted startup, database and Qwen requests.

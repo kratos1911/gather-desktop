@@ -3,6 +3,15 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 4 December 2026 — Searchable photo descriptions
+
+Implemented an opt-in CPU captioner, idempotent private staging, metered
+optional embeddings and separate caption evidence in preview search. The
+real local four-photo check returned the expected pair for three phrasings.
+The unrelated query was empty and one dog paraphrase missed. SQL ownership,
+publication and cleanup, frontend and native build checks passed. Deployment
+and existing-photo reprocessing were not performed.
+
 ## 2 December 2026 — Photo pair search
 
 Reproduced the pair-label miss locally. Calibrated the existing label

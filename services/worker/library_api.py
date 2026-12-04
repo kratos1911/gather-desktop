@@ -31,8 +31,8 @@ ROUTES = {
     '/v1/bookmark-index': ({'source_id', 'final_url', 'content_type', 'content_base64'}, set()),
     '/v1/tag': ({'source_id','label','add'}, set()),
     '/v1/search': ({'query'}, {'limit'}),
-    '/v1/search-previews': ({'query'}, {'limit'}),
-    '/v1/search-keywords': ({'query'}, {'limit'}),
+    '/v1/search-previews': ({'query'}, {'limit','photo_descriptions'}),
+    '/v1/search-keywords': ({'query'}, {'limit','photo_descriptions'}),
     '/v1/status': ({'source_id'}, set()),
     '/v1/open': ({'source_id', 'version_id'}, set()),
     '/v1/open-original': ({'source_id', 'version_id'}, {'known_sha256'}),
@@ -95,6 +95,8 @@ def validate(path, value):
                 or type(value.get('limit', 20)) is not int
                 or not 1 <= value.get('limit', 20) <= 20):
             raise ValueError()
+    if 'photo_descriptions' in value and type(value['photo_descriptions']) is not bool:
+        raise ValueError()
     return value
 
 

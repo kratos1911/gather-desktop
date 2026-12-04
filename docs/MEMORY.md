@@ -169,6 +169,9 @@ Gather 0.1.7 adds compact import, item details, custom tags and public video
 metadata. Actual Instagram and YouTube metadata availability is unverified.
 The hosted 0.1.8 photo correction fixes the tested pair-label miss and
 accepts numeric pair queries. Existing published photos retain their labels.
+Generated photo descriptions are implemented locally with a pinned CPU
+model and owner-scoped preview indexing. Hosted enablement and backfill
+remain open. See [Generated descriptions](PHOTO_SEARCH_BENCHMARK.md#generated-descriptions).
 Cold/larger-file
 performance, general Office compatibility and clean-Windows/signing QA remain
 separate acceptance. Both pilot B source slots are full; never raise quotas or

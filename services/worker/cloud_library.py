@@ -78,11 +78,16 @@ def main():
         if photo_model := os.environ.get('GATHER_PHOTO_MODEL_PATH'):
             from services.worker.photo_visuals import OnnxPhotoIndexer
             photo_indexer = OnnxPhotoIndexer(Path(photo_model))
+        photo_captioner = None
+        if caption_model := os.environ.get('GATHER_PHOTO_CAPTION_MODEL_PATH'):
+            from services.worker.photo_caption import OnnxPhotoCaptioner
+            photo_captioner = OnnxPhotoCaptioner(Path(caption_model))
         app=compose_pilot(admission,worker,provider,identity,key,text_files=True,automatic=True,record=record,
             pdf_files=os.environ.get('GATHER_PDF_PILOT')=='1',
             docx_files=os.environ.get('GATHER_DOCX_PILOT')=='1',
             image_files=os.environ.get('GATHER_IMAGE_PILOT')=='1',
             photo_indexer=photo_indexer,
+            photo_captioner=photo_captioner,
             document_typeahead=os.environ.get('GATHER_DOCUMENT_TYPEAHEAD')=='1',
             bookmarks_enabled=os.environ.get('GATHER_BOOKMARKS')=='1',
             bookmark_indexing=os.environ.get('GATHER_BOOKMARK_INDEXING')=='1',

@@ -44,6 +44,7 @@ export type LibraryState = Readonly<{
   bookmarkIndexingEnabled: boolean;
   sourceTagsEnabled: boolean;
   photoSearchEnabled: boolean;
+  photoDescriptionsEnabled: boolean;
   searchPreviewsEnabled: boolean;
   keywordSearchEnabled: boolean;
   originalOpenEnabled: boolean;
@@ -76,6 +77,7 @@ const initial = (): LibraryState => ({
   bookmarkIndexingEnabled: false,
   sourceTagsEnabled: false,
   photoSearchEnabled: false,
+  photoDescriptionsEnabled: false,
   searchPreviewsEnabled: false,
   keywordSearchEnabled: false,
   originalOpenEnabled: false,
@@ -448,6 +450,7 @@ export class LibraryWorkspace {
           bookmarkIndexingEnabled: page.bookmark_indexing_enabled === true,
           sourceTagsEnabled: page.source_tags_enabled === true,
           photoSearchEnabled: page.image_enabled === true && page.photo_search_enabled === true,
+          photoDescriptionsEnabled: page.photo_descriptions_enabled === true,
           searchPreviewsEnabled: page.search_previews_enabled === true,
           keywordSearchEnabled: page.keyword_search_enabled === true,
           originalOpenEnabled: page.original_open_enabled === true,
@@ -530,7 +533,9 @@ export class LibraryWorkspace {
         let matches: SearchResult | null = null;
         if (this.state.keywordSearchEnabled && !query.trimEnd().endsWith("?")) {
           try {
-            matches = await this.client.search(query, signal, true, true);
+            matches = this.state.photoDescriptionsEnabled
+              ? await this.client.search(query, signal, true, true, true)
+              : await this.client.search(query, signal, true, true);
           } catch (error) {
             if (
               signal.aborted ||
@@ -559,11 +564,9 @@ export class LibraryWorkspace {
             if (exactQuery) return matches;
           }
         }
-        const results = await this.client.search(
-          query,
-          signal,
-          this.state.searchPreviewsEnabled,
-        );
+        const results = this.state.photoDescriptionsEnabled
+          ? await this.client.search(query, signal, this.state.searchPreviewsEnabled, false, true)
+          : await this.client.search(query, signal, this.state.searchPreviewsEnabled);
         return results.windows.length
           ? results
           : matches?.windows.length

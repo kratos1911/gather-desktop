@@ -359,6 +359,40 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     expect(screen.queryByText("Nothing found this time.")).toBeNull();
     expect(send).toHaveBeenCalledTimes(1);
   });
+  it("opens a generated photo description from semantic results without offering an OCR reader", async () => {
+    const caption = "Two people sitting in a room.";
+    const send = vi.fn<typeof fetch>().mockImplementation(async (input, options) => {
+      const route = new URL(String(input)).pathname;
+      if (route === "/v1/list") return reply({
+        items: [{ ...source, title: "pair.jpg", photo: {
+          labels: [], thumbnail_base64: "/9j/AA==", has_text: false, description: caption,
+        } }],
+        next_cursor: null, photo_search_enabled: true, photo_descriptions_enabled: true,
+        search_previews_enabled: true, original_open_enabled: true,
+      });
+      if (route === "/v1/search-previews") {
+        expect(JSON.parse(options?.body as string).photo_descriptions).toBe(true);
+        return reply({ version: "search-previews-v1", windows: [{
+          source_id: ID, version_id: ID, source_sha256: "0".repeat(64), title: "pair.jpg",
+          text: caption, start: 0, end: caption.length, offset_unit: "unicode_code_point",
+          passage_ids: ["photo-description"], seed_rank: 1, similarity: 0.7, photo_description: true,
+        }], utf8_bytes: caption.length, omitted_sources: [] });
+      }
+      throw new Error("Unexpected request");
+    });
+    setup(send);
+    render(<Library />);
+    await login();
+    fireEvent.change(screen.getByLabelText("Search your library"), { target: { value: "friends indoors" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
+    const resultsList = await screen.findByRole("list", { name: "Search results" });
+    fireEvent.click(within(resultsList).getByRole("button", { name: "Preview pair.jpg" }));
+    const detail = within(screen.getByRole("dialog", { name: "pair.jpg" }));
+    expect(detail.getByText(caption)).toBeTruthy();
+    expect(detail.getByText("Generated photo description")).toBeTruthy();
+    expect(detail.getByRole("button", { name: "Open original" })).toBeTruthy();
+    expect(detail.queryByRole("button", { name: "Read saved text" })).toBeNull();
+  });
   it.each([false, true])(
     "renders the same Orchard hit with keyword support %s",
     async (keywords) => {

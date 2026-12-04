@@ -133,8 +133,13 @@ begin
   set local role gather_ingestion_worker;
   claim:=gather_private.claim_target_text_job(jid);token:=(claim->>'lease_token')::uuid;
   perform gather_private.stage_photo_visual(jid,token,photo,true);
+  perform gather_private.stage_photo_description(jid,token,'A red car parked by a grassy field.');
+  if gather_private.stage_photo_description(jid,token,'Second inference result')->>'description'
+      is distinct from 'A red car parked by a grassy field.' then raise exception 'description changed on retry'; end if;
+  perform gather_private.stage_photo_description_embedding(jid,token,to_jsonb(array[1]||array_fill(0,array[511])));
   set local role authenticated;
   if public.list_published_photo_visuals(array[vid])<>'[]'::jsonb then raise exception 'staging visible'; end if;
+  if public.list_published_photo_descriptions(array[vid])<>'[]'::jsonb then raise exception 'description staged publicly'; end if;
   set local role gather_ingestion_worker;
   perform gather_private.publish_text(jid,token);
   set local role authenticated;
@@ -142,13 +147,27 @@ begin
      or public.list_published_photo_visuals(array[vid])->0->'labels' is distinct from '["red car"]'::jsonb
      or decode(public.read_published_original(sid,vid)->>'content_base64','base64') is distinct from original
      or exists(select 1 from public.open_published_text(sid,vid)) then raise exception 'visual publication mismatch'; end if;
+  if public.list_published_photo_descriptions(array[vid])->0->>'description'
+      is distinct from 'A red car parked by a grassy field.' then raise exception 'description not published'; end if;
+  if public.search_published_previews_with_photo_descriptions('grassy field',null,
+    'Qwen/Qwen3-Embedding-0.6B','pinned-test-revision',512,5)->'keywords'->0->>'media_type'
+    is distinct from 'photo-description' then raise exception 'photo description keyword search failed'; end if;
+  if public.search_published_previews_with_photo_descriptions('vehicle',to_jsonb(array[1]||array_fill(0,array[511])),
+    'Qwen/Qwen3-Embedding-0.6B','pinned-test-revision',512,5)->'semantic'->0->>'media_type'
+    is distinct from 'photo-description' then raise exception 'photo description semantic search failed'; end if;
   perform set_config('request.jwt.claim.sub',other_id::text,true);
   if public.list_published_photo_visuals(array[vid])<>'[]'::jsonb then raise exception 'foreign photo visible'; end if;
+  if public.list_published_photo_descriptions(array[vid])<>'[]'::jsonb
+      or public.search_published_previews_with_photo_descriptions('grassy field',null,
+          'Qwen/Qwen3-Embedding-0.6B','pinned-test-revision',512,5)->'keywords'<>'[]'::jsonb
+      then raise exception 'foreign photo description visible'; end if;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   perform public.request_source_deletion(sid);
   if public.list_published_photo_visuals(array[vid])<>'[]'::jsonb then raise exception 'deleted photo visible'; end if;
   if not public.complete_source_cleanup(sid) then raise exception 'photo cleanup failed'; end if;
   reset role;
   if exists(select 1 from gather_private.photo_visuals where version_id=vid) then raise exception 'photo metadata retained'; end if;
+  if exists(select 1 from gather_private.photo_descriptions where version_id=vid) then raise exception 'photo description retained'; end if;
+  raise notice 'PASS: descriptions publish once, search separately from OCR and obey ownership and cleanup';
   raise notice 'PASS: visual-only publication retains the exact original and enforces ownership and cleanup';
 end $$;

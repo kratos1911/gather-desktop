@@ -40,6 +40,41 @@ class MemoryRepository:
 
 
 class IngestionTests(unittest.TestCase):
+    def test_photo_description_is_staged_once_before_publication(self):
+        from services.worker.image_processing import ImageError
+        repository = MemoryRepository()
+        repository.raw = b'\xff\xd8\xfffixture'
+        repository.job.update(media_type='image/jpeg', parser_version=parser_version('image/jpeg'),
+                              input_bytes=len(repository.raw),
+                              content_sha256=hashlib.sha256(repository.raw).hexdigest())
+        original_call = repository.call
+        saved = None
+
+        def call(name, *args):
+            nonlocal saved
+            result = original_call(name, *args)
+            if name=='stage_photo_description':
+                saved = {'description':args[-1],'embedded':False}
+            if name=='stage_photo_description_embedding':
+                saved['embedded'] = True
+            if name in ('read_photo_description','stage_photo_description'):
+                return saved
+            return result
+
+        repository.call = call
+        captioner = Mock()
+        captioner.describe.return_value = 'A red car parked near two people.'
+        indexer = Mock()
+        indexer.index.return_value = {'labels':['red car']}
+        with patch('services.worker.ingestion.parse',side_effect=ImageError('image_text_required')):
+            for _ in range(2):
+                self.assertEqual(run_once(repository,SyntheticProvider(),photo_indexer=indexer,
+                                          photo_captioner=captioner)['state'],'ready')
+        captioner.describe.assert_called_once()
+        stages = [name for name, _ in repository.calls]
+        self.assertEqual(stages.count('stage_photo_description_embedding'),1)
+        self.assertLess(stages.index('stage_photo_description_embedding'),stages.index('publish_text'))
+
     def test_photo_without_ocr_publishes_without_preparing_the_text_model(self):
         from services.worker.image_processing import ImageError
         from services.worker.processing_timing import safe_timing

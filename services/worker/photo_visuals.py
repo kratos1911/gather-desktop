@@ -110,13 +110,15 @@ def visual_result(scores, prepared):
 
 
 class PhotoDecoder:
-    def index(self, raw, *, cancel=None):
+    def prepare(self, raw, *, cancel=None):
         from services.worker.document_parser import extract
         from services.worker.image_processing import ERRORS, ImageError
 
-        prepared = extract(raw, script=Path(__file__).resolve(), validate=validate_pixels,
-                           error=ImageError, prefix="image", child_errors=ERRORS, cancel=cancel)
-        return self.index_prepared(prepared)
+        return extract(raw, script=Path(__file__).resolve(), validate=validate_pixels,
+                       error=ImageError, prefix="image", child_errors=ERRORS, cancel=cancel)
+
+    def index(self, raw, *, cancel=None):
+        return self.index_prepared(self.prepare(raw, cancel=cancel))
 
 
 class OnnxPhotoIndexer(PhotoDecoder):
