@@ -17,6 +17,7 @@ import {
   type SearchWindow,
 } from "../services/libraryClient";
 import { LibraryWorkspace } from "../services/libraryWorkspace";
+import { connectBrowserCapture } from "../services/browserCapture";
 import { openSavedOriginal } from "../services/openSavedOriginal";
 import { bookmarkAddress, matchesBookmark, openBookmark, supportsBookmarkCapture, videoPlatform } from "../services/bookmarks";
 import {
@@ -551,6 +552,11 @@ export default function Library() {
     [workspace],
   );
   useEffect(() => workspace.watchImport(), [workspace, state.imported]);
+  useEffect(() => {
+    if (!state.signedIn || !supportsBookmarkCapture()) return;
+    const started = epoch.current;
+    return connectBrowserCapture(workspace, () => epoch.current === started);
+  }, [workspace, state.signedIn]);
   useEffect(() => {
     if (
       (state.opened?.pages ||

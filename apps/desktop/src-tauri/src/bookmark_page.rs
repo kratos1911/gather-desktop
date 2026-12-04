@@ -133,8 +133,9 @@ fn excludes_page(value: &str) -> bool {
         .any(|token| matches!(token, "noindex" | "noarchive" | "none" | "nosnippet"))
 }
 
-async fn capture(address: &str) -> Result<Snapshot, &'static str> {
+async fn capture(address: &str, types: &[&str], limit: usize) -> Result<Snapshot, &'static str> {
     let mut url = destination(address)?;
+    let accept = types.join(", ");
     for hop in 0..=3 {
         let client = pinned_client(&url).await?;
         let mut robots = url.clone();
@@ -161,7 +162,7 @@ async fn capture(address: &str) -> Result<Snapshot, &'static str> {
         }
 
         let response = client.get(url.clone())
-            .header(header::ACCEPT, "text/html, application/xhtml+xml, text/plain")
+            .header(header::ACCEPT, &accept)
             .header(header::ACCEPT_ENCODING, "identity")
             .send().await.map_err(|_| UNAVAILABLE)?;
         if matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308) && hop < 3 {
@@ -179,10 +180,10 @@ async fn capture(address: &str) -> Result<Snapshot, &'static str> {
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.split(';').next())
             .map(|value| value.trim().to_ascii_lowercase()).ok_or(UNAVAILABLE)?;
-        if !matches!(content_type.as_str(), "text/html" | "application/xhtml+xml" | "text/plain") {
+        if !types.contains(&content_type.as_str()) {
             return Err(UNAVAILABLE);
         }
-        let body = read_body(response, MAX_PAGE).await?;
+        let body = read_body(response, limit).await?;
         if body.is_empty() { return Err(UNAVAILABLE); }
         url.set_fragment(None);
         return Ok(Snapshot {
@@ -196,11 +197,24 @@ async fn capture(address: &str) -> Result<Snapshot, &'static str> {
 
 #[tauri::command]
 pub async fn capture_bookmark_page(address: String) -> Result<Snapshot, &'static str> {
+    bounded_capture(&address, &["text/html", "application/xhtml+xml", "text/plain"], MAX_PAGE).await
+}
+
+#[tauri::command]
+pub async fn capture_browser_image(address: String) -> Result<Snapshot, &'static str> {
+    bounded_capture(&address, &["image/png", "image/jpeg"], 1024 * 1024).await
+}
+
+async fn bounded_capture(
+    address: &str,
+    types: &[&str],
+    limit: usize,
+) -> Result<Snapshot, &'static str> {
     if CAPTURING.swap(true, Ordering::AcqRel) {
         return Err(UNAVAILABLE);
     }
     let _capture = Capture;
-    tokio::time::timeout(Duration::from_secs(15), capture(&address))
+    tokio::time::timeout(Duration::from_secs(15), capture(address, types, limit))
         .await.map_err(|_| UNAVAILABLE)?
 }
 

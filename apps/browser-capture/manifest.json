@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Gather Browser Capture",
+  "version": "0.1.0",
+  "description": "Save the current tab, selected text, or a public image to Gather for Windows.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlZBxi25WANd39TkFJ9p5+hBDBC+BvApq8IQsboxZc/RMpYv0OMHApH1bCXW30KhxP9wC6ZmeiGPHnTZNWKu+AGZg2z1a6jN6hpcBhjgvv17t+1A/NQgj6JR6BJToyTJyhDuFqSqm4nQ/fmsUspMakDdngEVjhQWI6P6Wt6maxXK0R46WxFsGkjP/D/jqcWCfm66kCY72cZjDtLUCp22Grt0I3usaDee3mqtSQiLspLFM5oQZ0vljLzF/bhM9Kx5GBc/S/S8m7Dwnp8TrGmm7d4MlM7obYIeOIcQOOunUjwDyeweqNPJvUhGlPV2qjm0H27vUPG66qdB4KrZpyIGFdQIDAQAB",
+  "permissions": ["activeTab", "contextMenus", "nativeMessaging", "storage"],
+  "incognito": "not_allowed",
+  "background": { "service_worker": "capture.js" },
+  "action": { "default_title": "Save tab to Gather" },
+  "options_ui": { "page": "settings.html", "open_in_tab": true }
+}

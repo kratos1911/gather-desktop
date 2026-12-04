@@ -104,6 +104,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-042 | Document typeahead live in Gather 0.1.2 | PDF, DOCX, TXT and Markdown display loaded Library matches while typing. Hosted migration and update discovery were verified. [Document typeahead](docs/SEARCH_LATENCY.md#document-search-as-you-type) |
 | TASK-043 | Windows sign-in restoration published in 0.1.4 | Live Windows app relaunch and sign-out passed. Update detection and the live installer signature were verified. Device reboot remains unverified. [Windows sign-in](docs/PUBLIC_TRIAL.md#keep-me-signed-in) |
 | TASK-044 | Compact Library and tags deployed in Gather 0.1.7 | Hosted tag add, fresh listing, and removal verified on the test bookmark. Windows layout and public video metadata fixtures passed locally. Real provider metadata and generated summaries remain open. [Tags](docs/BOOKMARKS.md#tags-and-video-link-details) |
+| TASK-046 | Browser capture implemented locally | Save a tab, selection, or public PNG/JPEG from Chrome or Edge into the signed-in Windows Library. Browser installation and hosted acceptance are pending. [Setup and limits](docs/BOOKMARKS.md#browser-capture-for-windows) |
 
 ## Latest verification
 

@@ -3,6 +3,17 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 4 December 2026 — Browser capture for Windows
+
+Built the Chrome and Edge capture extension and Windows bridge for tabs,
+selections and public PNG/JPEG images. The native build and 112 frontend tests
+passed. The isolated Windows fixture used the extension handlers, actual
+native host and a synthetic Library to check consecutive bookmark and text
+saves, acknowledgement, the concurrent request gate, private image
+destination rejection and sign-out. The fixture made no hosted requests or
+model calls. Installation in a regular browser profile and hosted capture
+remain unverified.
+
 ## 4 December 2026 — Searchable photo descriptions
 
 Implemented an opt-in CPU captioner, idempotent private staging, metered

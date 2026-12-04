@@ -156,6 +156,7 @@ export class LibraryWorkspace {
     bytes: Uint8Array,
     media: PreparedImport["media"],
     confirmCloudStorage = false,
+    requestId?: string,
   ): Promise<void> {
     if (this.state.busy) throw new LibraryClientError("busy");
     if (this.state.pendingImport)
@@ -166,6 +167,7 @@ export class LibraryWorkspace {
       media,
       undefined,
       confirmCloudStorage,
+      requestId,
     );
     this.importUncertain = false;
     this.update({ pendingImport: prepared });

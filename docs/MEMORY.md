@@ -33,6 +33,10 @@ is historical and must not override this file.
 
 ## Current limitations and next work
 
+- Browser capture is available in a local Windows candidate. The extension
+  requires one-time Chrome or Edge setup. Browser distribution and hosted
+  acceptance remain open. See [browser capture](BOOKMARKS.md#browser-capture-for-windows).
+
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing
 query cache. A small hosted comparison verified faster cache hits. Cold model

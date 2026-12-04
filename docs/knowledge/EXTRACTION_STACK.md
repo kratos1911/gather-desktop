@@ -3,6 +3,11 @@
 Accepted by the user on 30 September 2026. Supersedes Agent Reach as the preferred
 core toolkit (ADR-018). Return to [[docs/PROJECT_HUB]] and [[docs/BOOKMARKS]].
 
+The Windows browser capture candidate makes the tab URL available to the
+existing bookmark flow. A selected text snippet or image goes through regular
+file ingestion. See [[docs/BOOKMARKS#Browser capture for Windows]] for the
+active capture contract.
+
 | Source | Selected tool | Initial scope |
 | --- | --- | --- |
 | Public webpage or article | Self-hosted Crawl4AI | Readable text/Markdown and metadata. |

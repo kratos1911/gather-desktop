@@ -60,7 +60,7 @@ reload the full conversation or historical snapshots for routine coding.
 - [[docs/INFERENCE_HTTP]], [[docs/CLOUD_STARTUP]]
 - [[docs/CLOUD_RUN_DESIGN]], [[docs/RELEASE_AND_PILOT]], [[docs/CLOUD_PILOT_PLAN]]
 - [[docs/SECURITY]], [[docs/PRIVACY_RELEASE_AUDIT]], [[docs/TEST_PLAN]]
-- [[docs/BOOKMARKS]], [[docs/knowledge/EXTRACTION_STACK]]
+- [[docs/BOOKMARKS]], [[docs/BOOKMARKS#Browser capture for Windows]], [[docs/knowledge/EXTRACTION_STACK]]
 - [[docs/MODEL_STRATEGY]], [[docs/CPU_BENCHMARK]]: evaluation context, not default work
 
 ## Maintenance and evidence

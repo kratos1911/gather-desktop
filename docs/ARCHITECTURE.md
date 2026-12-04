@@ -108,7 +108,10 @@ exact-version opening retrieves original image bytes. See [OCR contract](IMAGE_O
 The local photo-description candidate stores generated captions and optional
 vectors separately from OCR passages. It can add owned caption evidence to
 compact search when the caption capability is negotiated.
-Bookmarks use the same owned source lifecycle. Optional Windows capture
+Bookmarks use the same owned source lifecycle. Gather's Chrome and Edge
+extension uses Windows Native Messaging to pass explicit user captures
+to one signed-in Library window. The desktop owns authentication and
+admission. Optional Windows capture
 fetches a bounded public HTTPS response from the user's device. The API
 extracts UTF-8 text and queues an immutable snapshot in existing ingestion,
 with local suggestions and hosted keyword and semantic retrieval after

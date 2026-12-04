@@ -476,6 +476,7 @@ export class LibraryClient {
     media: PreparedImport["media"],
     sourceId?: string,
     confirmCloudStorage = false,
+    requestId: string = crypto.randomUUID(),
   ): PreparedImport {
     if (!this.token) throw new LibraryClientError("session_required");
     if (
@@ -509,7 +510,7 @@ export class LibraryClient {
     let binary = "";
     for (const byte of bytes) binary += String.fromCharCode(byte);
     const value = Object.freeze({
-      request_id: crypto.randomUUID(),
+      request_id: id(requestId),
       title,
       media,
       content_base64: btoa(binary),

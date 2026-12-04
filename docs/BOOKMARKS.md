@@ -163,3 +163,54 @@ Offline passage preparation is implemented; see
 provenance and TF-IDF retrieval. Passages are not stored or semantically indexed;
 Crawl4AI/yt-dlp output adapters are next. Earlier task descriptions above describe
 the delivery plan, not additional live functionality.
+
+## Browser capture for Windows
+
+Gather Browser Capture works with a native Gather build that includes the
+bridge. With Gather open and signed in, pin the extension and click its toolbar
+icon to save the tab. The right-click menu can save the page, selected text
+as a TXT file, or a public HTTPS PNG or JPEG. First use opens the opt-in
+settings. After enabling capture, each save is an explicit browser action.
+The badge and its tooltip report the save result. A checkmark confirms
+admission. Processing can continue afterward. If the save is unconfirmed,
+check the Library or use its existing retry control before saving again.
+
+### Local setup
+
+1. Build the connected Windows trial with
+   `scripts/trial-desktop.ps1 -Action native -SupportEmail <existing support email>`.
+   Keep the earlier installed app if you also use it for the live trial.
+2. Run `scripts/register-browser-capture.ps1 -AppPath <full path to the new Gather executable>`.
+   This registers the native host for Chrome and Edge for your Windows user.
+   Use `-Browser Chrome` or `-Browser Edge` to choose just one.
+3. In `chrome://extensions` or `edge://extensions`, enable Developer mode and
+   choose **Load unpacked**. Select `apps/browser-capture`.
+4. Open the newly built Gather and sign in. Keep one signed-in Gather window
+   open for capture. Open the extension's options and enable browser capture.
+
+Disable capture in the extension's options or remove it from the browser.
+If the executable moves, rerun registration with its new path. The public
+key in the extension manifest supplies a stable unpacked extension ID.
+The host manifest and native executable both check that ID.
+See [Chrome Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
+for the host registration and message format.
+
+### Data and limits
+
+- A tab capture saves its title and URL immediately. Where supported, an
+  eligible HTTPS page can then be fetched and indexed through the existing
+  bookmark lifecycle. A blocked or unsupported page stays as a bookmark.
+- A text capture saves only the selection with a title based on the page
+  title. The TXT has a 64 KiB UTF-8 limit and goes through the existing
+  automatic import and indexing path.
+- Image capture fetches a public HTTPS image on the Windows device using
+  the existing direct, DNS-pinned client and site policy checks. Redirects,
+  size and image formats are bounded. Gather validates the actual PNG/JPEG
+  bytes before import. Signed-in images that require browser cookies, inline
+  images, and other formats may need to be added as a local file.
+- The extension has no permanent site access and doesn't run in private
+  windows. It stores the opt-in setting. Gather's native host passes the
+  capture through a per-session named pipe, using a local connection
+  descriptor that contains no page content or account credentials. The
+  existing Library session, server ownership, quotas, and deletion rules
+  apply to all captures.

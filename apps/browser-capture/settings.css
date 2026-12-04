@@ -1,0 +1,18 @@
+:root {
+  color-scheme: dark;
+  font: 1rem/1.65 system-ui, sans-serif;
+  color: #f3f0ec;
+  background: #14171e;
+}
+
+main {
+  max-inline-size: 34rem;
+  margin: 10vh auto;
+  padding-inline: 1.5rem;
+}
+
+h1 { font-size: 1.4rem; }
+h1 span, input { color: #ffad98; accent-color: #ffad98; }
+h2 { font-size: 2rem; line-height: 1.2; }
+p { color: #b9c1cf; }
+label { display: inline-flex; align-items: baseline; gap: 0.55rem; margin-block-start: 0.75rem; }

@@ -1,3 +1,9 @@
+4 December: connect explicit browser captures through Windows Native Messaging.
+The active Library keeps credentials and handles owned admission. A confirmed
+bookmark save can be acknowledged before public-page extraction starts.
+The extension uses the toolbar and context menus without permanent site
+permissions or a separate API client.
+
 4 December: generate one bounded description per new photo version with the self-hosted quantized ViT-GPT2 model. Keep generated evidence and its optional vector beside the photo data so OCR citation offsets are preserved. The existing search routes and quotas still apply. Gate the expanded preview RPC by capability.
 
 2 December: calibrate the existing pair label separately. Its raw scores

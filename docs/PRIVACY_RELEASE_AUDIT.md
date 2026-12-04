@@ -97,6 +97,13 @@ and pages behind authenticated sessions are excluded from stored data.
 Bookmark deletion clears saved metadata and snapshot derivatives under
 the existing lifecycle. See [Bookmarks](BOOKMARKS.md).
 
+Browser capture requires an opt-in in the extension, an explicit capture
+action and a signed-in Windows Library. The extension has no persistent
+website access, private-window capture, or copy of the Gather session.
+Images use the same direct, policy-checked request pattern as optional
+page capture. Selected text and imported images use the disclosed cloud
+file path. See [browser capture](BOOKMARKS.md#browser-capture-for-windows).
+
 **Found:** No PostHog, Hotjar, FullStory, LogRocket, Clarity, Mixpanel, Sentry Replay, heatmaps or input recording in the app source/dependency manifest. No tracking-cookie or consent-storage code. UI state remains in memory.
 
 **Changed:** Kept tracking absent and documented that fact in the in-app notice. No unnecessary cookie banner. Thinking Orbs, Motion and Lenis run locally; no analytics integration added.
