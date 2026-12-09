@@ -124,6 +124,10 @@ The compact Library preview uses bounded excerpts and saved thumbnails.
 Each image preview must match the selected published version. Opening the
 original or saved snapshot uses the existing exact-version read.
 See [file previews](FILE_PREVIEWS.md).
+The local annotation candidate stores bounded summaries with published versions
+and edits owner notes on the source. Loaded annotations support local
+typeahead. Database full-text indexes handle additional pages and direct item
+details reuse the owned Library list contract.
 
 ## Read only when relevant
 

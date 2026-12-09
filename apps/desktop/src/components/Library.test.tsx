@@ -126,6 +126,47 @@ async function login() {
 }
 
 describe("unified authenticated library (synthetic HTTP fixtures)", () => {
+  it("finds an item by its summary or newly saved note without sending a search request", async () => {
+    const summary = "The lunar observatory schedules calibration during spring.";
+    const note = "Passport renewal\nCabinet folder";
+    const send = vi.fn<typeof fetch>().mockImplementation(async (input, options) => {
+      switch (new URL(String(input)).pathname) {
+        case "/v1/list":
+          return reply({ items: [{ ...source, notes: "", summary: { text: summary, origin: "document" } }],
+            next_cursor: null, item_annotations_enabled: true });
+        case "/v1/item-notes":
+          expect(JSON.parse(options?.body as string)).toEqual({
+            source_id: ID, notes: note, expected: "",
+          });
+          return reply({ notes: note, saved: true });
+        default:
+          throw new Error("Unnecessary hosted search");
+      }
+    });
+    setup(send);
+    render(<Library />);
+    await login();
+    expect(screen.queryByText(summary)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Preview notes.md" }));
+    const details = within(screen.getByRole("dialog", { name: "notes.md" }));
+    expect(details.getByRole("heading", { name: "Summary" })).toBeTruthy();
+    expect(details.getByText(summary)).toBeTruthy();
+    fireEvent.change(details.getByLabelText("Notes"), { target: { value: note } });
+    fireEvent.click(details.getByRole("button", { name: "Save note" }));
+    await details.findByText("Note saved");
+    fireEvent.click(details.getByRole("button", { name: "Close notes.md" }));
+    const search = screen.getByLabelText("Search your library");
+    for (const value of ["lunar cal", "passp renew"]) {
+      fireEvent.change(search, { target: { value } });
+      expect(within(screen.getByRole("region", { name: "Matching notes and summaries" }))
+        .getByRole("button", { name: "Preview notes.md" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
+      expect(within(screen.getByRole("list", { name: "Search results" }))
+        .getByRole("button", { name: "Preview notes.md" })).toBeTruthy();
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it("shows a reel caption and creator, then saves a custom tag beside its hashtags", async () => {
     const send = vi.fn<typeof fetch>().mockImplementation(async (input, options) => {
       const route = new URL(String(input)).pathname;

@@ -35,7 +35,8 @@ class LibrarySession:
     def __init__(self, api, admission_factory, provider, *, query_cache=None, search_prepare=None,
                  hybrid_search=False, admitted_extractions=None, photo_indexer=None,
                  document_typeahead=False, bookmarks_enabled=False, bookmark_indexing=False,
-                 source_tags=False, photo_descriptions=False, bookmark_enrichment=False):
+                 source_tags=False, photo_descriptions=False, bookmark_enrichment=False,
+                 item_annotations=False):
         if not isinstance(api, SessionClient) or not callable(admission_factory):
             raise ValueError('invalid_library_configuration')
         self._api, self._admission, self._provider = api, admission_factory, provider
@@ -47,6 +48,7 @@ class LibrarySession:
         self._bookmark_indexing = bookmark_indexing
         self._source_tags = source_tags
         self._bookmark_enrichment = bookmark_enrichment
+        self._item_annotations = item_annotations
         self._photo_descriptions = photo_descriptions
         if (search_prepare is not None and not callable(search_prepare)) or type(hybrid_search) is not bool:
             raise ValueError('invalid_library_configuration')
@@ -245,7 +247,27 @@ class LibrarySession:
     def _model_status(self, owner, *, cancel):
         return self._provider.check_ready(cancel=cancel)
 
-    def list_sources(self, *, limit=20, cursor=None, include_previews=False, include_health=False):
+    def item_notes(self, source_id, notes, expected):
+        self._owner()
+        if not self._item_annotations:
+            raise LibraryError('operation_failed')
+        try:
+            reply = self._api('POST','/rest/v1/rpc/save_library_item_notes',{
+                'p_source':identifier(source_id),'p_notes':notes,'p_expected':expected,
+            })
+            if reply is None:
+                raise LibraryError('source_unavailable')
+            if (type(reply) is not dict or type(reply.get('notes')) is not str
+                or len(reply['notes'])>16000 or type(reply.get('saved')) is not bool):
+                raise ValueError('invalid_note_receipt')
+            return reply
+        except LibraryError:
+            raise
+        except Exception:
+            raise LibraryError('operation_failed') from None
+
+    def list_sources(self, *, limit=20, cursor=None, include_previews=False, include_health=False,
+                     annotation_query=None, annotation_format='all', annotation_source=None):
         self._owner()
         try:
             name = 'list_library_file_previews' if include_previews else 'list_library_sources_with_recovery'
@@ -253,6 +275,12 @@ class LibrarySession:
             if include_health:
                 name = 'list_library_processing_health'
                 payload['p_include_previews'] = include_previews
+            if annotation_query is not None or annotation_source is not None:
+                if not self._item_annotations:
+                    raise ValueError('item_annotations_disabled')
+                name = 'find_library_annotation_sources'
+                payload.pop('p_include_previews',None)
+                payload.update(p_query=annotation_query,p_format=annotation_format,p_source=annotation_source)
             rows = self._api('POST','/rest/v1/rpc/'+name,payload)
             result = page(rows,limit,cursor)
             if self._photo_descriptions:
@@ -260,12 +288,33 @@ class LibrarySession:
             if self._source_tags:
                 result['source_tags_enabled'] = True
                 owning = {item['source_id']:item for item in result['items']}
-                if owning:
+                if owning and not self._item_annotations:
                     tag_rows = self._api('POST','/rest/v1/rpc/list_library_tags',{'p_sources':list(owning)})
                     if type(tag_rows) is not list or len(tag_rows)>len(owning):
                         raise ValueError('invalid_source_tags')
                     for row in tag_rows:
                         owning.pop(identifier(row['source_id']))['tags'] = row['tags']
+            if self._item_annotations:
+                result['item_annotations_enabled'] = True
+                owning = {item['source_id']:item for item in result['items']}
+                if owning:
+                    annotations = self._api('POST','/rest/v1/rpc/list_library_item_annotations',
+                                            {'p_sources':list(owning)})
+                    if type(annotations) is not list or len(annotations)>len(owning):
+                        raise ValueError('invalid_item_annotations')
+                    for row in annotations:
+                        item = owning.pop(identifier(row['source_id']))
+                        notes = row['notes']
+                        if type(notes) is not str or len(notes)>16000:
+                            raise ValueError('invalid_item_notes')
+                        item['notes'] = notes
+                        if self._source_tags and row.get('tags') is not None:
+                            item['tags'] = row['tags']
+                        if row.get('summary') is not None and row['version_id']==item['published_version_id']:
+                            if (type(row['summary']) is not str or not 1<=len(row['summary'])<=440
+                                or row['summary_origin'] not in ('document','page','caption','photo')):
+                                raise ValueError('invalid_item_summary')
+                            item['summary'] = {'text':row['summary'],'origin':row['summary_origin']}
             if self._bookmarks_enabled:
                 result['bookmarks_enabled'] = True
                 result['bookmark_indexing_enabled'] = self._bookmark_indexing

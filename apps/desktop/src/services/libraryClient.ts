@@ -61,6 +61,8 @@ export type LibrarySource = {
   photo?: { labels: string[]; thumbnail_base64: string; has_text: boolean; description?: string };
   document_terms?: string[];
   tags?: string[];
+  notes?: string;
+  summary?: { text: string; origin: "document" | "page" | "caption" | "photo" };
   bookmark?: Bookmark;
   processing_version_id: string | null;
   job_id: string | null;
@@ -71,6 +73,8 @@ export type LibrarySource = {
   processing_health?: ProcessingHealth;
   preview?: string | null;
 };
+export type AnnotationFormat = "all" | "bookmark" | "image" | "pdf" | "docx" | "markdown" | "text";
+export type AnnotationSearch = { query: string; format: AnnotationFormat };
 export type SourcePage = {
   items: LibrarySource[];
   next_cursor: string | null;
@@ -81,6 +85,7 @@ export type SourcePage = {
   bookmarks_enabled?: boolean;
   bookmark_indexing_enabled?: boolean;
   source_tags_enabled?: boolean;
+  item_annotations_enabled?: boolean;
   photo_search_enabled?: boolean;
   photo_descriptions_enabled?: boolean;
   search_previews_enabled?: boolean;
@@ -647,18 +652,32 @@ export class LibraryClient {
     };
   }
 
+  async saveItemNotes(sourceId: string, notes: string, expected: string, signal?: AbortSignal) {
+    if (Array.from(notes).length > 2048 || /\p{Cc}/u.test(notes.replace(/[\r\n\t]/g, "")))
+      throw new LibraryClientError("invalid_item_notes");
+    const result = record(await this.request("item-notes", {
+      source_id: id(sourceId), notes, expected,
+    }, signal));
+    if (typeof result.saved !== "boolean") throw new LibraryClientError("invalid_response");
+    const current = text(result.notes);
+    if (Array.from(current).length > 16000) throw new LibraryClientError("invalid_response");
+    return { notes: current, saved: result.saved };
+  }
+
   async listSources(
     cursor: string | null = null,
     signal?: AbortSignal,
+    annotations?: AnnotationSearch | { sourceId: string },
   ): Promise<SourcePage> {
     if (
       cursor !== null &&
       (!/^[A-Za-z0-9_-]+$/.test(cursor) || cursor.length > 256)
     )
       throw new LibraryClientError("invalid_cursor");
-    const result = record(
-      await this.request("list", { limit: 20, cursor }, signal),
-    );
+    const lookup = !annotations ? {} : "sourceId" in annotations
+      ? { annotation_source: id(annotations.sourceId) }
+      : { annotation_query: annotations.query, annotation_format: annotations.format };
+    const result = record(await this.request("list", { limit: 20, cursor, ...lookup }, signal));
     const next = result.next_cursor;
     if (
       next !== null &&
@@ -717,6 +736,21 @@ export class LibraryClient {
         source.preview = preview?.trim() ? preview : null;
       }
       if (value.tags !== undefined) source.tags = tagLabels(value.tags);
+      if (value.notes !== undefined) {
+        const notes = text(value.notes);
+        if (Array.from(notes).length > 16000)
+          throw new LibraryClientError("invalid_response");
+        source.notes = notes;
+      }
+      if (value.summary !== undefined) {
+        const summary = record(value.summary);
+        const excerpt = text(summary.text);
+        const origin = summary.origin;
+        if (!source.published_version_id || !excerpt.trim() || Array.from(excerpt).length > 440 ||
+            (origin !== "document" && origin !== "page" && origin !== "caption" && origin !== "photo"))
+          throw new LibraryClientError("invalid_response");
+        source.summary = { text: excerpt, origin };
+      }
       if (value.bookmark !== undefined) {
         const bookmark = record(value.bookmark);
         const url = text(bookmark.url);
@@ -846,6 +880,7 @@ export class LibraryClient {
       (result.bookmark_indexing_enabled !== undefined &&
         typeof result.bookmark_indexing_enabled !== "boolean") ||
       (result.source_tags_enabled !== undefined && typeof result.source_tags_enabled !== "boolean") ||
+      (result.item_annotations_enabled !== undefined && typeof result.item_annotations_enabled !== "boolean") ||
       (result.pdf_enabled !== undefined &&
         typeof result.pdf_enabled !== "boolean") ||
       (result.docx_enabled !== undefined &&
@@ -873,6 +908,7 @@ export class LibraryClient {
         ? {}
         : { photo_descriptions_enabled: result.photo_descriptions_enabled }),
       ...(result.source_tags_enabled === undefined ? {} : { source_tags_enabled: result.source_tags_enabled }),
+      ...(result.item_annotations_enabled === undefined ? {} : { item_annotations_enabled: result.item_annotations_enabled }),
       ...(result.bookmarks_enabled === undefined
         ? {}
         : { bookmarks_enabled: result.bookmarks_enabled }),

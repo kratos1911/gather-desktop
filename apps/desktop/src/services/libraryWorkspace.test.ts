@@ -17,6 +17,30 @@ const setup = () => {
   return { workspace, send };
 };
 describe("library workspace (synthetic transport)", () => {
+  it("uses a paginated, model-free metadata lookup for matches outside the loaded page", async () => {
+    const { workspace, send } = setup();
+    const later = source(8);
+    send.mockResolvedValueOnce(reply({ items: Array.from({ length: 20 }, (_, index) => source(30 - index)),
+      next_cursor: "page_a", item_annotations_enabled: true }));
+    await workspace.loadSources();
+    expect(workspace.getSnapshot().itemAnnotationsEnabled).toBe(true);
+    send.mockResolvedValueOnce(reply({ items: [{ ...later, notes: "Passport renewal" }],
+      next_cursor: null, item_annotations_enabled: true }));
+    await workspace.search("passport", { query: "passport", format: "all" });
+    expect(workspace.getSnapshot().annotationResults?.items[0].source_id).toBe(later.source_id);
+    const [input, options] = send.mock.calls[1];
+    expect(JSON.parse(String(options?.body))).toMatchObject({
+      annotation_query: "passport", annotation_format: "all",
+    });
+    expect(new URL(String(input)).pathname).toBe("/v1/list");
+    expect(send).toHaveBeenCalledTimes(2);
+    send.mockResolvedValueOnce(reply({ items: [{ ...later, notes: "Passport renewal" }], next_cursor: null }));
+    await workspace.loadAnnotationDetail(later.source_id);
+    expect(workspace.getSnapshot().annotationDetail?.notes).toBe("Passport renewal");
+    expect(JSON.parse(String(send.mock.calls[2][1]?.body))).toMatchObject({
+      annotation_source: later.source_id,
+    });
+  });
   it("finishes a short exact search without waiting for an embedding", async () => {
     const { workspace, send } = setup();
     send.mockResolvedValueOnce(

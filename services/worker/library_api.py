@@ -30,6 +30,7 @@ ROUTES = {
     '/v1/bookmark': ({'request_id', 'title', 'url', 'notes'}, set()),
     '/v1/bookmark-index': ({'source_id', 'final_url', 'content_type', 'content_base64'}, set()),
     '/v1/tag': ({'source_id','label','add'}, set()),
+    '/v1/item-notes': ({'source_id','notes','expected'}, set()),
     '/v1/search': ({'query'}, {'limit'}),
     '/v1/search-previews': ({'query'}, {'limit','photo_descriptions'}),
     '/v1/search-keywords': ({'query'}, {'limit','photo_descriptions'}),
@@ -37,7 +38,7 @@ ROUTES = {
     '/v1/open': ({'source_id', 'version_id'}, set()),
     '/v1/open-original': ({'source_id', 'version_id'}, {'known_sha256'}),
     '/v1/delete': ({'source_id'}, set()),
-    '/v1/list': (set(), {'limit','cursor'}),
+    '/v1/list': (set(), {'limit','cursor','annotation_query','annotation_format','annotation_source'}),
     '/v1/model-status': (set(), set()),
     '/v1/process': ({'source_id','job_id','expected_attempts'}, set()),
     '/v1/cleanup': ({'source_id'}, set()),
@@ -57,7 +58,22 @@ def validate(path, value):
     if path == '/v1/process' and (type(value['expected_attempts']) is not int or not 0<=value['expected_attempts']<=2):
         raise ValueError()
     if path == '/v1/list':
-        parameters(**value)
+        parameters(value.get('limit',20),value.get('cursor'))
+        if 'annotation_source' in value:
+            identifier(value['annotation_source'])
+            if 'annotation_query' in value or value.get('cursor') is not None:
+                raise ValueError()
+        if 'annotation_format' in value and 'annotation_query' not in value:
+            raise ValueError()
+        if 'annotation_query' in value and (
+            type(value['annotation_query']) is not str or not value['annotation_query'].strip()
+            or len(value['annotation_query'].encode())>8192 or value.get('annotation_format','all')
+            not in ('all','bookmark','image','pdf','docx','markdown','text')):
+            raise ValueError()
+    if path == '/v1/item-notes' and (
+        type(value['notes']) is not str or len(value['notes'])>2048
+        or type(value['expected']) is not str or len(value['expected'])>16000):
+        raise ValueError()
     if path == '/v1/import':
         if 'confirm_cloud_storage' in value and type(value['confirm_cloud_storage']) is not bool:
             raise ValueError()
@@ -258,7 +274,8 @@ class LibraryAPI:
                 method = getattr(session, {'/v1/import':'import_text','/v1/list':'list_sources',
                     '/v1/model-status':'model_status','/v1/search-previews':'search_previews',
                     '/v1/search-keywords':'search_keywords',
-                    '/v1/open-original':'open_original','/v1/bookmark-index':'bookmark_index'}.get(path, path[4:]))
+                    '/v1/open-original':'open_original','/v1/bookmark-index':'bookmark_index',
+                    '/v1/item-notes':'item_notes'}.get(path, path[4:]))
                 if path in (*SEARCH_ROUTES,'/v1/model-status'):
                     return method(**value, cancel=cancel)
                 if path == '/v1/list' and self.file_previews:

@@ -9,6 +9,8 @@ import {
   type SourceText,
   type LibrarySource,
   type SavedOriginal,
+  type SourcePage,
+  type AnnotationSearch,
 } from "./libraryClient";
 import type { ModelStatus } from "./modelAvailability";
 import { captureBookmarkPage } from "./bookmarks";
@@ -22,6 +24,8 @@ export type LibraryState = Readonly<{
   imported: ImportReceipt | null;
   processing: ProcessingStatus | null;
   results: SearchResult | null;
+  annotationResults: SourcePage | null;
+  annotationDetail: LibrarySource | null;
   searchTiming: Readonly<{ started: number; received: number }> | null;
   importTiming: Readonly<{
     started: number;
@@ -43,6 +47,7 @@ export type LibraryState = Readonly<{
   bookmarksEnabled: boolean;
   bookmarkIndexingEnabled: boolean;
   sourceTagsEnabled: boolean;
+  itemAnnotationsEnabled: boolean;
   photoSearchEnabled: boolean;
   photoDescriptionsEnabled: boolean;
   searchPreviewsEnabled: boolean;
@@ -59,6 +64,8 @@ const initial = (): LibraryState => ({
   imported: null,
   processing: null,
   results: null,
+  annotationResults: null,
+  annotationDetail: null,
   searchTiming: null,
   importTiming: null,
   opened: null,
@@ -76,6 +83,7 @@ const initial = (): LibraryState => ({
   bookmarksEnabled: false,
   bookmarkIndexingEnabled: false,
   sourceTagsEnabled: false,
+  itemAnnotationsEnabled: false,
   photoSearchEnabled: false,
   photoDescriptionsEnabled: false,
   searchPreviewsEnabled: false,
@@ -423,6 +431,8 @@ export class LibraryWorkspace {
             nextCursor: null,
             opened: null,
             results: null,
+            annotationResults: null,
+            annotationDetail: null,
           }),
     });
     await this.perform(
@@ -451,6 +461,7 @@ export class LibraryWorkspace {
           bookmarksEnabled: page.bookmarks_enabled === true,
           bookmarkIndexingEnabled: page.bookmark_indexing_enabled === true,
           sourceTagsEnabled: page.source_tags_enabled === true,
+          itemAnnotationsEnabled: page.item_annotations_enabled === true,
           photoSearchEnabled: page.image_enabled === true && page.photo_search_enabled === true,
           photoDescriptionsEnabled: page.photo_descriptions_enabled === true,
           searchPreviewsEnabled: page.search_previews_enabled === true,
@@ -487,13 +498,41 @@ export class LibraryWorkspace {
     let updated = false;
     await this.perform((signal) => this.client.changeTag(sourceId, label, add, signal), (tags) => {
       updated = true;
-      this.update({
-        sources: this.state.sources.map((source) =>
-          source.source_id === sourceId ? { ...source, tags } : source,
-        ),
-      });
+      this.updateItem(sourceId, (source) => ({ ...source, tags }));
     });
     return updated;
+  }
+  private updateItem(sourceId: string, change: (source: LibrarySource) => LibrarySource) {
+    const update = (source: LibrarySource) => source.source_id === sourceId ? change(source) : source;
+    const page = this.state.annotationResults;
+    this.update({
+      sources: this.state.sources.map(update),
+      annotationResults: page && { ...page, items: page.items.map(update) },
+      annotationDetail: this.state.annotationDetail && update(this.state.annotationDetail),
+    });
+  }
+
+  async saveItemNotes(sourceId: string, notes: string, expected: string):
+    Promise<{ notes: string; saved: boolean } | null> {
+    let receipt: Awaited<ReturnType<LibraryClient["saveItemNotes"]>> | null = null;
+    await this.perform((signal) => this.client.saveItemNotes(sourceId, notes, expected, signal), (saved) => {
+      receipt = saved;
+      this.updateItem(sourceId, (source) => ({
+        ...source,
+        notes: saved.notes,
+        ...(source.bookmark ? { bookmark: { ...source.bookmark, notes: saved.notes } } : {}),
+      }));
+    });
+    return receipt;
+  }
+
+  async loadAnnotationDetail(sourceId: string) {
+    await this.perform(async (signal) => {
+      const page = await this.client.listSources(null, signal, { sourceId });
+      if (page.items.length > 1 || (page.items[0] && page.items[0].source_id !== sourceId))
+        throw new LibraryClientError("invalid_response");
+      return page.items[0] ?? null;
+    }, (item) => this.update({ annotationDetail: item }));
   }
   async indexBookmark(sourceId: string, url: string): Promise<boolean> {
     let queued = false;
@@ -515,7 +554,7 @@ export class LibraryWorkspace {
     );
     return queued;
   }
-  async search(query: string): Promise<void> {
+  async search(query: string, annotations?: AnnotationSearch, contentAllowed = true): Promise<void> {
     // Clear previous results immediately; do not display old hits under a new query.
     if (this.state.busy) throw new LibraryClientError("busy");
     if (!this.state.signedIn) throw new LibraryClientError("session_required");
@@ -526,12 +565,18 @@ export class LibraryWorkspace {
       query.trim().split(/\s+/).length <= 3;
     this.update({
       results: null,
+      annotationResults: null,
+      annotationDetail: null,
       opened: null,
       searching: true,
       searchTiming: null,
     });
     await this.perform(
       async (signal) => {
+        if (annotations && this.state.itemAnnotationsEnabled) {
+          const found = await this.client.listSources(null, signal, annotations);
+          if (found.items.length || !contentAllowed) return found;
+        }
         let matches: SearchResult | null = null;
         if (this.state.keywordSearchEnabled && !query.trimEnd().endsWith("?")) {
           try {
@@ -577,7 +622,8 @@ export class LibraryWorkspace {
       },
       (results) =>
         this.update({
-          results,
+          results: "items" in results ? null : results,
+          annotationResults: "items" in results ? results : null,
           searching: false,
           searchTiming: this.state.searchTiming ?? {
             started,
@@ -591,9 +637,22 @@ export class LibraryWorkspace {
     if (this.state.busy) throw new LibraryClientError("busy");
     this.update({
       results: null,
+      annotationResults: null,
+      annotationDetail: null,
       opened: null,
       error: null,
       searchTiming: null,
+    });
+  }
+  async loadMoreAnnotationResults(annotations: AnnotationSearch) {
+    const previous = this.state.annotationResults;
+    if (!previous?.next_cursor) return;
+    await this.perform((signal) => this.client.listSources(previous.next_cursor, signal, annotations), (page) => {
+      const seen = new Set(previous.items.map((source) => source.source_id));
+      this.update({ annotationResults: {
+        ...page,
+        items: [...previous.items, ...page.items.filter((source) => !seen.has(source.source_id))],
+      } });
     });
   }
   closeSource(): void {
@@ -647,6 +706,7 @@ export class LibraryWorkspace {
         }
         // Discard affected result set (byte/citation totals cannot be left stale).
         hidden = true;
+        const annotationPage = this.state.annotationResults;
         this.update({
           cleanupSourceId: sourceId,
           cleanedSourceId: null,
@@ -656,6 +716,11 @@ export class LibraryWorkspace {
           sources: this.state.sources.filter(
             (source) => source.source_id !== sourceId,
           ),
+          annotationResults: annotationPage && {
+            ...annotationPage, items: annotationPage.items.filter((source) => source.source_id !== sourceId),
+          },
+          annotationDetail: this.state.annotationDetail?.source_id === sourceId
+            ? null : this.state.annotationDetail,
           results: this.state.results?.windows.some(
             (w) => w.source_id === sourceId,
           )

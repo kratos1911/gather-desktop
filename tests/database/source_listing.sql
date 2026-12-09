@@ -36,6 +36,37 @@ select gather_private.enqueue_text_job('00000000-0000-0000-0000-000000000001','1
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
 select pg_temp.assert_true((select count(*)=3 and bool_and(title like 'A %') from public.list_library_sources()),'list is owner-scoped and tombstones hidden');
+select pg_temp.assert_true((select summary='Synthetic note' and summary_origin='document'
+  from public.list_library_item_annotations(array['10000000-0000-0000-0000-000000000003'::uuid])),
+  'a file summary is produced when its version is published');
+select pg_temp.assert_true((select count(*)=1 and bool_and(title='A 3')
+  from public.find_library_annotation_sources('synthe','text',20,null,null,null)),
+  'submitted search finds a stored summary by prefix');
+select pg_temp.assert_true(public.save_library_item_notes('10000000-0000-0000-0000-000000000002',
+  E'Passport renewal\nCabinet folder','')->>'saved'='true','owner can write a private multiline note');
+select pg_temp.assert_true(public.save_library_item_notes('10000000-0000-0000-0000-000000000002',
+  'stale replacement','')->>'saved'='false','stale revision does not overwrite a newer note');
+select pg_temp.assert_true((select count(*)=1 and bool_and(title='A 2')
+  from public.find_library_annotation_sources('renew cabinet','text',20,null,null,null)),
+  'an unpublished item can be found by its note');
+select pg_temp.assert_true((select count(*)=0
+  from public.find_library_annotation_sources('renew','pdf',20,null,null,null)),
+  'annotation search applies the selected file format');
+select pg_temp.assert_true(public.save_library_item_notes('20000000-0000-0000-0000-000000000001',
+  'foreign note','') is null,'another owner cannot write known item notes');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select pg_temp.assert_true((select count(*)=0
+  from public.find_library_annotation_sources('renew','all',20,null,null,null)),
+  'another account cannot retrieve a private note match');
+select pg_temp.assert_true((select count(*)=0
+  from public.find_library_annotation_sources(null,'all',20,null,null,'10000000-0000-0000-0000-000000000002')),
+  'direct item details lookup does not expose another account');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select pg_temp.assert_true(public.save_library_item_notes('10000000-0000-0000-0000-000000000002',
+  '',E'Passport renewal\nCabinet folder')->>'saved'='true','owner can clear a note');
+select pg_temp.assert_true((select count(*)=0
+  from public.find_library_annotation_sources('renew','all',20,null,null,null)),
+  'clearing a note removes its search terms');
 select pg_temp.assert_true((select array_agg(title)=array['A 3','A 2'] from public.list_library_sources(1)),'unique ID breaks timestamp ties; bounded lookahead');
 select pg_temp.assert_true((select array_agg(title)=array['A 1'] from public.list_library_sources(1,'2026-10-26T01:00:00.000001Z','10000000-0000-0000-0000-000000000002')),'next page strictly excludes cursor and earlier items');
 select pg_temp.assert_true((select count(*)=0 from public.list_library_sources(1,'2026-10-26T01:00:00.000001Z','10000000-0000-0000-0000-000000000001')),'last page is empty');
@@ -131,6 +162,9 @@ select pg_temp.assert_true((select insights->>'summary'='The orchid reserves a q
   and insights->'suggested_tags'='["orchid"]'::jsonb
   from public.list_published_bookmark_details(array[:'snap_version'::uuid])),
   'owner reads only the original version-bound summary and tags');
+select pg_temp.assert_true((select summary='The orchid reserves a quiet shelf' and summary_origin='page'
+  from public.list_library_item_annotations(array[:'bookmark_id'::uuid])),
+  'bookmark item summary preserves the captured article summary');
 select pg_temp.assert_true(
   public.change_library_tag(:'bookmark_id','Audio Notes',true) = '{"tags":["Audio Notes"]}'::jsonb,
   'owner can add a saved tag');
@@ -168,6 +202,9 @@ select pg_temp.assert_true(
   and (select count(*)=0 from public.list_library_bookmarks(array[:'bookmark_id'::uuid])),
   'a delayed duplicate save cannot restore deleted bookmark data');
 reset role;
+select pg_temp.assert_true(not exists(
+  select 1 from gather_private.item_summaries where version_id=:'snap_version'::uuid),
+  'bookmark cleanup removes the saved summary and its search index entry');
 insert into gather_private.trial_eligibility(owner_id)
   values('00000000-0000-0000-0000-000000000001');
 set local role authenticated;

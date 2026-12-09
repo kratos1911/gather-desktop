@@ -11,6 +11,9 @@ Gather 0.1.10 selects link summary text from the versioned
 snapshot and stores the summary and candidate tags with that snapshot. It adds
 no external recipient and uses existing publication and deletion boundaries.
 Tag autocomplete uses only the current account's loaded Library.
+The item annotation candidate stores private notes in the existing source row.
+Their keyword index is queried through the owner-scoped Library, and note
+content is excluded from the model indexing pipeline.
 
 17 November automatic recovery uses the same reviewed file/model processors.
 Temporary processing failures may send the same incomplete passage again in

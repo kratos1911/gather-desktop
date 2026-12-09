@@ -11,6 +11,23 @@ SOURCE = '00000000-0000-0000-0000-000000000002'
 
 
 class LibraryTests(unittest.TestCase):
+    def test_annotation_search_returns_owned_metadata_without_inference(self):
+        session = LibrarySession(self.api, self.factory, self.provider, item_annotations=True)
+        timestamp = '2026-12-09T00:00:00.000000Z'
+        source = dict(source_id=SOURCE,title='Queued note',kind='file',created_at=timestamp,
+                      published_version_id=None,processing_version_id=None,job_id=None,
+                      state=None,attempts=None,error_code=None)
+        self.api.side_effect = [
+            {'id':OWNER}, [source],
+            [{'source_id':SOURCE,'version_id':None,'notes':'Passport renewal','summary':None,'tags':None}],
+        ]
+        page = session.list_sources(annotation_query='renew',annotation_format='text')
+        self.assertEqual(page['items'][0]['notes'], 'Passport renewal')
+        self.assertTrue(page['item_annotations_enabled'])
+        self.assertEqual(self.api.call_args_list[1].args[1],'/rest/v1/rpc/find_library_annotation_sources')
+        self.provider.infer.assert_not_called()
+        self.factory.assert_not_called()
+
     def test_article_summary_keeps_complete_saved_sentences_in_order(self):
         first = 'Orchid lighting should be indirect during the summer months.'
         second = 'For orchids, artificial lighting also works during winter.'

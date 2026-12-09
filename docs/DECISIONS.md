@@ -1,3 +1,8 @@
+9 December: attach summaries to published versions and retain editable notes
+on the owned source. Match loaded metadata on the device and use a bounded
+keyword index for later pages. Keep note editing and indexing out of the model
+pipeline.
+
 9 December: give every Library tile one action and keep excerpts, citations,
 metadata and management controls in item details. Use saved thumbnails and
 type icons for covers so browsing makes no new image or preview requests.

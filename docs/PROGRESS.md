@@ -3,6 +3,16 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 9 December 2026 — Searchable item summaries and notes
+
+Added exact-version summaries and editable private notes to item details.
+The database checks verified publication, ownership, note conflicts and
+clearing, keyword matches and cleanup. The 117 frontend and 26 backend tests,
+lint, and Windows build passed. An isolated Windows check saved a note and
+found the item by its summary or note with zero search requests. Renders
+at 1,280 and 640 pixels are under `output/item-annotations/`.
+The migration and desktop change remain local.
+
 ## 9 December 2026 — Minimal Library gallery
 
 Replaced dense cards with image-led tiles and moved actions and metadata into

@@ -13,6 +13,7 @@ import {
   LibraryClient,
   LibraryClientError,
   isImageMedia,
+  type AnnotationFormat,
   type LibrarySource,
   type ProcessingStatus,
   type SearchWindow,
@@ -44,6 +45,7 @@ import {
 import { TextFileImport } from "./TextFileImport";
 import BookmarkForm from "./BookmarkForm";
 import SourceTags from "./SourceTags";
+import ItemNotes from "./ItemNotes";
 import { ModelConnection } from "./ModelConnection";
 import { PolicyPage, type PolicyKind } from "./PolicyPage";
 import AppUpdate from "./AppUpdate";
@@ -97,6 +99,7 @@ const messages: Record<string, string> = {
   session_changed: "Your saved sign-in changed. Sign in again.",
   source_unavailable:
     "This saved version is no longer available. Refresh your library to see its current state.",
+  invalid_item_notes: "Use up to 2,048 characters of plain text for a note.",
   original_save_failed:
     "Gather could not save a copy in Downloads. Check that the folder is available and try again.",
   original_saved_without_viewer:
@@ -183,6 +186,10 @@ const filters = [
   "Links",
 ] as const;
 type Filter = (typeof filters)[number];
+const annotationFormats: Record<Filter, AnnotationFormat> = {
+  Everything: "all", Links: "bookmark", Images: "image", PDFs: "pdf",
+  "Word documents": "docx", Markdown: "markdown", "Text files": "text",
+};
 type Panel = "import" | "bookmark" | "settings" | PolicyKind | null;
 
 function Icon({
@@ -865,7 +872,9 @@ export default function Library() {
     const previous = grouped.get(id);
     if (!previous || hit.seed_rank < previous.seed_rank) grouped.set(id, hit);
   }
-  const sourceById = new Map(state.sources.map((source) => [source.source_id, source]));
+  const sourceById = new Map([...state.sources, ...(state.annotationResults?.items ?? []),
+      ...(state.annotationDetail ? [state.annotationDetail] : [])]
+    .map((source) => [source.source_id, source]));
   const results = [...grouped.values()].filter((hit) =>
     sourceById.get(hit.source_id)?.kind === "bookmark"
       ? filter === "Everything" || filter === "Links"
@@ -985,8 +994,31 @@ export default function Library() {
       : [];
   const photoOnlySearch = photoMatches.length > 0 &&
     (filter === "Images" || photoLabelQuery === "two people");
-  const localOnlySearch = bookmarkOnlySearch || photoOnlySearch;
-  const showResults = state.results !== null || (localOnlySearch && submitted !== null);
+  const annotationIndex = useMemo(() => state.itemAnnotationsEnabled ? state.sources.map((source) => ({
+    id: source.source_id,
+    fields: [documentWords(source.notes ?? ""), documentWords(source.summary?.text ?? "")],
+  })) : [], [state.sources, state.itemAnnotationsEnabled]);
+  const annotationIds = new Set(queryWords.join("").length >= 2
+    ? annotationIndex.filter(({ fields }) => fields.some((terms) =>
+        queryWords.every((word) => terms.some((term) => term.startsWith(word))),
+      )).map(({ id }) => id)
+    : []);
+  const annotationMatches = sources.filter((source) => annotationIds.has(source.source_id));
+  const annotationAcrossPages = state.itemAnnotationsEnabled &&
+    (state.nextCursor !== null || state.libraryStatus === "error");
+  const localAnnotationSearch = annotationMatches.length > 0 && !annotationAcrossPages;
+  const localOnlySearch = bookmarkOnlySearch || photoOnlySearch || localAnnotationSearch;
+  const contentSearchAllowed = !knownEmpty &&
+    (state.keywordSearchEnabled || state.modelStatus?.state !== "model_budget_exhausted");
+  const canSubmitSearch = state.signedIn && !state.busy && !!query.trim() &&
+    (localOnlySearch || annotationAcrossPages || contentSearchAllowed);
+  const showResults = state.results !== null || state.annotationResults !== null ||
+    ((bookmarkOnlySearch || photoOnlySearch) && submitted !== null) ||
+    (localAnnotationSearch && submitted === query.trim());
+  const annotationTiles = state.annotationResults?.items ??
+    (localAnnotationSearch && submitted === query.trim() ? annotationMatches : null);
+  const showAnnotationMatches = annotationMatches.length > 0 &&
+    (!showResults || submitted !== query.trim());
   const previewHit = previewTarget?.search
     ? grouped.get(`${previewTarget.sourceId}/${previewTarget.versionId}`)
     : undefined;
@@ -1012,12 +1044,13 @@ export default function Library() {
     ? bookmarkVersion?.social?.creator || previewPlatform || bookmarkAddress(previewBookmark.url).hostname
     : previewFile ? fileLabel(previewFile.title) : "";
   const bookmarkSummary = resultExcerpt(bookmarkVersion?.insights?.summary ?? "");
+  const itemSummary = detailSource?.published_version_id === previewVersion ? detailSource?.summary : undefined;
   const previewPhoto = photoForVersion(detailSource, previewVersion);
   const previewExcerpt = previewHit && !previewHit.photo_description
     ? resultExcerpt(previewHit.text, submitted ?? "")
-    : bookmarkSummary ? ""
+    : bookmarkSummary || itemSummary ? ""
       : resultExcerpt(bookmarkVersion?.social?.caption.trim() || previewSource?.preview ||
-          previewBookmark?.notes || "");
+          (!state.itemAnnotationsEnabled ? previewBookmark?.notes : "") || "");
   const photoDescription = previewHit?.photo_description ? previewHit.text : previewPhoto?.description;
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -1044,7 +1077,10 @@ export default function Library() {
     searchResult: boolean,
   ) {
     setOpeningOriginal(false);
-    setPreviewTarget({ sourceId, versionId, search: searchResult, source: sourceById.get(sourceId) });
+    const source = sourceById.get(sourceId);
+    setPreviewTarget({ sourceId, versionId, search: searchResult, source });
+    if (!source && state.itemAnnotationsEnabled)
+      act(() => workspace.loadAnnotationDetail(sourceId));
   }
 
   return (
@@ -1136,18 +1172,11 @@ export default function Library() {
               className="library-search"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (
-                  !state.signedIn ||
-                  state.busy ||
-                  !query.trim() ||
-                  (!localOnlySearch && (knownEmpty ||
-                    (!state.keywordSearchEnabled &&
-                      state.modelStatus?.state === "model_budget_exhausted")))
-                )
-                  return;
+                if (!canSubmitSearch) return;
                 setSubmitted(query.trim());
-                if (photoOnlySearch) workspace.clearSearch();
-                if (!localOnlySearch) act(() => workspace.search(query.trim()));
+                if (photoOnlySearch || localAnnotationSearch) workspace.clearSearch();
+                if (!localOnlySearch) act(() => workspace.search(query.trim(), annotationAcrossPages
+                  ? { query: query.trim(), format: annotationFormats[filter] } : undefined, contentSearchAllowed));
               }}
             >
               <label className="sr-only" htmlFor="library-search">
@@ -1173,14 +1202,7 @@ export default function Library() {
               <button
                 className="search-submit"
                 aria-label="Search saved files"
-                disabled={
-                  !state.signedIn ||
-                  state.busy ||
-                  !query.trim() ||
-                  (!localOnlySearch && (knownEmpty ||
-                    (!state.keywordSearchEnabled &&
-                      state.modelStatus?.state === "model_budget_exhausted")))
-                }
+                disabled={!canSubmitSearch}
               >
                 <Icon kind="search" />
                 <span>Search</span>
@@ -1226,7 +1248,14 @@ export default function Library() {
                         filter === value ? "filter-chip active" : "filter-chip"
                       }
                       aria-pressed={filter === value}
-                      onClick={() => setFilter(value)}
+                      onClick={() => {
+                        if (state.busy) return;
+                        if (state.annotationResults) {
+                          workspace.clearSearch();
+                          setSubmitted(null);
+                        }
+                        setFilter(value);
+                      }}
                     >
                       {value}
                     </button>
@@ -1462,6 +1491,14 @@ export default function Library() {
           </section>
         ) : (
           <>
+            {showAnnotationMatches && (
+              <section className="typeahead-matches" aria-label="Matching notes and summaries">
+                <h2>Matching notes and summaries</h2>
+                <ul className="saved-grid">
+                  {annotationMatches.slice(0, 8).map((source) => savedTile(source))}
+                </ul>
+              </section>
+            )}
             {photoMatches.length > 0 && (
               <section
                 className="typeahead-matches"
@@ -1543,7 +1580,8 @@ export default function Library() {
               aria-label={showResults ? "Search results" : "Saved files"}
             >
               {showResults
-                ? results.map((hit) => {
+                ? annotationTiles ? annotationTiles.map((source) => savedTile(source))
+                : results.map((hit) => {
                     const source = sourceById.get(hit.source_id);
                     return (
                       <GalleryTile
@@ -1556,14 +1594,16 @@ export default function Library() {
                       />
                     );
                   })
-                : sources.filter((source) => !source.bookmark || !showBookmarkMatches)
+                : sources.filter((source) => (!source.bookmark || !showBookmarkMatches) &&
+                    (!showAnnotationMatches || !annotationIds.has(source.source_id)))
                     .map((source) => savedTile(source))}
             </ul>
             {state.libraryStatus === "ready" &&
               !showBookmarkMatches &&
+              !showAnnotationMatches &&
               !photoMatches.length &&
               !documentMatches.length &&
-              !(showResults ? results.length : sources.length) && (
+              !(showResults ? annotationTiles?.length ?? results.length : sources.length) && (
                 <div className="library-empty" role="status">
                   <h2>
                     {showResults
@@ -1583,9 +1623,18 @@ export default function Library() {
               )}
             {knownEmpty && !state.sources.some((source) => source.bookmark) && (
               <p className="library-footnote">
-                No published files to search yet. Search becomes available after
-                processing; an empty library makes no model request.
+                {state.itemAnnotationsEnabled && state.sources.length
+                  ? "File content becomes searchable after processing. You can already search your notes."
+                  : "No published files to search yet. Search becomes available after processing; an empty library makes no model request."}
               </p>
+            )}
+            {state.annotationResults?.next_cursor && submitted && (
+              <button className="load-more" disabled={state.busy}
+                onClick={() => act(() => workspace.loadMoreAnnotationResults({
+                  query: submitted, format: annotationFormats[filter],
+                }))}>
+                Load more results
+              </button>
             )}
             {!showResults && state.nextCursor && (
               <button
@@ -1845,25 +1894,43 @@ export default function Library() {
               src={`data:image/jpeg;base64,${previewPhoto.thumbnail_base64}`}
             />
           )}
-          {photoDescription && (
+          {photoDescription && photoDescription !== itemSummary?.text && (
             <>
               <p className="result-citation">Generated photo description</p>
               <p className="file-preview-excerpt">{photoDescription}</p>
             </>
           )}
-          {bookmarkSummary && (
+          {itemSummary && (
+            <section className="bookmark-summary" aria-label="Item summary">
+              <h3>{itemSummary.origin === "caption" ? "Summary of public caption"
+                : itemSummary.origin === "page" ? "Summary of saved page" : "Summary"}</h3>
+              {itemSummary.origin === "photo" && <p className="result-citation">Generated photo description</p>}
+              <p className="file-preview-excerpt">{itemSummary.text}</p>
+            </section>
+          )}
+          {state.itemAnnotationsEnabled && !itemSummary && !bookmarkSummary && !photoDescription && (
+            <section className="bookmark-summary" aria-label="Item summary">
+              <h3>Summary</h3>
+              <p className="item-detail-origin">
+                {indexableBookmark
+                  ? "Index the page to create a summary."
+                  : "No saved text or description is available to summarize."}
+              </p>
+            </section>
+          )}
+          {!itemSummary && bookmarkSummary && (
             <section className="bookmark-summary" aria-label="Link summary">
               <h3>{previewPlatform ? "Summary of public caption" : "Summary of saved page"}</h3>
               <p className="file-preview-excerpt">{bookmarkSummary}</p>
             </section>
           )}
-          {previewExcerpt && previewExcerpt !== bookmarkSummary &&
+          {previewExcerpt && previewExcerpt !== bookmarkSummary && previewExcerpt !== itemSummary?.text &&
             !previewHit?.photo_description && previewPhoto?.has_text !== false && (
             <p className="file-preview-excerpt">
               {previewExcerpt}
             </p>
           )}
-          {!previewBookmark && !previewPhoto && !photoDescription && !previewExcerpt && (
+          {!state.itemAnnotationsEnabled && !previewBookmark && !previewPhoto && !photoDescription && !previewExcerpt && (
             <p className="file-preview-excerpt">A short preview isn’t available for this file.</p>
           )}
           {previewHit && !previewHit.photo_description && (
@@ -1960,9 +2027,9 @@ export default function Library() {
             </button>
           </div>
           </div>
-          {detailSource && state.sourceTagsEnabled && (
+          {detailSource && (state.sourceTagsEnabled || state.itemAnnotationsEnabled) && (
             <aside className="item-detail-sidebar">
-              <SourceTags key={detailSource.source_id} source={detailSource} busy={state.busy}
+              {state.sourceTagsEnabled && <SourceTags key={detailSource.source_id} source={detailSource} busy={state.busy}
                 libraryTags={state.sources.flatMap((source) => source.tags ?? [])}
                 onChange={async (label, add) => {
                   const started = epoch.current;
@@ -1974,8 +2041,22 @@ export default function Library() {
                       setLocalError(error instanceof LibraryClientError ? error.code : "operation_failed");
                     return false;
                   }
-                }} />
-              {previewBookmark?.notes && previewExcerpt !== resultExcerpt(previewBookmark.notes) && (
+                }} />}
+              {state.itemAnnotationsEnabled && <ItemNotes key={detailSource.source_id}
+                notes={detailSource.notes ?? ""} busy={state.busy}
+                onSave={async (draft, expected) => {
+                  const started = epoch.current;
+                  setLocalError(null);
+                  try {
+                    const receipt = await workspace.saveItemNotes(detailSource.source_id, draft, expected);
+                    return started === epoch.current ? receipt : null;
+                  } catch (error) {
+                    if (started === epoch.current)
+                      setLocalError(error instanceof LibraryClientError ? error.code : "operation_failed");
+                    return null;
+                  }
+                }} />}
+              {!state.itemAnnotationsEnabled && previewBookmark?.notes && previewExcerpt !== resultExcerpt(previewBookmark.notes) && (
                 <div className="item-detail-note">
                   <h3>Notes</h3>
                   <p>{previewBookmark.notes}</p>

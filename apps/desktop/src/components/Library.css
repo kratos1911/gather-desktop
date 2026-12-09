@@ -680,6 +680,44 @@
   color: var(--lib-muted);
   font-size: 13px;
 }
+.item-notes {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+}
+.item-notes > label {
+  font-size: 14px;
+  font-weight: 650;
+}
+.item-notes textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--lib-line);
+  border-radius: 8px;
+  color: var(--lib-ink);
+  background: var(--lib-canvas);
+  font: inherit;
+  font-size: 13px;
+}
+.item-notes textarea::placeholder,
+.item-notes p {
+  color: var(--lib-muted);
+}
+.item-notes textarea:focus-visible {
+  outline: 2px solid var(--lib-accent);
+  outline-offset: 2px;
+}
+.item-notes p {
+  margin: 0;
+  font-size: 13px;
+}
+.item-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
 .tag-list {
   display: flex;
   flex-wrap: wrap;
