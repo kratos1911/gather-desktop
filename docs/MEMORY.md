@@ -38,12 +38,10 @@ is historical and must not override this file.
   found the photo by its description. Loading the bundled extension is a
   one-time browser step. Edge and selected-text capture lack hosted evidence.
   See [browser capture](BOOKMARKS.md#browser-capture-for-windows).
-- The link-summary and tag-autocomplete candidate passed local checks.
-  Hosted bookmark summaries still require the additive migration and
-  feature flag. See [Link summaries](BOOKMARKS.md#link-summaries-and-reusable-tags).
-- Compact Library previews passed local Windows and frontend checks.
-  The desktop candidate reuses existing list and search data.
-  See [compact previews](FILE_PREVIEWS.md#compact-browsing-candidate).
+- Gather 0.1.10 serves link summaries and tag suggestions for new bookmark
+  snapshots. [Link summaries](BOOKMARKS.md#link-summaries-and-reusable-tags).
+- The 0.1.10 Windows update includes compact Library previews which reuse
+  existing list and search data. [Compact previews](FILE_PREVIEWS.md#compact-browsing-in-0110).
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing

@@ -115,7 +115,7 @@ admission. Optional Windows capture
 fetches a bounded public HTTPS response from the user's device. The API
 extracts UTF-8 text and queues an immutable snapshot in existing ingestion,
 with local suggestions and hosted keyword and semantic retrieval after
-publication. The local enrichment candidate derives a short extractive summary
+publication. The API derives a short extractive summary
 and tag suggestions from this snapshot and returns them with the same owned
 metadata. See [bookmarks](BOOKMARKS.md). R2 originals, PPTX and chat
 remain planned.

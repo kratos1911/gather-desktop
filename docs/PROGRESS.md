@@ -3,6 +3,17 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 9 December 2026 — Gather 0.1.10 live verification
+
+Reverified the 5 December rollout at 100% traffic on Mumbai revision
+`gather-library-pilot-trial-a53d6298` and checked the 0.1.10 update feed
+against the signed installer receipt. The bookmark enrichment migration's
+read and admission grants were checked before activation.
+In the updated Windows app a public example page reached ready, showed a
+generated summary and suggested tags, accepted a suggested tag, and opened
+its full saved snapshot from the compact preview. Removed the generated
+test bookmark and verified pilot A's original two-slot limit and two sources.
+
 ## 5 December 2026 — Compact Library previews
 
 Added published thumbnails to saved and matching-version search cards.

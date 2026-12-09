@@ -7,7 +7,7 @@ Qwen service receives generated text for embedding. The caption model runs
 on Gather's API with no additional external recipient. The file picker,
 browser opt-in and hosted download page disclose generated descriptions.
 
-The local bookmark enrichment candidate selects text from the versioned
+Gather 0.1.10 selects link summary text from the versioned
 snapshot and stores the summary and candidate tags with that snapshot. It adds
 no external recipient and uses existing publication and deletion boundaries.
 Tag autocomplete uses only the current account's loaded Library.

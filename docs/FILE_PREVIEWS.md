@@ -22,7 +22,7 @@ original takes one API request. The API calls Auth and then the original RPC.
 The previous API continues to support the preview for existing search results
 and the saved-text reader. That compatibility path uses its existing listing.
 
-## Compact browsing candidate
+## Compact browsing in 0.1.10
 
 Saved cards and submitted search results show up to 144 characters on two
 lines. Link cards prefer the saved summary, captured caption or snapshot
@@ -38,6 +38,10 @@ opens the exact saved text for a published bookmark, including a captured
 public caption. **Open link** goes to the original website. Opening the compact
 preview itself makes no additional request. Local typeahead and submitted
 hybrid search keep their existing paths.
+
+The signed Windows update is available through the existing Gather installer
+and update feed. In the live Windows check the compact card opened its preview
+and **Read snapshot** displayed the saved example-page text.
 
 ## Verified rollout on 17 November 2026
 

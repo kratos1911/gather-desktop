@@ -142,7 +142,7 @@ caption summaries.
 
 ## Link summaries and reusable tags
 
-The local enrichment candidate selects up to two sentences from the saved
+Gather 0.1.10 selects up to two sentences from the saved
 page text or the captured public caption. It ranks sentences using recurring
 terms and suggests up to five tags from that same text. For a caption without
 sentence punctuation it can use a short excerpt. The panel gives the source
@@ -160,9 +160,13 @@ creator names and inaccessible pages do not enter the summary. Previewing
 a saved link makes no new page request. Older bookmarks display their
 existing metadata until they have an enriched snapshot.
 
-Hosted enablement requires migration `202612050001_bookmark_insights.sql`,
-`GATHER_BOOKMARK_INSIGHTS=1`, existing bookmark indexing and source tags.
-The current live deployment does not enable this flag.
+The hosted API uses migration `202612050001_bookmark_insights.sql` and
+`GATHER_BOOKMARK_INSIGHTS=1` alongside existing bookmark indexing and source
+tags. Existing snapshots retain the metadata they already have.
+
+A live Windows check saved a public example page, displayed its published
+summary and suggestions, and saved one suggested tag through the owner route.
+Captured-caption summaries and autocomplete also have local fixture coverage.
 
 ## Delivery tasks
 
