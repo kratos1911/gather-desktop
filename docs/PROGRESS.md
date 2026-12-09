@@ -3,6 +3,17 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 9 December 2026 — Gather 0.1.11 rollout
+
+Applied the item annotation migration and verified restricted table access,
+anonymous RPC denial and the publication trigger. Three existing versions
+received summaries. Revision `gather-library-pilot-trial-0a4c7635` serves
+100% of traffic. The live update signature and installer hash match the
+verified build. The Windows app opened a previously saved test bookmark
+and displayed its summary and Notes field using the live Library API.
+The app found the same bookmark as the operator typed words from its note.
+The hosted check used existing data.
+
 ## 9 December 2026 — Searchable item summaries and notes
 
 Added exact-version summaries and editable private notes to item details.

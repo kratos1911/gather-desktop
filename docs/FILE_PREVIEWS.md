@@ -24,7 +24,7 @@ and the saved-text reader. That compatibility path uses its existing listing.
 
 ## Minimal Library gallery
 
-The local Windows candidate shows a cover and title for each saved item or
+Gather 0.1.11 shows a cover and title for each saved item or
 search match. Published images reuse their existing version-matched thumbnails.
 Items with no thumbnail use a type icon. Only items that need status feedback
 show a small activity mark with an accessible description.
@@ -36,7 +36,7 @@ and snapshots still open on request.
 
 ## Searchable summaries and notes
 
-The local candidate places a summary and an editable private note in item
+Gather 0.1.11 places a summary and an editable private note in item
 details. A summary belongs to the exact published version. Documents use
 extracts from saved text. Photos can reuse a generated description or
 recognized text. Links use the saved page or public caption, when available.
@@ -54,8 +54,9 @@ the note the editor started with so concurrent changes do not silently
 overwrite each other. Removing an item hides its matches immediately. Its
 summary index entry is removed with the stored version during cleanup.
 
-Hosted activation requires `202612090001_item_annotations.sql` and
-`GATHER_ITEM_ANNOTATIONS=1`. The current build and migration are local.
+The hosted release uses `202612090001_item_annotations.sql` with
+`GATHER_ITEM_ANNOTATIONS=1`. Existing published versions with readable
+evidence get summaries through the migration.
 
 ## Compact browsing in 0.1.10
 
