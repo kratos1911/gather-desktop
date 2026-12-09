@@ -9,6 +9,10 @@ surfaces, compact filters and genuine file cards inspired by the user's mymind
 reference. Import review and diagnostics live in secondary panels. Tokens,
 provenance and checks: [UNIFIED_LIBRARY.md](UNIFIED_LIBRARY.md).
 
+The minimal Library gallery gives images a large cover and uses simple type
+icons for other items. Each tile opens details, where metadata and management
+actions are available together. See [gallery behavior](FILE_PREVIEWS.md#minimal-library-gallery).
+
 Separate sample-only system (15 October redesign): locally bundled Manrope variable sans-serif,
 Segoe UI document text, forest navigation, citron selections, coral secondary
 highlights and light reading surfaces. Named color/spacing/radius tokens, solid

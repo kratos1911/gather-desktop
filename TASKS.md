@@ -107,6 +107,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-046 | Browser capture distributed in the 0.1.9 installer | Live Chrome sends a public tab and photo to the signed-in Windows Library, both ready. Selected text passed locally. Edge and normal-profile installation remain unverified. [Setup and limits](docs/BOOKMARKS.md#browser-capture-for-windows) |
 | TASK-047 | Link summaries and reusable tags live in 0.1.10 | Published a public test page, opened the generated summary, and saved a suggested tag in the Windows app. Tag autocomplete and captured-caption enrichment passed locally. [Contract](docs/BOOKMARKS.md#link-summaries-and-reusable-tags) |
 | TASK-048 | Compact Library previews live in 0.1.10 | The signed Windows update shows compact excerpts and version-matched thumbnails. Opened a full saved test snapshot from the compact preview on the live service. [File previews](docs/FILE_PREVIEWS.md#compact-browsing-in-0110) |
+| TASK-049 | Minimal Library gallery verified locally | Image-led tiles with one action. Excerpts, tags, indexing, processing recovery and deletion are in item details. Wide and narrow Windows fixtures passed. [Gallery design](docs/FILE_PREVIEWS.md#minimal-library-gallery) |
 
 ## Latest verification
 

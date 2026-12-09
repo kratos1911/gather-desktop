@@ -1,3 +1,7 @@
+9 December: give every Library tile one action and keep excerpts, citations,
+metadata and management controls in item details. Use saved thumbnails and
+type icons for covers so browsing makes no new image or preview requests.
+
 5 December: use the existing published thumbnails and capped excerpts in
 the Library cards. Match the saved version before drawing a thumbnail for a
 search result. Open originals and full snapshots through their existing

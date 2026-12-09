@@ -22,6 +22,18 @@ original takes one API request. The API calls Auth and then the original RPC.
 The previous API continues to support the preview for existing search results
 and the saved-text reader. That compatibility path uses its existing listing.
 
+## Minimal Library gallery
+
+The local Windows candidate shows a cover and title for each saved item or
+search match. Published images reuse their existing version-matched thumbnails.
+Items with no thumbnail use a type icon. Only items that need status feedback
+show a small activity mark with an accessible description.
+
+Select a tile to see excerpts, citations, dates, tags, processing status
+and available actions. The detail stays open during recovery metadata refresh.
+Opening item details uses the existing list or search data. Full originals
+and snapshots still open on request.
+
 ## Compact browsing in 0.1.10
 
 Saved cards and submitted search results show up to 144 characters on two

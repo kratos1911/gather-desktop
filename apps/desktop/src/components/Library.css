@@ -121,8 +121,6 @@
 .library-topbar nav,
 .library-controls,
 .library-summary,
-.card-meta,
-.card-actions,
 .library-bottom,
 .dialog-heading,
 .delete-actions {
@@ -286,79 +284,80 @@
   list-style: none;
   align-items: start;
 }
-.saved-card {
-  display: flex;
-  flex-direction: column;
+.gallery-tile {
   min-width: 0;
-  border-radius: 14px;
-  padding: 16px 18px 8px;
-  background: var(--lib-surface);
-  border: 1px solid #343c48;
-  transition: background-color 150ms ease-out;
 }
-.saved-card:hover {
-  background: #222833;
-}
-.card-meta {
-  color: var(--lib-muted);
-  font-size: 12px;
-}
-.card-meta > span:first-child {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  font-weight: 750;
-  color: var(--lib-accent);
-}
-.card-meta small {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.card-open {
-  flex: 1;
+.gallery-item {
+  display: block;
   width: 100%;
-  padding: 14px 0;
+  padding: 0;
+  border: 0;
   text-align: left;
   background: transparent;
 }
-.card-preview,
-.card-preview-copy {
-  display: block;
-  min-width: 0;
-}
-.card-preview.with-thumbnail {
+.gallery-cover {
+  position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 12px;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--lib-line);
+  border-radius: 12px;
+  background: var(--lib-surface);
+  color: var(--lib-muted);
 }
-.card-title {
+.gallery-cover-link {
+  background: #1c2529;
+  color: var(--lib-sage);
+}
+.gallery-cover > svg {
+  width: 34px;
+  height: 34px;
+}
+.gallery-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gallery-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  font-size: clamp(17px, 1.55vw, 22px);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.35;
   overflow-wrap: anywhere;
+  margin: 8px 0 0;
   color: var(--lib-ink);
-  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
 }
-.card-open:disabled .card-title {
-  color: #c9ced8;
+.gallery-item:not(:disabled):hover .gallery-cover {
+  border-color: var(--lib-muted);
 }
-.card-open:not(:disabled):hover :is(.card-title, .result-title) {
+.gallery-item:not(:disabled):hover .gallery-title {
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }
-.result-preview-trigger {
-  padding: 10px 0 4px;
+.gallery-item:focus-visible {
+  border-radius: 12px;
 }
-.result-excerpt.library-card-excerpt {
-  margin-top: 4px;
-  color: var(--lib-muted);
+.gallery-state {
+  position: absolute;
+  inset: 8px 8px auto auto;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--lib-ink);
+  background: var(--lib-canvas);
+}
+.gallery-state svg {
+  width: 15px;
+  height: 15px;
 }
 .file-preview-excerpt {
   white-space: pre-wrap;
@@ -385,45 +384,20 @@
 .pending-label {
   color: #d8c1a5;
 }
-.card-error {
-  margin-bottom: 12px;
+.item-detail-error {
+  margin: 0 0 12px;
   color: #dbc3b5;
   font-size: 12px;
-}
-.card-actions {
-  border-top: 1px solid #343c48;
-  padding-top: 4px;
-  margin-top: auto;
-}
-.card-actions > :last-child {
-  margin-left: auto;
 }
 .gather-library .danger-text {
   color: #ffb7a9;
 }
-.result-title,
-.result-excerpt,
 .result-citation {
   display: -webkit-box;
   -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
-}
-.result-title {
-  -webkit-line-clamp: 2;
-  margin: 0 0 6px;
-  font-size: 18px;
-  font-weight: 650;
-  line-height: 1.35;
-}
-.result-excerpt {
-  -webkit-line-clamp: 2;
-  margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 1.55;
-}
-.result-citation {
-  -webkit-line-clamp: 2;
   color: var(--lib-muted);
   margin-bottom: 8px;
   font-size: 12px;
@@ -610,7 +584,6 @@
   font-size: 16px;
   margin-bottom: 12px;
 }
-.photo-thumbnail,
 .photo-preview {
   display: block;
   object-fit: contain;
@@ -978,7 +951,7 @@
     display: none;
   }
   .saved-grid {
-    grid-template-columns: 1fr;
+    gap: 18px 14px;
   }
   .library-welcome {
     grid-template-columns: 1fr;

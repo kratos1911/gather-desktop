@@ -147,7 +147,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     setup(send);
     render(<Library />);
     await login();
-    fireEvent.click(screen.getByRole("button", { name: "Preview snapshot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview Audio edit" }));
     const detail = within(screen.getByRole("dialog", { name: "Audio edit" }));
     expect(detail.getByText("Audio Studio")).toBeTruthy();
     expect(detail.getByText("Keep the bass balanced.")).toBeTruthy();
@@ -177,8 +177,8 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       target: { value: "orch" },
     });
     expect(within(screen.getByRole("list", { name: "Matching links" }))
-      .getByRole("heading", { name: "Page link" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Preview snapshot" }));
+      .getByRole("button", { name: "Preview Page link" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Preview Page link" }));
     expect(screen.getByText(/Page snapshot saved/)).toBeTruthy();
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -204,10 +204,10 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     setup(send);
     render(<Library />);
     await login();
-    const excerpt = within(screen.getByRole("list", { name: "Saved files" }))
-      .getByText(/^Mix the bass/);
-    expect(Array.from(excerpt.textContent ?? "").length).toBeLessThanOrEqual(144);
-    fireEvent.click(screen.getByRole("button", { name: "Preview snapshot" }));
+    const gallery = within(screen.getByRole("list", { name: "Saved files" }));
+    expect(gallery.queryByText(/^Mix the bass/)).toBeNull();
+    expect(gallery.getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(gallery.getByRole("button", { name: "Preview Audio edit" }));
     const detail = within(screen.getByRole("dialog", { name: "Audio edit" }));
     expect(detail.queryByText(/This last detail/)).toBeNull();
     expect(send).toHaveBeenCalledTimes(1);
@@ -248,7 +248,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     setup(send);
     render(<Library />);
     await login();
-    fireEvent.click(screen.getByRole("button", { name: "Preview snapshot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview Orchid care" }));
     const detail = within(screen.getByRole("dialog", { name: "Orchid care" }));
     expect(detail.getByRole("heading", { name: "Summary of saved page" })).toBeTruthy();
     expect(detail.getByText(summary)).toBeTruthy();
@@ -306,7 +306,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       fireEvent.change(dialog.getByLabelText("Title (optional)"), { target: { value: link.title } });
       fireEvent.change(dialog.getByLabelText("Notes (optional)"), { target: { value: link.bookmark.notes } });
       fireEvent.click(dialog.getByRole("button", { name: "Save link" }));
-      await screen.findByRole("heading", { name: link.title });
+      await screen.findByRole("button", { name: `Preview ${link.title}` });
       const submission = send.mock.calls.find(([input]) => String(input).endsWith("/v1/bookmark"));
       expect(JSON.parse(submission?.[1]?.body as string)).toEqual({
         request_id: expect.any(String), title: link.title, url, notes: link.bookmark.notes,
@@ -314,13 +314,17 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Links" }));
       fireEvent.change(screen.getByLabelText("Search your library"), { target: { value: "orch reten" } });
       const matches = within(screen.getByRole("list", { name: "Matching links" }));
-      expect(matches.getByRole("heading", { name: link.title })).toBeTruthy();
+      expect(matches.getByRole("button", { name: `Preview ${link.title}` })).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
-      fireEvent.click(matches.getByRole("button", { name: "Open link" }));
+      const tile = matches.getByRole("button", { name: `Preview ${link.title}` });
+      expect(matches.getAllByRole("button")).toHaveLength(1);
+      fireEvent.click(tile);
+      const details = within(screen.getByRole("dialog", { name: link.title }));
+      fireEvent.click(details.getByRole("button", { name: "Open link" }));
       expect(open).toHaveBeenCalledWith(url, "_blank", "noopener,noreferrer");
-      fireEvent.click(matches.getByRole("button", { name: "Delete Project guide" }));
+      fireEvent.click(details.getByRole("button", { name: "Delete Project guide" }));
       fireEvent.click(screen.getByRole("button", { name: "Delete link permanently" }));
-      await waitFor(() => expect(screen.queryByRole("heading", { name: link.title })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole("button", { name: `Preview ${link.title}` })).toBeNull());
       expect(send.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
         "/v1/list", "/v1/bookmark", "/v1/list", "/v1/delete", "/v1/cleanup",
       ]);
@@ -600,8 +604,9 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     expect(JSON.parse(send.mock.calls[1][1]?.body as string).query).toBe(
       "How long are backups kept?",
     );
-    expect(screen.getByText(/Characters 0–/)).toBeTruthy();
+    expect(screen.queryByText(/Characters 0–/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Preview notes.md" }));
+    expect(within(screen.getByRole("dialog", { name: "notes.md" })).getByText(/Characters 0–/)).toBeTruthy();
     expect(send).toHaveBeenCalledTimes(2);
     fireEvent.click(screen.getByRole("button", { name: "Read saved text" }));
     const reader = await screen.findByRole("dialog", { name: "notes.md" });
@@ -616,7 +621,9 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     fireEvent.click(
       within(reader).getByRole("button", { name: "Close notes.md" }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Delete notes.md" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview notes.md" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "notes.md" }))
+      .getByRole("button", { name: "Delete notes.md" }));
     expect(send).toHaveBeenCalledTimes(3);
     fireEvent.click(
       screen.getByRole("button", { name: "Delete file permanently" }),
@@ -666,7 +673,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     render(<Library />);
     await login();
     const card = screen.getByRole("button", { name: "Preview notes.md" });
-    expect(within(card).getByText(excerpt)).toBeTruthy();
+    expect(within(card).queryByText(excerpt)).toBeNull();
     fireEvent.click(card);
     const preview = screen.getByRole("dialog", { name: "notes.md" });
     expect(within(preview).getByText(excerpt)).toBeTruthy();
@@ -798,7 +805,10 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     expect(send).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Save selected file" }));
     await screen.findByText("Queued for processing");
-    await screen.findByText("Ready to search", {}, { timeout: 2500 });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Preview notes.md" })).toBeTruthy();
+      expect(screen.queryByText("Queued for processing")).toBeNull();
+    }, { timeout: 2500 });
     expect(screen.queryByRole("button", { name: "Check status" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(
@@ -808,7 +818,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       send.mock.calls.map(([url]) => new URL(String(url)).pathname),
     ).toEqual(["/v1/list", "/v1/import", "/v1/list", "/v1/status", "/v1/list"]);
   });
-  it("keeps unpublished files closed, shows replacement truth and restores metadata after reauthentication", async () => {
+  it("shows unpublished details without a reader and restores replacement status after reauthentication", async () => {
     const items = [
       {
         ...source,
@@ -832,13 +842,11 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     setup(send);
     const view = render(<Library />);
     await login();
-    expect(
-      (
-        screen.getByRole("button", {
-          name: "Preview waiting.txt",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Preview waiting.txt" }));
+    const details = within(screen.getByRole("dialog", { name: "waiting.txt" }));
+    expect(details.queryByRole("button", { name: "Read saved text" })).toBeNull();
+    expect(details.getByText(/Last attempt: timeout/)).toBeTruthy();
+    fireEvent.click(details.getByRole("button", { name: "Close waiting.txt" }));
     expect(
       screen.getByText("Saved version available · replacement failed"),
     ).toBeTruthy();

@@ -42,6 +42,7 @@ is historical and must not override this file.
   snapshots. [Link summaries](BOOKMARKS.md#link-summaries-and-reusable-tags).
 - The 0.1.10 Windows update includes compact Library previews which reuse
   existing list and search data. [Compact previews](FILE_PREVIEWS.md#compact-browsing-in-0110).
+- The minimal Library gallery is verified locally. [Gallery design](FILE_PREVIEWS.md#minimal-library-gallery).
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing

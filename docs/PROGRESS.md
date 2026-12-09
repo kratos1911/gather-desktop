@@ -3,6 +3,15 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 9 December 2026 — Minimal Library gallery
+
+Replaced dense cards with image-led tiles and moved actions and metadata into
+item details. The recovery preview remains open through its status refresh.
+The 115 frontend tests, lint and native Windows build passed. Synthetic
+Windows renders at 1,600 and 640 pixels confirmed one action per tile and
+on-demand snapshot reading. Screenshots are under `output/minimal-gallery/`.
+The gallery is a local candidate.
+
 ## 9 December 2026 — Gather 0.1.10 live verification
 
 Reverified the 5 December rollout at 100% traffic on Mumbai revision

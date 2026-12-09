@@ -102,13 +102,16 @@ it.each([false, true])(
       }),
     );
     await login(send);
-    const button = screen.queryByRole("button", {
+    expect(screen.queryByRole("button", { name: "Resume processing guide.pdf" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Preview guide.pdf" }));
+    const details = within(screen.getByRole("dialog", { name: "guide.pdf" }));
+    const button = details.queryByRole("button", {
       name: "Resume processing guide.pdf",
     });
     if (canResume) expect(button).not.toBeNull();
     else expect(button).toBeNull();
     expect(
-      screen.getByText(
+      details.getByText(
         canResume ? "Processing interrupted · ready to resume" : "Processing",
       ),
     ).toBeTruthy();
@@ -139,10 +142,12 @@ it("refreshes a rejected recovery once and removes the stale action", async () =
       reply({ items: [active], next_cursor: null, pdf_enabled: true }),
     );
   await login(send);
+  fireEvent.click(screen.getByRole("button", { name: "Preview guide.pdf" }));
+  const details = within(screen.getByRole("dialog", { name: "guide.pdf" }));
   fireEvent.click(
-    screen.getByRole("button", { name: "Resume processing guide.pdf" }),
+    details.getByRole("button", { name: "Resume processing guide.pdf" }),
   );
-  await screen.findByText("Processing");
+  await details.findByText("Processing");
   expect(
     screen.queryByRole("button", { name: "Resume processing guide.pdf" }),
   ).toBeNull();
@@ -215,11 +220,8 @@ it("shows a compact PDF preview of a late match and opens the cited page on dema
   fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
   const result = await screen.findByRole("list", { name: "Search results" });
   expect(within(result).getAllByRole("listitem")).toHaveLength(1);
-  expect(
-    within(result).getByText(/Pages 2 · extracted characters/),
-  ).toBeTruthy();
-  const excerpt = within(result).getByText(/The RETENTION rule/);
-  expect(Array.from(excerpt.textContent ?? "").length).toBeLessThanOrEqual(240);
+  expect(within(result).queryByText(/Pages 2 · extracted characters/)).toBeNull();
+  expect(within(result).queryByText(/The RETENTION rule/)).toBeNull();
   expect(result.textContent).not.toContain("BOILERPLATE ONLY");
   expect(result.textContent).not.toContain("END OF FULL TEXT");
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -227,6 +229,10 @@ it("shows a compact PDF preview of a late match and opens the cited page on dema
   fireEvent.click(
     within(result).getByRole("button", { name: "Preview guide.pdf" }),
   );
+  const details = within(screen.getByRole("dialog", { name: "guide.pdf" }));
+  expect(details.getByText(/Pages 2 · extracted characters/)).toBeTruthy();
+  const excerpt = details.getByText(/The RETENTION rule/);
+  expect(Array.from(excerpt.textContent ?? "").length).toBeLessThanOrEqual(240);
   expect(send).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole("button", { name: "Read saved text" }));
   const reader = await screen.findByRole("dialog", { name: "guide.pdf" });

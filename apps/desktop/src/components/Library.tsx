@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -187,7 +188,7 @@ type Panel = "import" | "bookmark" | "settings" | PolicyKind | null;
 function Icon({
   kind,
 }: {
-  kind: "add" | "grid" | "settings" | "search" | "close";
+  kind: "add" | "grid" | "settings" | "search" | "close" | "file" | "link" | "image" | "status";
 }) {
   const paths = {
     add: "M12 5v14M5 12h14",
@@ -195,6 +196,10 @@ function Icon({
     settings: "M4 7h16M4 17h16M9 4v6M16 14v6",
     search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M16 16l5 5",
     close: "M6 6l12 12M18 6 6 18",
+    file: "M6 3h8l4 4v14H6zM14 3v5h4",
+    link: "M10 13a4 4 0 0 0 6 1l3-3a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6-1l-3 3a4 4 0 0 0 6 6l2-2",
+    image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
+    status: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
   };
   return (
     <svg
@@ -230,6 +235,7 @@ function PanelDialog({
   detail?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const element = dialog.current;
     const previous = document.activeElement;
@@ -244,14 +250,14 @@ function PanelDialog({
     <dialog
       ref={dialog}
       className={`library-dialog${reader ? " library-reader" : ""}${compact ? " library-dialog-compact" : ""}${detail ? " library-item-detail" : ""}`}
-      aria-labelledby="library-panel-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         dismiss();
       }}
     >
       <header className="dialog-heading">
-        <h2 id="library-panel-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button
           className="icon-button"
           aria-label={`Close ${title}`}
@@ -285,9 +291,8 @@ function matches(title: string, filter: Filter) {
 function documentWords(value: string) {
   return value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 }
-const CARD_EXCERPT_LIMIT = 144;
-
-function resultExcerpt(text: string, query = "", limit = 240) {
+function resultExcerpt(text: string, query = "") {
+  const limit = 240;
   const excerpt = text.replace(/\s+/gu, " ").trim();
   const points = Array.from(excerpt);
   if (points.length <= limit) return excerpt;
@@ -331,36 +336,47 @@ function photoForVersion(
     : undefined;
 }
 
-function bookmarkExcerpt(source: LibrarySource) {
-  return source.bookmark?.insights?.summary ||
-    source.bookmark?.social?.caption.trim() || source.preview || source.bookmark?.notes || "";
-}
-
-function CardPreview({
+function GalleryTile({
+  title,
+  kind,
   photo,
+  status,
+  active,
+  disabled,
+  onOpen,
   onThumbnailLoad,
-  children,
 }: {
+  title: string;
+  kind: "file" | "link" | "image";
   photo?: LibrarySource["photo"];
+  status?: string;
+  active?: boolean;
+  disabled: boolean;
+  onOpen: () => void;
   onThumbnailLoad?: () => void;
-  children: ReactNode;
 }) {
+  const statusId = useId();
   return (
-    <span className={photo ? "card-preview with-thumbnail" : "card-preview"}>
-      {photo && (
-        <img
-          className="photo-thumbnail"
-          alt=""
-          width="80"
-          height="68"
-          loading={onThumbnailLoad ? "eager" : "lazy"}
-          decoding="async"
-          src={`data:image/jpeg;base64,${photo.thumbnail_base64}`}
-          onLoad={onThumbnailLoad}
-        />
-      )}
-      <span className="card-preview-copy">{children}</span>
-    </span>
+    <li className="gallery-tile">
+      <button type="button" className="gallery-item" disabled={disabled}
+        aria-label={`Preview ${title}`} aria-describedby={status ? statusId : undefined}
+        onClick={onOpen}>
+        <span className={`gallery-cover gallery-cover-${kind}`} aria-hidden="true">
+          {photo ? (
+            <img className="gallery-image" alt="" loading={onThumbnailLoad ? "eager" : "lazy"}
+              decoding="async" src={`data:image/jpeg;base64,${photo.thumbnail_base64}`}
+              onLoad={onThumbnailLoad} />
+          ) : <Icon kind={kind} />}
+          {status && (
+            <span className="gallery-state" title={status}>
+              {active ? <span className="loading-ring" /> : <Icon kind="status" />}
+            </span>
+          )}
+        </span>
+        <span className="gallery-title" title={title}>{title}</span>
+      </button>
+      {status && <span id={statusId} className="sr-only">{status}</span>}
+    </li>
   );
 }
 function resultCitation(hit: SearchWindow) {
@@ -436,54 +452,6 @@ function processingActively(source: LibrarySource | ProcessingStatus) {
   );
 }
 
-function BookmarkCard({
-  source,
-  busy,
-  onOpen,
-  onDelete,
-  onIndex,
-  onRead,
-}: {
-  source: LibrarySource;
-  busy: boolean;
-  onOpen: (url: string) => void;
-  onDelete: () => void;
-  onIndex?: () => void;
-  onRead?: () => void;
-}) {
-  if (!source.bookmark) return null;
-  const { url } = source.bookmark;
-  const excerpt = resultExcerpt(bookmarkExcerpt(source), "", CARD_EXCERPT_LIMIT);
-  return (
-    <li className="saved-card published">
-      <div className="card-meta">
-        <span>LINK</span>
-        <small title={url}>{bookmarkAddress(url).hostname}</small>
-      </div>
-      <button className="card-open" disabled={busy} onClick={() => onRead ? onRead() : onOpen(url)}>
-        <span className="card-title" role="heading" aria-level={2} title={source.title}>{source.title}</span>
-        <span className={`inline-progress ${source.published_version_id ? "ready-label" : "pending-label"}`}>
-          {processingActively(source) && <span className="loading-ring" aria-hidden="true" />}
-          {source.published_version_id ? "Page text searchable"
-            : source.job_id ? processingLabel(source) : "Link saved"}
-        </span>
-        {excerpt && <span className="result-excerpt library-card-excerpt">{excerpt}</span>}
-      </button>
-      <div className="card-actions">
-        <button className="quiet-button" disabled={busy} onClick={() => onOpen(url)}>
-          Open link
-        </button>
-        {onRead && <button className="quiet-button" disabled={busy} onClick={onRead}>{source.published_version_id ? "Preview snapshot" : "Details"}</button>}
-        {onIndex && <button className="quiet-button" disabled={busy} onClick={onIndex}>Index page</button>}
-        <button className="quiet-button danger-text" disabled={busy}
-          aria-label={`Delete ${source.title}`} onClick={onDelete}>
-          Delete
-        </button>
-      </div>
-    </li>
-  );
-}
-
 export default function Library() {
   const canRemember = connectedPilot && supportsRememberedSession();
   const [workspace] = useState(() => {
@@ -519,6 +487,7 @@ export default function Library() {
     sourceId: string;
     versionId: string | null;
     search: boolean;
+    source?: LibrarySource;
   } | null>(null);
   const [openingOriginal, setOpeningOriginal] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
@@ -931,14 +900,19 @@ export default function Library() {
     if (await workspace.indexBookmark(sourceId, url) && started === epoch.current)
       await workspace.loadSources();
   }
-  function bookmarkCard(source: LibrarySource) {
+  function savedTile(source: LibrarySource, key = source.source_id, onThumbnailLoad?: () => void) {
+    const hasStatus = source.job_id
+      ? source.state !== "ready" || source.published_version_id !== source.processing_version_id
+      : source.kind === "file" && !source.published_version_id;
     return (
-      <BookmarkCard key={source.source_id} source={source} busy={state.busy}
-        onDelete={() => setDeleting(source)} onOpen={openBookmarkAddress}
-        onRead={source.published_version_id || state.sourceTagsEnabled
-          ? () => showPreview(source.source_id, source.published_version_id, false) : undefined}
-        onIndex={canIndexBookmark && !source.job_id && source.bookmark?.url.startsWith("https:")
-          ? () => act(() => indexBookmark(source.source_id, source.bookmark!.url)) : undefined}
+      <GalleryTile key={key} title={source.title}
+        kind={source.kind === "bookmark" ? "link" : fileType(source.title) === "Images" ? "image" : "file"}
+        photo={photoForVersion(source, source.published_version_id)}
+        status={hasStatus ? statusLabel(source) : undefined}
+        active={processingActively(source)}
+        disabled={state.busy}
+        onOpen={() => showPreview(source.source_id, source.published_version_id, false)}
+        onThumbnailLoad={onThumbnailLoad}
       />
     );
   }
@@ -1016,20 +990,27 @@ export default function Library() {
   const previewHit = previewTarget?.search
     ? grouped.get(`${previewTarget.sourceId}/${previewTarget.versionId}`)
     : undefined;
-  const previewSource =
-    previewTarget && !previewTarget.search
-      ? state.sources.find(
-          (file) =>
-            file.source_id === previewTarget.sourceId &&
-            file.published_version_id === previewTarget.versionId,
-        )
-      : undefined;
+  const detailSource = previewTarget
+    ? sourceById.get(previewTarget.sourceId) ??
+      (state.libraryStatus === "loading" ? previewTarget.source : undefined)
+    : undefined;
+  const previewVersion = previewTarget?.versionId ?? detailSource?.published_version_id ?? null;
+  const previewSource = previewTarget && !previewTarget.search &&
+    detailSource?.published_version_id === previewVersion ? detailSource : undefined;
   const previewFile = previewHit ?? previewSource;
-  const detailSource = previewTarget ? sourceById.get(previewTarget.sourceId) : undefined;
-  const previewVersion = previewTarget?.versionId;
+  const recovery = detailSource?.job_id && detailSource.attempts !== null &&
+    detailSource.attempts < 3 && (detailSource.can_resume === true ||
+      (detailSource.can_resume === undefined && detailSource.state === "queued" && detailSource.attempts > 0))
+    ? { jobId: detailSource.job_id, attempts: detailSource.attempts }
+    : null;
   const previewBookmark = detailSource?.bookmark;
   const previewPlatform = previewBookmark ? videoPlatform(previewBookmark.url) : null;
+  const indexableBookmark = canIndexBookmark && !detailSource?.job_id &&
+    previewBookmark?.url.startsWith("https:") ? previewBookmark.url : null;
   const bookmarkVersion = detailSource?.published_version_id === previewVersion ? previewBookmark : undefined;
+  const previewOrigin = previewBookmark
+    ? bookmarkVersion?.social?.creator || previewPlatform || bookmarkAddress(previewBookmark.url).hostname
+    : previewFile ? fileLabel(previewFile.title) : "";
   const bookmarkSummary = resultExcerpt(bookmarkVersion?.insights?.summary ?? "");
   const previewPhoto = photoForVersion(detailSource, previewVersion);
   const previewExcerpt = previewHit && !previewHit.photo_description
@@ -1063,7 +1044,7 @@ export default function Library() {
     searchResult: boolean,
   ) {
     setOpeningOriginal(false);
-    setPreviewTarget({ sourceId, versionId, search: searchResult });
+    setPreviewTarget({ sourceId, versionId, search: searchResult, source: sourceById.get(sourceId) });
   }
 
   return (
@@ -1488,47 +1469,13 @@ export default function Library() {
               >
                 <h2>Matching photos</h2>
                 <ul className="saved-grid">
-                  {photoMatches.map((source) => (
-                    <li
-                      className="saved-card"
-                      key={`${query}/${source.source_id}`}
-                    >
-                      <button
-                        className="card-open"
-                        disabled={state.busy}
-                        aria-label={`Preview ${source.title}`}
-                        onClick={() =>
-                          showPreview(
-                            source.source_id,
-                            source.published_version_id!,
-                            false,
-                          )
-                        }
-                      >
-                        <CardPreview
-                          photo={photoForVersion(source, source.published_version_id)}
-                          onThumbnailLoad={() => {
-                            const started = photoQueryStarted.current;
-                            if (
-                              started?.query !== query ||
-                              typeof performance.measure !== "function"
-                            )
-                              return;
-                            photoQueryStarted.current = null;
-                            performance.clearMeasures(
-                              "gather-photo-query-to-thumbnail",
-                            );
-                            performance.measure(
-                              "gather-photo-query-to-thumbnail",
-                              { start: started.at },
-                            );
-                          }}
-                        >
-                          <span className="result-title">{source.title}</span>
-                        </CardPreview>
-                      </button>
-                    </li>
-                  ))}
+                  {photoMatches.map((source) => savedTile(source, `${query}/${source.source_id}`, () => {
+                    const started = photoQueryStarted.current;
+                    if (started?.query !== query || typeof performance.measure !== "function") return;
+                    photoQueryStarted.current = null;
+                    performance.clearMeasures("gather-photo-query-to-thumbnail");
+                    performance.measure("gather-photo-query-to-thumbnail", { start: started.at });
+                  }))}
                 </ul>
               </section>
             )}
@@ -1539,27 +1486,7 @@ export default function Library() {
               >
                 <h2>Matching documents</h2>
                 <ul className="saved-grid">
-                  {documentMatches.map(({ source }) => (
-                    <li className="saved-card" key={source.source_id}>
-                      <button
-                        className="card-open"
-                        disabled={state.busy}
-                        aria-label={`Preview ${source.title}`}
-                        onClick={() =>
-                          showPreview(
-                            source.source_id,
-                            source.published_version_id!,
-                            false,
-                          )
-                        }
-                      >
-                        <span className="result-title">{source.title}</span>
-                        <small className="result-citation">
-                          {fileLabel(source.title)}
-                        </small>
-                      </button>
-                    </li>
-                  ))}
+                  {documentMatches.map(({ source }) => savedTile(source))}
                 </ul>
               </section>
             )}
@@ -1569,7 +1496,7 @@ export default function Library() {
                   <p id="bookmark-matches-heading">Matching links</p>
                 </div>
                 <ul className="saved-grid" aria-label="Matching links">
-                  {bookmarkMatches.map(bookmarkCard)}
+                  {bookmarkMatches.map((source) => savedTile(source))}
                 </ul>
               </section>
             )}
@@ -1617,136 +1544,20 @@ export default function Library() {
             >
               {showResults
                 ? results.map((hit) => {
-                    const excerpt = resultExcerpt(hit.text, submitted ?? "", CARD_EXCERPT_LIMIT);
                     const source = sourceById.get(hit.source_id);
                     return (
-                      <li
-                        className="saved-card result-card"
+                      <GalleryTile
                         key={`${hit.source_id}/${hit.version_id}`}
-                      >
-                        <div className="card-meta">
-                          <span>{source?.kind === "bookmark" ? "WEBPAGE" : fileLabel(hit.title)}</span>
-                        </div>
-                        <button
-                          className="card-open result-preview-trigger"
-                          disabled={state.busy}
-                          aria-label={`Preview ${hit.title}`}
-                          onClick={() =>
-                            showPreview(hit.source_id, hit.version_id, true)
-                          }
-                        >
-                          <CardPreview photo={photoForVersion(source, hit.version_id)}>
-                            <span className="result-title" title={hit.title}>
-                              {hit.title}
-                            </span>
-                            {excerpt && (
-                              <span className="result-excerpt">{excerpt}</span>
-                            )}
-                            <small className="result-citation">
-                              {resultCitation(hit)}
-                            </small>
-                          </CardPreview>
-                        </button>
-                        <div className="card-actions">
-                          <button
-                            className="quiet-button danger-text"
-                            disabled={state.busy}
-                            aria-label={`Delete ${hit.title}`}
-                            onClick={() => setDeleting(hit)}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </li>
+                        title={hit.title}
+                        kind={source?.kind === "bookmark" ? "link" : fileType(hit.title) === "Images" ? "image" : "file"}
+                        photo={photoForVersion(source, hit.version_id)}
+                        disabled={state.busy}
+                        onOpen={() => showPreview(hit.source_id, hit.version_id, true)}
+                      />
                     );
                   })
-                : sources.filter((source) => !source.bookmark || !showBookmarkMatches).map((source) => source.bookmark ? bookmarkCard(source) : (
-                    <li
-                      className={`saved-card ${source.published_version_id ? "published" : "unpublished"}`}
-                      key={source.source_id}
-                    >
-                      <div className="card-meta">
-                        <span>{fileLabel(source.title)}</span>
-                        <time dateTime={source.created_at}>
-                          {new Date(source.created_at).toLocaleDateString(
-                            undefined,
-                            { month: "short", day: "numeric" },
-                          )}
-                        </time>
-                      </div>
-                      <button
-                        className="card-open"
-                        aria-label={`Preview ${source.title}`}
-                        disabled={state.busy || (!source.published_version_id && !state.sourceTagsEnabled)}
-                        onClick={() => {
-                          if (source.published_version_id || state.sourceTagsEnabled)
-                            showPreview(
-                              source.source_id,
-                              source.published_version_id,
-                              false,
-                            );
-                        }}
-                      >
-                        <CardPreview photo={photoForVersion(source, source.published_version_id)}>
-                          <span className="card-title" role="heading" aria-level={2} title={source.title}>{source.title}</span>
-                          <span className={`inline-progress ${source.published_version_id ? "ready-label" : "pending-label"}`}>
-                            {processingActively(source) && <span className="loading-ring" aria-hidden="true" />}
-                            {statusLabel(source)}
-                          </span>
-                          {(source.preview || source.photo?.description) && (
-                            <span className="result-excerpt library-card-excerpt">
-                              {resultExcerpt(source.preview || source.photo?.description || "", "", CARD_EXCERPT_LIMIT)}
-                            </span>
-                          )}
-                        </CardPreview>
-                      </button>
-                      {source.error_code && (
-                        <p className="card-error">
-                          Last attempt: {source.error_code}. {source.attempts}/3
-                          attempts used.
-                        </p>
-                      )}
-                      <div className="card-actions">
-                        {source.job_id &&
-                          source.attempts !== null &&
-                          source.attempts < 3 &&
-                          (source.can_resume === true ||
-                            (source.can_resume === undefined &&
-                              source.state === "queued" &&
-                              source.attempts > 0)) && (
-                            <button
-                              className="quiet-button"
-                              disabled={state.busy}
-                              aria-label={`Resume processing ${source.title}`}
-                              onClick={() =>
-                                act(async () => {
-                                  const accepted = await workspace.process(
-                                    source.source_id,
-                                    source.job_id!,
-                                    source.attempts!,
-                                  );
-                                  if (
-                                    accepted &&
-                                    !workspace.getSnapshot().error
-                                  )
-                                    await workspace.loadSources();
-                                })
-                              }
-                            >
-                              Resume processing
-                            </button>
-                          )}
-                        <button
-                          className="quiet-button danger-text"
-                          disabled={state.busy}
-                          aria-label={`Delete ${source.title}`}
-                          onClick={() => setDeleting(source)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </li>
-                  ))}
+                : sources.filter((source) => !source.bookmark || !showBookmarkMatches)
+                    .map((source) => savedTile(source))}
             </ul>
             {state.libraryStatus === "ready" &&
               !showBookmarkMatches &&
@@ -2016,6 +1827,14 @@ export default function Library() {
         >
           <div className="item-detail-layout">
           <div className="item-detail-main">
+          <p className="item-detail-origin">
+            <span>{previewOrigin}</span>
+            {detailSource && (
+              <> · <time dateTime={detailSource.created_at}>
+                {new Date(detailSource.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+              </time></>
+            )}
+          </p>
           {previewPhoto && (
             <img
               className="photo-preview"
@@ -2031,9 +1850,6 @@ export default function Library() {
               <p className="result-citation">Generated photo description</p>
               <p className="file-preview-excerpt">{photoDescription}</p>
             </>
-          )}
-          {previewPlatform && (
-            <p className="item-detail-origin">{bookmarkVersion?.social?.creator || previewPlatform}</p>
           )}
           {bookmarkSummary && (
             <section className="bookmark-summary" aria-label="Link summary">
@@ -2056,6 +1872,17 @@ export default function Library() {
           {bookmarkVersion?.snapshot && (
             <p className="result-citation">
               Page snapshot saved {new Date(bookmarkVersion.snapshot.captured_at).toLocaleDateString()}
+            </p>
+          )}
+          {detailSource && (
+            <p className={`inline-progress ${detailSource.published_version_id ? "ready-label" : "pending-label"}`}>
+              {processingActively(detailSource) && <span className="loading-ring" aria-hidden="true" />}
+              {previewBookmark && !detailSource.job_id ? "Link saved" : statusLabel(detailSource)}
+            </p>
+          )}
+          {detailSource?.error_code && (
+            <p className="item-detail-error">
+              Last attempt: {detailSource.error_code}. {detailSource.attempts}/3 attempts used.
             </p>
           )}
           <div className="file-preview-actions">
@@ -2110,6 +1937,27 @@ export default function Library() {
                 {previewBookmark ? "Read snapshot" : "Read saved text"}
               </button>
             )}
+            {indexableBookmark && (
+              <button className="quiet-button" disabled={state.busy}
+                onClick={() => act(() => indexBookmark(previewTarget.sourceId, indexableBookmark))}>
+                Index page
+              </button>
+            )}
+            {recovery && (
+              <button className="quiet-button" disabled={state.busy}
+                aria-label={`Resume processing ${previewFile.title}`}
+                onClick={() => act(async () => {
+                  const accepted = await workspace.process(previewTarget.sourceId, recovery.jobId, recovery.attempts);
+                  if (accepted && !workspace.getSnapshot().error) await workspace.loadSources();
+                })}>
+                Resume processing
+              </button>
+            )}
+            <button className="quiet-button danger-text" disabled={state.busy}
+              aria-label={`Delete ${previewFile.title}`}
+              onClick={() => setDeleting(detailSource ?? previewFile)}>
+              Delete
+            </button>
           </div>
           </div>
           {detailSource && state.sourceTagsEnabled && (
@@ -2136,7 +1984,7 @@ export default function Library() {
             </aside>
           )}
           </div>
-          {(openingOriginal || (detailSource && state.sourceTagsEnabled)) && notice}
+          {notice}
         </PanelDialog>
       )}
       {state.opened && (

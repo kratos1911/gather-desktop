@@ -225,10 +225,10 @@ describe("image OCR contracts (synthetic HTTP fixtures)", () => {
       target: { value: "Where do archive requests belong?" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
-    await screen.findByText(/OCR regions 1, 2, 3/);
-    fireEvent.click(
-      screen.getByRole("button", { name: `Preview ${source.title}` }),
-    );
+    const results = await screen.findByRole("list", { name: "Search results" });
+    fireEvent.click(within(results).getByRole("button", { name: `Preview ${source.title}` }));
+    expect(within(screen.getByRole("dialog", { name: source.title }))
+      .getByText(/OCR regions 1, 2, 3/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Read saved text" }));
     const reader = await screen.findByRole("dialog", {
       name: "synthetic-note.png",

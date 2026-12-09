@@ -141,8 +141,10 @@ it("uses paragraph citations and renders saved DOCX text literally", async () =>
   });
   expect(send).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
-  await screen.findByText(/Paragraphs 2 · extracted characters/);
-  fireEvent.click(screen.getByRole("button", { name: "Preview guide.docx" }));
+  const results = await screen.findByRole("list", { name: "Search results" });
+  fireEvent.click(within(results).getByRole("button", { name: "Preview guide.docx" }));
+  expect(within(screen.getByRole("dialog", { name: "guide.docx" }))
+    .getByText(/Paragraphs 2 · extracted characters/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Read saved text" }));
   const reader = await screen.findByRole("dialog", { name: "guide.docx" });
   expect(
