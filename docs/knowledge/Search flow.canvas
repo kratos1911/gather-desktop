@@ -93,7 +93,7 @@
     {
       "id": "keyword",
       "type": "text",
-      "text": "Keyword ranking: TF-IDF\nEVALUATION baseline implemented",
+      "text": "Loaded catalogue -> local prefix matches from the first letter\nDebounced keyword lookup -> merge by source ID\nSee SEARCH_ACCEPTANCE.md",
       "x": 400,
       "y": 220,
       "width": 330,

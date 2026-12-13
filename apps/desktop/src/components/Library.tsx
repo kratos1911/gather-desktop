@@ -17,11 +17,12 @@ import {
   type LibrarySource,
   type ProcessingStatus,
   type SearchWindow,
+  type SourcePage,
 } from "../services/libraryClient";
 import { LibraryWorkspace } from "../services/libraryWorkspace";
 import { connectBrowserCapture } from "../services/browserCapture";
 import { openSavedOriginal } from "../services/openSavedOriginal";
-import { bookmarkAddress, matchesBookmark, openBookmark, supportsBookmarkCapture, videoPlatform } from "../services/bookmarks";
+import { bookmarkAddress, openBookmark, supportsBookmarkCapture, videoPlatform } from "../services/bookmarks";
 import {
   libraryEndpoint,
   connectedPilot,
@@ -296,7 +297,18 @@ function matches(title: string, filter: Filter) {
 }
 
 function documentWords(value: string) {
-  return value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return value.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function matchesPrefixes(query: string[], terms: string[]) {
+  return query.length > 0 && query.every((word) =>
+    terms.some((term) => term.startsWith(word)),
+  );
+}
+
+function libraryClient() {
+  const endpoint = libraryEndpoint();
+  return new LibraryClient(endpoint.url, { allowLoopback: endpoint.allowLoopback });
 }
 function resultExcerpt(text: string, query = "") {
   const limit = 240;
@@ -461,14 +473,7 @@ function processingActively(source: LibrarySource | ProcessingStatus) {
 
 export default function Library() {
   const canRemember = connectedPilot && supportsRememberedSession();
-  const [workspace] = useState(() => {
-    const endpoint = libraryEndpoint();
-    return new LibraryWorkspace(
-      new LibraryClient(endpoint.url, {
-        allowLoopback: endpoint.allowLoopback,
-      }),
-    );
-  });
+  const [workspace] = useState(() => new LibraryWorkspace(libraryClient()));
   const state = useSyncExternalStore(
     workspace.subscribe,
     workspace.getSnapshot,
@@ -618,6 +623,7 @@ export default function Library() {
       token: string,
       access: TrialAccess | null,
       saved: RememberedSession | null,
+      firstPage?: (signal: AbortSignal) => Promise<SourcePage>,
     ) => {
       remembered.current?.stop();
       remembered.current = saved;
@@ -625,7 +631,7 @@ export default function Library() {
       setTrial(access);
       if (!access || access.state === "active" || access.state === "pilot") {
         workspace.setSession(token, saved?.accessToken);
-        await workspace.loadSources();
+        await workspace.loadSources(false, firstPage);
       }
     },
     [workspace],
@@ -643,6 +649,7 @@ export default function Library() {
       !controller.signal.aborted && epoch.current === started;
     setRestoring(true);
     setLocalError(null);
+    let preload: LibraryClient | undefined;
     try {
       const saved = await RememberedSession.restore(
         key,
@@ -651,13 +658,28 @@ export default function Library() {
       );
       if (!saved || !current()) return;
       const token = await saved.accessToken();
+      if (!current()) return;
+      // A remembered session has already enrolled. Listing is independently
+      // authorized by the API and stays private until the access check passes.
+      preload = publicTrial ? libraryClient() : undefined;
+      preload?.setSession(token);
+      const firstPage = preload?.listSources(null, controller.signal);
+      void firstPage?.catch(() => undefined);
       const access = publicTrial
         ? await checkTrialAccess(token, key, controller.signal)
         : null;
       if (!current()) return;
       setEmail(saved.email);
       setKeepSignedIn(true);
-      await establishSession(token, access, saved);
+      await establishSession(token, access, saved, firstPage && (async (signal) => {
+        const cancel = () => preload?.setSession(null);
+        signal.addEventListener("abort", cancel, { once: true });
+        try {
+          return await firstPage;
+        } finally {
+          signal.removeEventListener("abort", cancel);
+        }
+      }));
     } catch (error) {
       if (current())
         setLocalError(
@@ -667,6 +689,7 @@ export default function Library() {
             : "remembered_session_unavailable",
         );
     } finally {
+      preload?.setSession(null);
       if (current()) setRestoring(false);
     }
   }, [canRemember, key, establishSession]);
@@ -892,11 +915,6 @@ export default function Library() {
   const bookmarkOnlySearch =
     (filter === "Links" && !sources.some((source) => source.published_version_id) && !state.nextCursor)
     || (state.bookmarksEnabled && knownEmpty);
-  const bookmarkMatches = sources.filter((source) =>
-    source.bookmark && matchesBookmark(source.bookmark, source.title, query, [
-      ...(source.document_terms ?? []), ...(source.tags ?? []).flatMap(documentWords),
-    ]),
-  );
   function openBookmarkAddress(url: string) {
     act(async () => {
       try {
@@ -911,142 +929,97 @@ export default function Library() {
     if (await workspace.indexBookmark(sourceId, url) && started === epoch.current)
       await workspace.loadSources();
   }
-  function savedTile(source: LibrarySource, key = source.source_id, onThumbnailLoad?: () => void) {
+  function savedTile(source: LibrarySource, onThumbnailLoad?: () => void) {
     const hasStatus = source.job_id
       ? source.state !== "ready" || source.published_version_id !== source.processing_version_id
       : source.kind === "file" && !source.published_version_id;
     return (
-      <GalleryTile key={key} title={source.title}
+      <GalleryTile key={source.source_id} title={source.title}
         kind={source.kind === "bookmark" ? "link" : fileType(source.title) === "Images" ? "image" : "file"}
         photo={photoForVersion(source, source.published_version_id)}
         status={hasStatus ? statusLabel(source) : undefined}
         active={processingActively(source)}
-        disabled={state.busy}
+        disabled={state.busy && !state.searching}
         onOpen={() => showPreview(source.source_id, source.published_version_id, false)}
         onThumbnailLoad={onThumbnailLoad}
       />
     );
   }
-  const documentIndex = useMemo(
-    () =>
-      state.sources
-        .filter(
-          (source) =>
-            source.kind === "file" &&
-            ((source.tags?.length ?? 0) > 0 ||
-              (source.published_version_id && (source.document_terms !== undefined ||
-                /\.(pdf|docx|txt|md|markdown)$/i.test(source.title)))),
-        )
-        .map((source) => ({
-          source,
-          terms: [
-            ...new Set([
-              ...documentWords(source.title),
-              ...(source.tags ?? []).flatMap(documentWords),
-              ...(source.document_terms ?? documentWords(source.preview ?? "")),
-            ]),
-          ],
-        })),
-    [state.sources],
-  );
-  const queryWords = documentWords(query);
-  const documentMatches =
-    state.signedIn && queryWords.join("").length >= 2
-      ? documentIndex
-          .filter(
-            ({ source, terms }) =>
-              matches(source.title, filter) &&
-              queryWords.every((word) =>
-                terms.some((term) => term.startsWith(word)),
-              ),
-          )
-          .slice(0, 8)
-      : [];
-  const documentMatchCount = documentMatches.length;
+  const sourceTerms = useMemo(() => new Map(state.sources.map((source) => {
+    const annotations = [
+      ...documentWords(source.notes ?? ""),
+      ...documentWords(source.summary?.text ?? ""),
+    ];
+    const terms = [
+      ...documentWords(source.title),
+      ...(source.tags ?? []).flatMap(documentWords),
+      ...(source.document_terms ?? documentWords(source.preview ?? "")),
+      ...documentWords(source.bookmark?.url ?? ""),
+      ...documentWords(source.bookmark?.notes ?? ""),
+      ...documentWords(source.bookmark?.social?.caption ?? ""),
+      ...documentWords(source.bookmark?.social?.creator ?? ""),
+      ...(source.bookmark?.social?.tags ?? []).flatMap(documentWords),
+      ...documentWords(source.bookmark?.insights?.summary ?? ""),
+      ...(source.bookmark?.insights?.suggested_tags ?? []).flatMap(documentWords),
+      ...(source.photo?.labels ?? []).flatMap(documentWords),
+      ...documentWords(source.photo?.description ?? ""),
+      ...annotations,
+    ];
+    return [source.source_id, { terms, annotations }];
+  })), [state.sources]);
+  const queryWords = documentWords(searchText);
+  const phrase = searchText.normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+  const pairQuery = /^(?:2|two) (?:people|persons|men|women)$/.test(phrase);
+  const pairMatches = pairQuery ? sources.filter((source) =>
+    source.photo?.labels.some((label) => label.toLowerCase() === "two people"),
+  ) : [];
+  const exactTags = searchingLibrary ? sources.filter((source) => source.tags?.some(
+    (tag) => tag.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ") === phrase,
+  )) : [];
+  const localMatches = queryWords.length ? sources.filter((source) =>
+    matchesPrefixes(queryWords, sourceTerms.get(source.source_id)?.terms ?? []),
+  ) : [];
   useLayoutEffect(() => {
     const started = photoQueryStarted.current;
-    if (
-      !documentMatchCount ||
-      started?.query !== query ||
-      typeof performance.measure !== "function"
-    )
-      return;
+    if (!localMatches.length || started?.query !== query ||
+        typeof performance.measure !== "function") return;
     performance.clearMeasures("gather-document-query-to-result");
-    performance.measure("gather-document-query-to-result", {
-      start: started.at,
-    });
-  }, [documentMatchCount, query]);
-  const photoPhrase = searchText.toLowerCase().replace(/\s+/g, " ");
-  const photoLabelQuery = /^(?:2|two) (?:people|persons|men|women)$/.test(photoPhrase)
-    ? "two people"
-    : photoPhrase;
-  const photoTerms = documentWords(query).filter((word) => word.length > 2);
-  const photoMatches =
-    state.signedIn &&
-    photoPhrase &&
-    (filter === "Everything" || filter === "Images")
-      ? state.sources.filter(({ photo }) => {
-          if (!photo) return false;
-          if (photo.labels.some((label) => label.toLowerCase().startsWith(photoLabelQuery))) return true;
-          const words = documentWords(photo.description ?? "");
-          return photoTerms.length > 0 && photoTerms.every((term) =>
-            words.some((word) => word.startsWith(term)),
-          );
-        })
-      : [];
-  const photoOnlySearch = photoMatches.length > 0 &&
-    (filter === "Images" || photoLabelQuery === "two people");
-  const annotationIndex = useMemo(() => state.itemAnnotationsEnabled ? state.sources.map((source) => ({
-    id: source.source_id,
-    fields: [documentWords(source.notes ?? ""), documentWords(source.summary?.text ?? "")],
-  })) : [], [state.sources, state.itemAnnotationsEnabled]);
-  const annotationIds = new Set(queryWords.join("").length >= 2
-    ? annotationIndex.filter(({ fields }) => fields.some((terms) =>
-        queryWords.every((word) => terms.some((term) => term.startsWith(word))),
-      )).map(({ id }) => id)
-    : []);
-  const annotationMatches = sources.filter((source) => annotationIds.has(source.source_id));
+    performance.measure("gather-document-query-to-result", { start: started.at });
+  }, [localMatches.length, query]);
+
   const annotationAcrossPages = state.itemAnnotationsEnabled &&
     (state.nextCursor !== null || state.libraryStatus === "error");
-  const localAnnotationSearch = annotationMatches.length > 0 && !annotationAcrossPages;
-  const tagMatches = photoPhrase ? sources.filter((source) => source.tags?.some(
-    (tag) => tag.trim().toLowerCase().replace(/\s+/g, " ") === photoPhrase,
-  )) : [];
-  const tagSearch = tagMatches.length > 0;
-  const localOnlySearch = tagSearch || bookmarkOnlySearch || photoOnlySearch || localAnnotationSearch;
+  const localAnnotationSearch = state.itemAnnotationsEnabled && !annotationAcrossPages &&
+    localMatches.some((source) =>
+      matchesPrefixes(queryWords, sourceTerms.get(source.source_id)?.annotations ?? []),
+    );
+  const localOnlySearch = exactTags.length > 0 || pairMatches.length > 0 ||
+    localAnnotationSearch || bookmarkOnlySearch || (knownEmpty && localMatches.length > 0);
   const contentSearchAllowed = !knownEmpty &&
     (state.keywordSearchEnabled || state.modelStatus?.state !== "model_budget_exhausted");
   const canSubmitSearch = state.signedIn && !state.busy && searchingLibrary &&
     (localOnlySearch || annotationAcrossPages || contentSearchAllowed);
-  const searchPage = submittedSearch && !tagSearch ? state.annotationResults : null;
+  const searchPage = submittedSearch ? state.annotationResults : null;
   const matchingSources = new Map<string, LibrarySource>();
   if (searchingLibrary) {
-    for (const source of tagSearch ? tagMatches : [
-      ...(searchPage?.items ?? []),
-      ...annotationMatches,
-      ...photoMatches,
-      ...documentMatches.map(({ source }) => source),
-      ...bookmarkMatches,
-    ]) {
+    for (const source of [...exactTags, ...pairMatches, ...localMatches, ...(searchPage?.items ?? [])]) {
       if (!matchingSources.has(source.source_id))
         matchingSources.set(source.source_id, source);
     }
   }
   const matchingHits = new Map<string, SearchWindow>();
-  if (!tagSearch && !searchPage) {
-    for (const hit of results) {
-      const prior = matchingHits.get(hit.source_id);
-      if (!prior || hit.seed_rank < prior.seed_rank) matchingHits.set(hit.source_id, hit);
-      matchingSources.delete(hit.source_id);
-    }
+  for (const hit of results) {
+    const prior = matchingHits.get(hit.source_id);
+    if (!prior || hit.seed_rank < prior.seed_rank) matchingHits.set(hit.source_id, hit);
+    matchingSources.delete(hit.source_id);
   }
   const hasResults = submittedSearch && (localOnlySearch || !!state.results || !!searchPage);
   const visibleCount = searchingLibrary ? matchingHits.size + matchingSources.size : sources.length;
+  const keywordTypeahead = state.keywordSearchEnabled && !knownEmpty &&
+    queryWords.join("").length >= 2 && !searchText.endsWith("?") && !pairMatches.length;
   const canLookUpAsYouType = state.signedIn && !state.busy && !submittedSearch &&
-    !localOnlySearch && !panel && !previewTarget && !state.opened && !deleting &&
-    queryWords.join("").length >= 2 &&
-    (annotationAcrossPages || (state.keywordSearchEnabled && !knownEmpty &&
-      !searchText.endsWith("?") && matchingSources.size === 0));
+    !panel && !previewTarget && !state.opened && !deleting && queryWords.length > 0 &&
+    (annotationAcrossPages || keywordTypeahead);
   useEffect(() => {
     if (!canLookUpAsYouType) return;
     const started = epoch.current;
@@ -1057,10 +1030,10 @@ export default function Library() {
       setSubmitted(searchText);
       act(() => workspace.search(searchText, annotationAcrossPages
         ? { query: searchText, format: annotationFormats[filter] } : undefined,
-        contentSearchAllowed, true));
+        keywordTypeahead, true));
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [act, annotationAcrossPages, canLookUpAsYouType, contentSearchAllowed, filter, searchText, workspace]);
+  }, [act, annotationAcrossPages, canLookUpAsYouType, filter, keywordTypeahead, searchText, workspace]);
   const previewHit = previewTarget?.search
     ? grouped.get(`${previewTarget.sourceId}/${previewTarget.versionId}`)
     : undefined;
@@ -1199,8 +1172,9 @@ export default function Library() {
           {state.signedIn ? "Your library" : "Sign in to Gather"}
         </h1>
         <AppUpdate
+          starting={restoring}
           disabled={
-            signingIn ||
+            restoring || signingIn ||
             state.busy ||
             !!state.pendingImport ||
             openingOriginal ||
@@ -1216,7 +1190,9 @@ export default function Library() {
                 event.preventDefault();
                 if (!canSubmitSearch) return;
                 setSubmitted(searchText);
-                if (localOnlySearch) workspace.clearSearch();
+                if (localOnlySearch) {
+                  if (!submittedSearch) workspace.clearSearch();
+                }
                 else act(() => workspace.search(searchText, annotationAcrossPages
                   ? { query: searchText, format: annotationFormats[filter] } : undefined, contentSearchAllowed));
               }}
@@ -1296,8 +1272,8 @@ export default function Library() {
                       }
                       aria-pressed={filter === value}
                       onClick={() => {
-                        if (state.busy) return;
-                        if (state.annotationResults) {
+                        if (state.busy && !state.searching) return;
+                        if (state.searching || state.annotationResults) {
                           workspace.clearSearch();
                           setSubmitted(null);
                         }
@@ -1576,7 +1552,7 @@ export default function Library() {
                     );
                   })}
                   {[...matchingSources.values()].map((source) => savedTile(
-                    source, `${searchText}/${source.source_id}`, source.photo ? () => {
+                    source, source.photo ? () => {
                       const started = photoQueryStarted.current;
                       if (started?.query !== query || typeof performance.measure !== "function") return;
                       photoQueryStarted.current = null;
@@ -1617,7 +1593,7 @@ export default function Library() {
                 Load more results
               </button>
             )}
-            {state.nextCursor && (!submittedSearch || localOnlySearch) && (
+            {state.nextCursor && !searchPage?.next_cursor && (
               <button
                 className="load-more"
                 disabled={state.busy}

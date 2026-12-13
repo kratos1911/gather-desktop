@@ -159,14 +159,36 @@ it("restores and rotates a Windows sign-in after relaunch and forgets it on sign
   ).toHaveLength(2);
 });
 
-it("rechecks trial access at restoration before showing the library", async () => {
+it("loads the first page during the trial check and reveals it only after approval", async () => {
   stored = "renewal-0";
-  const send = network("expired");
+  let allowTrial!: (response: Response) => void;
+  const trial = new Promise<Response>((resolve) => { allowTrial = resolve; });
+  const send = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/auth/v1/token") return reply(session(1));
+    if (url.pathname.endsWith("/gather_trial_access")) return trial;
+    if (url.pathname === "/v1/list") return reply({ items: [], next_cursor: null });
+    throw new Error(url.pathname);
+  });
+  vi.stubGlobal("fetch", send);
+  render(<Library />);
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(3));
+  expect(send.mock.calls.map(([input]) => new URL(String(input)).pathname).sort()).toEqual([
+    "/auth/v1/token", "/rest/v1/rpc/gather_trial_access", "/v1/list",
+  ]);
+  expect(screen.queryByText("Your saved collection")).toBeNull();
+  allowTrial(reply({ state: "pilot" }));
+  await screen.findByText("Your saved collection");
+  expect(send).toHaveBeenCalledTimes(3);
+});
+
+it("keeps the library hidden when restoration finds an expired trial", async () => {
+  stored = "renewal-0";
+  network("expired");
   render(<Library />);
   await screen.findByRole("heading", { name: "Your trial has ended" });
-  expect(
-    send.mock.calls.some(([input]) => String(input).endsWith("/v1/list")),
-  ).toBe(false);
+  expect(screen.queryByText("Your saved collection")).toBeNull();
+  expect(screen.queryByLabelText("Search your library")).toBeNull();
   expect(stored).toBe("renewal-1");
 });
 

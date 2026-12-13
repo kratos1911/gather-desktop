@@ -53,18 +53,3 @@ export async function openBookmark(value: string): Promise<void> {
   if (isTauri()) await invoke("open_saved_bookmark", { address });
   else window.open(address, "_blank", "noopener,noreferrer");
 }
-
-export function matchesBookmark(
-  bookmark: Bookmark,
-  title: string,
-  phrase: string,
-  indexedTerms: string[] = [],
-): boolean {
-  const words = `${title} ${bookmark.url} ${bookmark.notes}`.toLowerCase()
-    .match(/[\p{L}\p{N}]+/gu) ?? [];
-  const terms = phrase.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-  return terms.length > 0 && terms.every((term) =>
-    words.some((word) => word.startsWith(term)) ||
-      indexedTerms.some((word) => word.startsWith(term)),
-  );
-}

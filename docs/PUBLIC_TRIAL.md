@@ -115,8 +115,11 @@ Passwords and access tokens are never written to that store. The browser
 preview does not offer session persistence.
 
 At launch Gather exchanges the saved token with Supabase and verifies trial
-access before opening the library. A token nearing expiry can renew before the
-next request. Rotation only replaces the token currently stored, so a late
+access before displaying the library. The desktop candidate starts the
+independently authorized first-page request during that trial check. It
+discards the page if trial access is denied and defers updater checks during
+restoration. A token nearing expiry can renew before the next request.
+Rotation only replaces the token currently stored, so a late
 response cannot restore a cleared sign-in. An unavailable connection leaves the
 saved token in place. **Sign out** clears the app's state and the Windows
 credential for that build.

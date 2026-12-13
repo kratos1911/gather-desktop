@@ -421,7 +421,7 @@ export class LibraryWorkspace {
       (modelStatus) => this.update({ modelStatus }),
     );
   }
-  async loadSources(append = false): Promise<void> {
+  async loadSources(append = false, firstPage?: (signal: AbortSignal) => Promise<SourcePage>): Promise<void> {
     if (this.state.busy) throw new LibraryClientError("busy");
     if (!this.state.signedIn) throw new LibraryClientError("session_required");
     const cursor = append ? this.state.nextCursor : null;
@@ -440,7 +440,7 @@ export class LibraryWorkspace {
           }),
     });
     await this.perform(
-      (signal) => this.client.listSources(cursor, signal),
+      (signal) => firstPage ? firstPage(signal) : this.client.listSources(cursor, signal),
       (page) => {
         const existing = append ? this.state.sources : [];
         const known = new Set(existing.map((source) => source.source_id));
@@ -579,7 +579,10 @@ export class LibraryWorkspace {
       async (signal) => {
         if (annotations && this.state.itemAnnotationsEnabled) {
           const found = await this.client.listSources(null, signal, annotations);
-          if (found.items.length || !contentAllowed) return found;
+          if (!contentAllowed || (found.items.length && !keywordOnly)) return found;
+          if (generation === this.generation && !signal.aborted) {
+            this.update({ annotationResults: found });
+          }
         }
         let matches: SearchResult | null = null;
         if (this.state.keywordSearchEnabled && !query.trimEnd().endsWith("?")) {
@@ -632,7 +635,7 @@ export class LibraryWorkspace {
       (results) =>
         this.update({
           results: "items" in results ? null : results,
-          annotationResults: "items" in results ? results : null,
+          annotationResults: "items" in results ? results : this.state.annotationResults,
           searchTiming: this.state.searchTiming ?? {
             started,
             received: performance.now(),

@@ -1,34 +1,20 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FilterControl,
   ReadingPane,
   OrbPreview,
 } from "./components/Interactions";
 import { PolicyPage, type PolicyKind } from "./components/PolicyPage";
+import Library from "./components/Library";
 import { samples, models, type Sample } from "./fixtures";
 import "./App.css";
 import { pilotAvailable } from "./services/pilotConfiguration";
 
-const Library = pilotAvailable
-  ? lazy(() => import("./components/Library"))
-  : null;
 type Screen = "library" | "models" | PolicyKind;
 const filters = ["All files", "Documents", "Presentations", "Photos"];
 
 export default function App() {
-  return Library ? (
-    <Suspense
-      fallback={
-        <p className="content" role="status">
-          Opening your library…
-        </p>
-      }
-    >
-      <Library />
-    </Suspense>
-  ) : (
-    <SamplePreview />
-  );
+  return pilotAvailable ? <Library /> : <SamplePreview />;
 }
 
 function SamplePreview() {

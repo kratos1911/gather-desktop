@@ -3,6 +3,12 @@ tags: [gather, learning, search]
 ---
 # Search concepts
 
+## One local prefix index can cover different source types
+
+Precompute terms when the owned catalogue changes. Search titles, tags, notes
+and available content terms with the same prefix rule on each keystroke.
+Merge model-free indexed results by source ID. See [[docs/SEARCH_ACCEPTANCE]].
+
 ## A timeout has an unknown outcome; readiness is a separate observation
 
 The first request may still run or complete after the client stops waiting.

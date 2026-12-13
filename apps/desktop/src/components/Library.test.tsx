@@ -467,7 +467,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       screen.queryByRole("list", { name: "Matching items" }),
     ).toBeNull();
   });
-  it("shows a tagged photo once and excludes other items when searching its exact tag", async () => {
+  it("shows a tagged photo from the first letter, alongside other unique matches", async () => {
     const photo = {
       ...source,
       title: "Portrait.jpg",
@@ -480,34 +480,47 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       ...source, title: "Optics.pdf", source_id: OTHER, published_version_id: OTHER,
       processing_version_id: OTHER, job_id: OTHER, document_terms: ["glasses"],
     };
+    const linkId = "00000000-0000-0000-0000-000000000003";
+    const link = {
+      ...source, source_id: linkId, title: "Gather home", kind: "bookmark",
+      published_version_id: null, processing_version_id: null, job_id: null,
+      state: null, attempts: null, bookmark: { url: "https://example.org/", notes: "" },
+    };
     const send = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({
-      items: [photo, document], next_cursor: null, item_annotations_enabled: true,
+      items: [photo, document, link], next_cursor: null, item_annotations_enabled: true,
+      bookmarks_enabled: true,
     }));
     setup(send);
     render(<Library />);
     await login();
     const input = screen.getByLabelText("Search your library");
+    fireEvent.change(input, { target: { value: "g" } });
+    expect(screen.getAllByRole("button", { name: "Preview Portrait.jpg" })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Preview Gather home" })).toBeTruthy();
     fireEvent.change(input, { target: { value: "gla" } });
     expect(screen.getAllByRole("button", { name: "Preview Portrait.jpg" })).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Preview Optics.pdf" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Preview Gather home" })).toBeNull();
     expect(screen.queryByRole("list", { name: "Saved files" })).toBeNull();
     fireEvent.change(input, { target: { value: "glasses" } });
     expect(screen.getAllByRole("button", { name: "Preview Portrait.jpg" })).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Preview Optics.pdf" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Preview Optics.pdf" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Back to everything" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
     expect(within(screen.getByRole("list", { name: "Search results" }))
-      .getAllByRole("listitem")).toHaveLength(1);
+      .getAllByRole("listitem")).toHaveLength(2);
     expect(send).toHaveBeenCalledTimes(1);
     fireEvent.change(input, { target: { value: "" } });
     expect(within(screen.getByRole("list", { name: "Saved files" }))
-      .getAllByRole("listitem")).toHaveLength(2);
+      .getAllByRole("listitem")).toHaveLength(3);
   });
 
   it("looks up indexed keyword matches after typing without an explicit search or model call", async () => {
     const indexed = { ...(await results().json()), version: "search-previews-v1" };
+    const local = { ...source, source_id: OTHER, title: "Weekly archive.pdf",
+      job_id: OTHER, published_version_id: OTHER, processing_version_id: OTHER };
     const send = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(reply({ items: [source], next_cursor: null,
+      .mockResolvedValueOnce(reply({ items: [source, local], next_cursor: null,
         keyword_search_enabled: true, search_previews_enabled: true }))
       .mockResolvedValueOnce(reply(indexed));
     setup(send);
@@ -515,8 +528,11 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     await login();
     const input = screen.getByLabelText("Search your library");
     fireEvent.change(input, { target: { value: "weekly archive" } });
+    expect(within(screen.getByRole("list", { name: "Matching items" }))
+      .getByRole("button", { name: "Preview Weekly archive.pdf" })).toBeTruthy();
     const grid = await screen.findByRole("list", { name: "Search results" });
     expect(within(grid).getByRole("button", { name: "Preview notes.md" })).toBeTruthy();
+    expect(within(grid).getByRole("button", { name: "Preview Weekly archive.pdf" })).toBeTruthy();
     expect(send.mock.calls.map(([url]) => new URL(String(url)).pathname))
       .toEqual(["/v1/list", "/v1/search-keywords"]);
     fireEvent.change(input, { target: { value: "" } });

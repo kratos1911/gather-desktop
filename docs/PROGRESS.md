@@ -3,6 +3,16 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 13 December 2026 — First-letter matches and startup overlap
+
+All 121 frontend tests, lint and both frontend and connected Windows builds
+passed. In one isolated Windows fixture, first-letter results rendered in
+1.6 ms. The photo and bookmark appeared together, a later keyword response
+joined an existing local match, and clearing discarded a pending response.
+The remembered sign-in tests verified overlapping first-page and access reads
+and kept the gallery hidden for an expired trial. Hosted startup timing is
+unmeasured. No cloud or model requests were made by the search fixture.
+
 ## 13 December 2026 — Gather 0.1.12 rollout
 
 Cloud Run revision `gather-library-pilot-trial-5bba16f9` serves all traffic.

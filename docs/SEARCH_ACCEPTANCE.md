@@ -18,6 +18,21 @@ search reply.
 The Windows fixture and frontend suite verified this behavior. The hosted
 release check verified the update signature and installer checksum.
 
+### First-letter matches and faster reopening
+
+The local candidate searches the same loaded fields from the first letter
+across all source types. `g` finds both a photo tagged `Glasses` and a bookmark
+titled `Gather home`. More letters narrow that same grid. Exact tags can
+surface alongside other matching titles, tags, notes and indexed content.
+The 20-item page covers the configured trial allowance. Results from the
+model-free indexed lookup join the local matches after a pause. Semantic
+search still requires an explicit action.
+
+On remembered public-trial sign-in, renewal finishes first. The trial check
+and the independently authorized first-page request then overlap. Gather
+displays saved files only after the trial check approves access. See the
+[Windows sign-in contract](PUBLIC_TRIAL.md#keep-me-signed-in).
+
 ## Fixed cases
 
 | Case | Expected result |

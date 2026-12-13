@@ -3,7 +3,10 @@ import { isTauri } from "@tauri-apps/api/core";
 import { check } from "@tauri-apps/plugin-updater";
 import { publicTrial } from "../services/trialConfiguration";
 
-export default function AppUpdate({ disabled }: { disabled: boolean }) {
+export default function AppUpdate({ disabled, starting = false }: {
+  disabled: boolean;
+  starting?: boolean;
+}) {
   const [available, setAvailable] = useState<string | null>(null);
   const [status, setStatus] = useState<
     "idle" | "downloading" | "installing" | "failed" | "paused"
@@ -16,7 +19,7 @@ export default function AppUpdate({ disabled }: { disabled: boolean }) {
   }, [disabled]);
 
   useEffect(() => {
-    if (!publicTrial || !isTauri()) return;
+    if (starting || !publicTrial || !isTauri()) return;
     let active = true;
     let checking = false;
     async function checkForUpdate() {
@@ -42,7 +45,7 @@ export default function AppUpdate({ disabled }: { disabled: boolean }) {
       active = false;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [starting]);
 
   async function install() {
     if (disabled || installing.current) return;

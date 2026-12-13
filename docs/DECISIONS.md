@@ -1,3 +1,8 @@
+13 December: use one local prefix index over the loaded catalogue. Merge
+indexed lookup results into the same set even when local matches exist. Overlap
+startup reads after remembered-session renewal and release the first page to
+the interface only after current trial approval. Keep document data in memory.
+
 13 December: show loaded matches immediately and debounce automatic indexed
 lookups. Keep semantic search explicit to avoid model calls as the user types.
 Discard the pending search when the query changes or is cleared.
