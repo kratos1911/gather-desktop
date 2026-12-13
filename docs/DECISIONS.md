@@ -1,3 +1,7 @@
+13 December: use one Library result grid for active queries. Merge each
+source only once and treat an exact loaded custom tag as a direct lookup.
+Keep the saved collection visible when the search field is empty.
+
 9 December: attach summaries to published versions and retain editable notes
 on the owned source. Match loaded metadata on the device and use a bounded
 keyword index for later pages. Keep note editing and indexing out of the model

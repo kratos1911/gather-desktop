@@ -4,6 +4,15 @@ Point 4 of the compact search plan checks the Windows client against the active
 private Gather API. It uses the production window and the existing two pilot
 accounts.
 
+## Single results grid
+
+The local Windows candidate displays one results grid while the search field
+contains text. Matches are deduplicated by source ID across tags, document
+terms, photo metadata, links, summaries and notes. Submitted search can add
+hosted matches to the same grid. A query that exactly matches a loaded
+custom tag shows its tagged items without a model request. Clearing the query
+returns to the saved collection.
+
 ## Fixed cases
 
 | Case | Expected result |

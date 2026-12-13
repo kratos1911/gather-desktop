@@ -40,7 +40,7 @@ reload the full conversation or historical snapshots for routine coding.
 - [[docs/FILE_PREVIEWS]]: compact cards and cached thumbnails, exact originals and snapshots
 - [[docs/FILE_PREVIEWS#Searchable summaries and notes]]: item metadata, local matches and private note editing
 - [[docs/SEARCH_LATENCY]]: per-stage timings, bounded reuse and comparison
-- [[docs/SEARCH_ACCEPTANCE]]: native acceptance cases, hosted receipts and open relevance checks
+- [[docs/SEARCH_ACCEPTANCE]]: single results grid, native acceptance cases and hosted relevance checks
 - [[docs/DESIGN_AVOID_LIST]], [[docs/DESIGN_DIRECTION]]
 - [[docs/CLI_WORKFLOW]]: scoped writer/reviewer handoffs
 

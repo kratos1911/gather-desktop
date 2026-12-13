@@ -109,6 +109,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-048 | Compact Library previews live in 0.1.10 | The signed Windows update shows compact excerpts and version-matched thumbnails. Opened a full saved test snapshot from the compact preview on the live service. [File previews](docs/FILE_PREVIEWS.md#compact-browsing-in-0110) |
 | TASK-049 | Minimal Library gallery live in 0.1.11 | Image-led tiles with one action. Excerpts, tags, indexing, processing recovery and deletion are in item details. Wide and narrow Windows fixtures passed. [Gallery design](docs/FILE_PREVIEWS.md#minimal-library-gallery) |
 | TASK-050 | Searchable summaries and private notes live in 0.1.11 | Published-version summaries, editable owner notes, on-device search and indexed lookup for later pages. The live Windows app displayed a saved item’s summary and note editor. Notes editing and owner isolation passed synthetic checks. [Item annotations](docs/FILE_PREVIEWS.md#searchable-summaries-and-notes) |
+| TASK-051 | Single search results grid verified locally | The tagged-photo regression displays one matching tile while typing and after submission. Clearing search restores the saved collection. [Search behavior](docs/SEARCH_ACCEPTANCE.md#single-results-grid) |
 
 ## Latest verification
 

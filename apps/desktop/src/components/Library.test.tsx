@@ -158,7 +158,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     const search = screen.getByLabelText("Search your library");
     for (const value of ["lunar cal", "passp renew"]) {
       fireEvent.change(search, { target: { value } });
-      expect(within(screen.getByRole("region", { name: "Matching notes and summaries" }))
+      expect(within(screen.getByRole("list", { name: "Matching items" }))
         .getByRole("button", { name: "Preview notes.md" })).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
       expect(within(screen.getByRole("list", { name: "Search results" }))
@@ -217,7 +217,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     fireEvent.change(screen.getByLabelText("Search your library"), {
       target: { value: "orch" },
     });
-    expect(within(screen.getByRole("list", { name: "Matching links" }))
+    expect(within(screen.getByRole("list", { name: "Matching items" }))
       .getByRole("button", { name: "Preview Page link" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Preview Page link" }));
     expect(screen.getByText(/Page snapshot saved/)).toBeTruthy();
@@ -354,7 +354,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       });
       fireEvent.click(screen.getByRole("button", { name: "Links" }));
       fireEvent.change(screen.getByLabelText("Search your library"), { target: { value: "orch reten" } });
-      const matches = within(screen.getByRole("list", { name: "Matching links" }));
+      const matches = within(screen.getByRole("list", { name: "Matching items" }));
       expect(matches.getByRole("button", { name: `Preview ${link.title}` })).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
       const tile = matches.getByRole("button", { name: `Preview ${link.title}` });
@@ -404,8 +404,8 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     const query = screen.getByLabelText("Search your library");
     for (const [title, term] of files) {
       fireEvent.change(query, { target: { value: term.slice(0, 4) } });
-      const matches = screen.getByRole("region", {
-        name: "Matching documents",
+      const matches = screen.getByRole("list", {
+        name: "Matching items",
       });
       expect(
         within(matches).getByRole("button", { name: `Preview ${title}` }),
@@ -413,9 +413,8 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       expect(within(matches).getAllByRole("button")).toHaveLength(1);
     }
     fireEvent.change(query, { target: { value: "missing term" } });
-    expect(
-      screen.queryByRole("region", { name: "Matching documents" }),
-    ).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Matching items" }))
+      .queryByRole("listitem")).toBeNull();
     expect(send).toHaveBeenCalledTimes(1);
   });
   it("shows owned thumbnails as you type and clears them on sign-out", async () => {
@@ -443,7 +442,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     fireEvent.change(screen.getByLabelText("Search your library"), {
       target: { value: "red c" },
     });
-    const matches = screen.getByRole("region", { name: "Matching photos" });
+    const matches = screen.getByRole("list", { name: "Matching items" });
     expect(
       within(matches).getByRole("button", { name: "Preview IMG_0421.jpg" }),
     ).toBeTruthy();
@@ -451,9 +450,8 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     fireEvent.change(screen.getByLabelText("Search your library"), {
       target: { value: "blue" },
     });
-    expect(
-      screen.queryByRole("region", { name: "Matching photos" }),
-    ).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Matching items" }))
+      .queryByRole("listitem")).toBeNull();
     fireEvent.change(screen.getByLabelText("Search your library"), {
       target: { value: "red c" },
     });
@@ -466,8 +464,43 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
       }),
     );
     expect(
-      screen.queryByRole("region", { name: "Matching photos" }),
+      screen.queryByRole("list", { name: "Matching items" }),
     ).toBeNull();
+  });
+  it("shows a tagged photo once and excludes other items when searching its exact tag", async () => {
+    const photo = {
+      ...source,
+      title: "Portrait.jpg",
+      tags: ["Glasses"],
+      notes: "Reading glasses",
+      photo: { labels: ["person"], description: "A person wearing glasses.",
+        thumbnail_base64: "/9j/AA==", has_text: false },
+    };
+    const document = {
+      ...source, title: "Optics.pdf", source_id: OTHER, published_version_id: OTHER,
+      processing_version_id: OTHER, job_id: OTHER, document_terms: ["glasses"],
+    };
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(reply({
+      items: [photo, document], next_cursor: null, item_annotations_enabled: true,
+    }));
+    setup(send);
+    render(<Library />);
+    await login();
+    const input = screen.getByLabelText("Search your library");
+    fireEvent.change(input, { target: { value: "gla" } });
+    expect(screen.getAllByRole("button", { name: "Preview Portrait.jpg" })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Preview Optics.pdf" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Saved files" })).toBeNull();
+    fireEvent.change(input, { target: { value: "glasses" } });
+    expect(screen.getAllByRole("button", { name: "Preview Portrait.jpg" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Preview Optics.pdf" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
+    expect(within(screen.getByRole("list", { name: "Search results" }))
+      .getAllByRole("listitem")).toHaveLength(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    fireEvent.change(input, { target: { value: "" } });
+    expect(within(screen.getByRole("list", { name: "Saved files" }))
+      .getAllByRole("listitem")).toHaveLength(2);
   });
   it("finds an indexed pair by its natural phrase without calling the text model", async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValueOnce(page([
@@ -483,7 +516,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     render(<Library />);
     await login();
     fireEvent.change(screen.getByLabelText("Search your library"), { target: { value: "2 men" } });
-    const matches = within(screen.getByRole("region", { name: "Matching photos" }));
+    const matches = within(screen.getByRole("list", { name: "Matching items" }));
     expect(matches.getByRole("button", { name: "Preview pair.jpg" })).toBeTruthy();
     expect(matches.queryByRole("button", { name: "Preview solo.jpg" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));

@@ -866,8 +866,11 @@ export default function Library() {
       )}
     </>
   );
+  const searchText = query.trim();
+  const searchingLibrary = searchText.length > 0;
+  const submittedSearch = searchingLibrary && submitted === searchText;
   const grouped = new Map<string, SearchWindow>();
-  for (const hit of state.results?.windows ?? []) {
+  for (const hit of submittedSearch ? state.results?.windows ?? [] : []) {
     const id = `${hit.source_id}/${hit.version_id}`;
     const previous = grouped.get(id);
     if (!previous || hit.seed_rank < previous.seed_rank) grouped.set(id, hit);
@@ -894,7 +897,6 @@ export default function Library() {
       ...(source.document_terms ?? []), ...(source.tags ?? []).flatMap(documentWords),
     ]),
   );
-  const showBookmarkMatches = bookmarkMatches.length > 0;
   function openBookmarkAddress(url: string) {
     act(async () => {
       try {
@@ -974,7 +976,7 @@ export default function Library() {
       start: started.at,
     });
   }, [documentMatchCount, query]);
-  const photoPhrase = query.trim().toLowerCase().replace(/\s+/g, " ");
+  const photoPhrase = searchText.toLowerCase().replace(/\s+/g, " ");
   const photoLabelQuery = /^(?:2|two) (?:people|persons|men|women)$/.test(photoPhrase)
     ? "two people"
     : photoPhrase;
@@ -1007,18 +1009,39 @@ export default function Library() {
   const annotationAcrossPages = state.itemAnnotationsEnabled &&
     (state.nextCursor !== null || state.libraryStatus === "error");
   const localAnnotationSearch = annotationMatches.length > 0 && !annotationAcrossPages;
-  const localOnlySearch = bookmarkOnlySearch || photoOnlySearch || localAnnotationSearch;
+  const tagMatches = photoPhrase ? sources.filter((source) => source.tags?.some(
+    (tag) => tag.trim().toLowerCase().replace(/\s+/g, " ") === photoPhrase,
+  )) : [];
+  const tagSearch = tagMatches.length > 0;
+  const localOnlySearch = tagSearch || bookmarkOnlySearch || photoOnlySearch || localAnnotationSearch;
   const contentSearchAllowed = !knownEmpty &&
     (state.keywordSearchEnabled || state.modelStatus?.state !== "model_budget_exhausted");
-  const canSubmitSearch = state.signedIn && !state.busy && !!query.trim() &&
+  const canSubmitSearch = state.signedIn && !state.busy && searchingLibrary &&
     (localOnlySearch || annotationAcrossPages || contentSearchAllowed);
-  const showResults = state.results !== null || state.annotationResults !== null ||
-    ((bookmarkOnlySearch || photoOnlySearch) && submitted !== null) ||
-    (localAnnotationSearch && submitted === query.trim());
-  const annotationTiles = state.annotationResults?.items ??
-    (localAnnotationSearch && submitted === query.trim() ? annotationMatches : null);
-  const showAnnotationMatches = annotationMatches.length > 0 &&
-    (!showResults || submitted !== query.trim());
+  const searchPage = submittedSearch && !tagSearch ? state.annotationResults : null;
+  const matchingSources = new Map<string, LibrarySource>();
+  if (searchingLibrary) {
+    for (const source of tagSearch ? tagMatches : [
+      ...(searchPage?.items ?? []),
+      ...annotationMatches,
+      ...photoMatches,
+      ...documentMatches.map(({ source }) => source),
+      ...bookmarkMatches,
+    ]) {
+      if (!matchingSources.has(source.source_id))
+        matchingSources.set(source.source_id, source);
+    }
+  }
+  const matchingHits = new Map<string, SearchWindow>();
+  if (!tagSearch && !searchPage) {
+    for (const hit of results) {
+      const prior = matchingHits.get(hit.source_id);
+      if (!prior || hit.seed_rank < prior.seed_rank) matchingHits.set(hit.source_id, hit);
+      matchingSources.delete(hit.source_id);
+    }
+  }
+  const hasResults = submittedSearch && (localOnlySearch || !!state.results || !!searchPage);
+  const visibleCount = searchingLibrary ? matchingHits.size + matchingSources.size : sources.length;
   const previewHit = previewTarget?.search
     ? grouped.get(`${previewTarget.sourceId}/${previewTarget.versionId}`)
     : undefined;
@@ -1173,10 +1196,10 @@ export default function Library() {
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!canSubmitSearch) return;
-                setSubmitted(query.trim());
-                if (photoOnlySearch || localAnnotationSearch) workspace.clearSearch();
-                if (!localOnlySearch) act(() => workspace.search(query.trim(), annotationAcrossPages
-                  ? { query: query.trim(), format: annotationFormats[filter] } : undefined, contentSearchAllowed));
+                setSubmitted(searchText);
+                if (localOnlySearch) workspace.clearSearch();
+                else act(() => workspace.search(searchText, annotationAcrossPages
+                  ? { query: searchText, format: annotationFormats[filter] } : undefined, contentSearchAllowed));
               }}
             >
               <label className="sr-only" htmlFor="library-search">
@@ -1192,6 +1215,10 @@ export default function Library() {
                     query: value,
                     at: performance.now(),
                   };
+                  if (submitted !== null && value.trim() !== submitted) {
+                    workspace.clearSearch();
+                    setSubmitted(null);
+                  }
                   setQuery(value);
                 }}
                 placeholder="Find what’s on your mind…"
@@ -1491,68 +1518,10 @@ export default function Library() {
           </section>
         ) : (
           <>
-            {showAnnotationMatches && (
-              <section className="typeahead-matches" aria-label="Matching notes and summaries">
-                <h2>Matching notes and summaries</h2>
-                <ul className="saved-grid">
-                  {annotationMatches.slice(0, 8).map((source) => savedTile(source))}
-                </ul>
-              </section>
-            )}
-            {photoMatches.length > 0 && (
-              <section
-                className="typeahead-matches"
-                aria-label="Matching photos"
-              >
-                <h2>Matching photos</h2>
-                <ul className="saved-grid">
-                  {photoMatches.map((source) => savedTile(source, `${query}/${source.source_id}`, () => {
-                    const started = photoQueryStarted.current;
-                    if (started?.query !== query || typeof performance.measure !== "function") return;
-                    photoQueryStarted.current = null;
-                    performance.clearMeasures("gather-photo-query-to-thumbnail");
-                    performance.measure("gather-photo-query-to-thumbnail", { start: started.at });
-                  }))}
-                </ul>
-              </section>
-            )}
-            {documentMatches.length > 0 && (
-              <section
-                className="typeahead-matches"
-                aria-label="Matching documents"
-              >
-                <h2>Matching documents</h2>
-                <ul className="saved-grid">
-                  {documentMatches.map(({ source }) => savedTile(source))}
-                </ul>
-              </section>
-            )}
-            {showBookmarkMatches && (
-              <section aria-labelledby="bookmark-matches-heading">
-                <div className="library-summary">
-                  <p id="bookmark-matches-heading">Matching links</p>
-                </div>
-                <ul className="saved-grid" aria-label="Matching links">
-                  {bookmarkMatches.map((source) => savedTile(source))}
-                </ul>
-              </section>
-            )}
             <div className="library-summary">
-              <p>
-                {showResults ? (
-                  <>
-                    Results for <strong>“{submitted}”</strong>
-                  </>
-                ) : (
-                  "Your saved collection"
-                )}
-              </p>
-              {showResults ? (
-                <button
-                  className="quiet-button"
-                  disabled={state.busy}
-                  onClick={everything}
-                >
+              <p>{searchingLibrary ? <>Results for <strong>“{searchText}”</strong></> : "Your saved collection"}</p>
+              {searchingLibrary ? (
+                <button className="quiet-button" disabled={state.busy} onClick={everything}>
                   Back to everything
                 </button>
               ) : (
@@ -1566,26 +1535,22 @@ export default function Library() {
               )}
             </div>
             {state.libraryStatus === "loading" && (
-              <p className="library-empty" role="status">
-                Loading your saved files…
-              </p>
+              <p className="library-empty" role="status">Loading your saved files…</p>
             )}
             {state.libraryStatus === "error" && (
               <p className="library-empty" role="status">
                 Your library could not load. Use Refresh library to try again.
               </p>
             )}
-            <ul
-              className="saved-grid"
-              aria-label={showResults ? "Search results" : "Saved files"}
-            >
-              {showResults
-                ? annotationTiles ? annotationTiles.map((source) => savedTile(source))
-                : results.map((hit) => {
+            <ul className="saved-grid"
+              aria-label={hasResults ? "Search results" : searchingLibrary ? "Matching items" : "Saved files"}>
+              {searchingLibrary ? (
+                <>
+                  {[...matchingHits.values()].map((hit) => {
                     const source = sourceById.get(hit.source_id);
                     return (
                       <GalleryTile
-                        key={`${hit.source_id}/${hit.version_id}`}
+                        key={hit.source_id}
                         title={hit.title}
                         kind={source?.kind === "bookmark" ? "link" : fileType(hit.title) === "Images" ? "image" : "file"}
                         photo={photoForVersion(source, hit.version_id)}
@@ -1593,34 +1558,36 @@ export default function Library() {
                         onOpen={() => showPreview(hit.source_id, hit.version_id, true)}
                       />
                     );
-                  })
-                : sources.filter((source) => (!source.bookmark || !showBookmarkMatches) &&
-                    (!showAnnotationMatches || !annotationIds.has(source.source_id)))
-                    .map((source) => savedTile(source))}
+                  })}
+                  {[...matchingSources.values()].map((source) => savedTile(
+                    source, `${searchText}/${source.source_id}`, source.photo ? () => {
+                      const started = photoQueryStarted.current;
+                      if (started?.query !== query || typeof performance.measure !== "function") return;
+                      photoQueryStarted.current = null;
+                      performance.clearMeasures("gather-photo-query-to-thumbnail");
+                      performance.measure("gather-photo-query-to-thumbnail", { start: started.at });
+                    } : undefined,
+                  ))}
+                </>
+              ) : sources.map((source) => savedTile(source))}
             </ul>
-            {state.libraryStatus === "ready" &&
-              !showBookmarkMatches &&
-              !showAnnotationMatches &&
-              !photoMatches.length &&
-              !documentMatches.length &&
-              !(showResults ? annotationTiles?.length ?? results.length : sources.length) && (
-                <div className="library-empty" role="status">
-                  <h2>
-                    {showResults
-                      ? "Nothing found this time."
-                      : state.sources.length
-                        ? "No files of this type yet."
-                        : "Make room for your first find."}
-                  </h2>
-                  <p>
-                    {showResults
-                      ? "Try a different description, or check another file type."
-                      : state.sources.length
-                        ? "Choose Everything to see your other saved files."
-                        : "Add a TXT or Markdown file. It will appear here while it processes."}
-                  </p>
-                </div>
-              )}
+            {state.libraryStatus === "ready" && !state.searching && !visibleCount && (
+              <div className="library-empty" role="status">
+                <h2>
+                  {searchingLibrary ? "Nothing found this time."
+                    : state.sources.length ? "No files of this type yet." : "Make room for your first find."}
+                </h2>
+                <p>
+                  {searchingLibrary
+                    ? !submittedSearch && canSubmitSearch
+                      ? "Press Search to look through saved content."
+                      : "Try a different description, or check another file type."
+                    : state.sources.length
+                      ? "Choose Everything to see your other saved files."
+                      : "Add a TXT or Markdown file. It will appear here while it processes."}
+                </p>
+              </div>
+            )}
             {knownEmpty && !state.sources.some((source) => source.bookmark) && (
               <p className="library-footnote">
                 {state.itemAnnotationsEnabled && state.sources.length
@@ -1628,7 +1595,7 @@ export default function Library() {
                   : "No published files to search yet. Search becomes available after processing; an empty library makes no model request."}
               </p>
             )}
-            {state.annotationResults?.next_cursor && submitted && (
+            {searchPage?.next_cursor && submitted && (
               <button className="load-more" disabled={state.busy}
                 onClick={() => act(() => workspace.loadMoreAnnotationResults({
                   query: submitted, format: annotationFormats[filter],
@@ -1636,7 +1603,7 @@ export default function Library() {
                 Load more results
               </button>
             )}
-            {!showResults && state.nextCursor && (
+            {state.nextCursor && (!submittedSearch || localOnlySearch) && (
               <button
                 className="load-more"
                 disabled={state.busy}

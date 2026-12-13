@@ -580,10 +580,6 @@
   color: #ffcec1;
   border-color: #865e55;
 }
-.typeahead-matches h2 {
-  font-size: 16px;
-  margin-bottom: 12px;
-}
 .photo-preview {
   display: block;
   object-fit: contain;

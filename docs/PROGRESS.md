@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 13 December 2026 — Single search results grid
+
+The Windows candidate shows only matches during an active query and
+deduplicates them by source ID. The tagged-photo fixture returned one tile
+while typing and after submission, skipped search requests and restored
+both saved tiles after clearing. The 118 frontend tests, lint and the
+connected Windows build passed. Deployment remains open.
+
 ## 9 December 2026 — Gather 0.1.11 rollout
 
 Applied the item annotation migration and verified restricted table access,

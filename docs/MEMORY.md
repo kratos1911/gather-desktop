@@ -45,6 +45,7 @@ is historical and must not override this file.
 - Gather 0.1.11 includes the minimal Library gallery, searchable summaries
   and private item notes. See [gallery design](FILE_PREVIEWS.md#minimal-library-gallery)
   and [item annotations](FILE_PREVIEWS.md#searchable-summaries-and-notes).
+- The single-grid search fix passed local Windows verification. [Search behavior](SEARCH_ACCEPTANCE.md#single-results-grid).
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing
