@@ -494,6 +494,7 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     fireEvent.change(input, { target: { value: "glasses" } });
     expect(screen.getAllByRole("button", { name: "Preview Portrait.jpg" })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Preview Optics.pdf" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to everything" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Search saved files" }));
     expect(within(screen.getByRole("list", { name: "Search results" }))
       .getAllByRole("listitem")).toHaveLength(1);
@@ -501,6 +502,53 @@ describe("unified authenticated library (synthetic HTTP fixtures)", () => {
     fireEvent.change(input, { target: { value: "" } });
     expect(within(screen.getByRole("list", { name: "Saved files" }))
       .getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("looks up indexed keyword matches after typing without an explicit search or model call", async () => {
+    const indexed = { ...(await results().json()), version: "search-previews-v1" };
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ items: [source], next_cursor: null,
+        keyword_search_enabled: true, search_previews_enabled: true }))
+      .mockResolvedValueOnce(reply(indexed));
+    setup(send);
+    render(<Library />);
+    await login();
+    const input = screen.getByLabelText("Search your library");
+    fireEvent.change(input, { target: { value: "weekly archive" } });
+    const grid = await screen.findByRole("list", { name: "Search results" });
+    expect(within(grid).getByRole("button", { name: "Preview notes.md" })).toBeTruthy();
+    expect(send.mock.calls.map(([url]) => new URL(String(url)).pathname))
+      .toEqual(["/v1/list", "/v1/search-keywords"]);
+    fireEvent.change(input, { target: { value: "" } });
+    expect(screen.getByRole("list", { name: "Saved files" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Search results" })).toBeNull();
+  });
+
+  it("restores the gallery immediately when a pending search is cleared and ignores its late reply", async () => {
+    const indexed = { ...(await results().json()), version: "search-previews-v1" };
+    let resolve!: (response: Response) => void;
+    const pending = new Promise<Response>((done) => { resolve = done; });
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ items: [source], next_cursor: null,
+        keyword_search_enabled: true, search_previews_enabled: true }))
+      .mockImplementationOnce(() => pending);
+    setup(send);
+    render(<Library />);
+    await login();
+    const input = screen.getByLabelText("Search your library") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "weekly archive" } });
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(input.disabled).toBe(false);
+    fireEvent.change(input, { target: { value: "" } });
+    expect(screen.getByRole("list", { name: "Saved files" })).toBeTruthy();
+    expect(send.mock.calls[1][1]?.signal?.aborted).toBe(true);
+    resolve(reply(indexed));
+    await waitFor(() => expect(
+      (screen.getByRole("button", { name: "Refresh library" }) as HTMLButtonElement).disabled,
+    ).toBe(false));
+    expect(screen.queryByRole("list", { name: "Search results" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(send).toHaveBeenCalledTimes(2);
   });
   it("finds an indexed pair by its natural phrase without calling the text model", async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValueOnce(page([

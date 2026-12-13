@@ -1,3 +1,7 @@
+13 December: show loaded matches immediately and debounce automatic indexed
+lookups. Keep semantic search explicit to avoid model calls as the user types.
+Discard the pending search when the query changes or is cleared.
+
 13 December: use one Library result grid for active queries. Merge each
 source only once and treat an exact loaded custom tag as a direct lookup.
 Keep the saved collection visible when the search field is empty.

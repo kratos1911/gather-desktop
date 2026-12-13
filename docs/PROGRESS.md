@@ -3,6 +3,16 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 13 December 2026 — Live search and gallery restoration
+
+The Windows candidate shows matches as the user types and looks up indexed
+matches after a pause when needed. Clearing the input restores the gallery
+and cancels the old search. The Back to everything button was removed.
+The 120 frontend tests, lint and Windows build passed. A native fixture
+confirmed automatic keyword results, immediate restoration during a pending
+lookup and no late results or automatic semantic requests. Deployment remains
+open.
+
 ## 13 December 2026 — Single search results grid
 
 The Windows candidate shows only matches during an active query and

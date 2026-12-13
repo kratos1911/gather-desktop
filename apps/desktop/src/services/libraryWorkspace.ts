@@ -97,6 +97,7 @@ export class LibraryWorkspace {
   private listeners = new Set<() => void>();
   private generation = 0;
   private request: AbortController | null = null;
+  private discardedSearch: AbortController | null = null;
   private importUncertain = false;
   constructor(private readonly client: LibraryClient) {}
   getSnapshot = (): LibraryState => this.state;
@@ -113,6 +114,7 @@ export class LibraryWorkspace {
   setSession(token: string | null, resolveToken?: () => Promise<string>) {
     this.client.setSession(token, resolveToken);
     this.request?.abort();
+    this.discardedSearch = null;
     this.generation++;
     this.importUncertain = false;
     this.state = initial();
@@ -130,19 +132,20 @@ export class LibraryWorkspace {
     action: (signal: AbortSignal) => Promise<T>,
     commit: (result: T) => void,
     failed?: () => void,
+    searching = false,
   ): Promise<void> {
     if (this.state.busy) throw new LibraryClientError("busy");
     if (!this.state.signedIn) throw new LibraryClientError("session_required");
     const controller = new AbortController(),
       generation = this.generation;
     this.request = controller;
-    this.update({ busy: true, error: null });
+    this.update({ busy: true, error: null, ...(searching ? { searching: true } : {}) });
     try {
       const value = await action(controller.signal);
       if (generation === this.generation && !controller.signal.aborted)
         commit(value);
     } catch (error) {
-      if (generation === this.generation) {
+      if (generation === this.generation && this.discardedSearch !== controller) {
         this.update({
           error:
             error instanceof LibraryClientError
@@ -154,7 +157,8 @@ export class LibraryWorkspace {
     } finally {
       if (generation === this.generation) {
         this.request = null;
-        this.update({ busy: false });
+        this.discardedSearch = null;
+        this.update({ busy: false, ...(searching ? { searching: false } : {}) });
       }
     }
   }
@@ -554,7 +558,8 @@ export class LibraryWorkspace {
     );
     return queued;
   }
-  async search(query: string, annotations?: AnnotationSearch, contentAllowed = true): Promise<void> {
+  async search(query: string, annotations?: AnnotationSearch, contentAllowed = true,
+    keywordOnly = false): Promise<void> {
     // Clear previous results immediately; do not display old hits under a new query.
     if (this.state.busy) throw new LibraryClientError("busy");
     if (!this.state.signedIn) throw new LibraryClientError("session_required");
@@ -568,7 +573,6 @@ export class LibraryWorkspace {
       annotationResults: null,
       annotationDetail: null,
       opened: null,
-      searching: true,
       searchTiming: null,
     });
     await this.perform(
@@ -585,6 +589,7 @@ export class LibraryWorkspace {
               : await this.client.search(query, signal, true, true);
           } catch (error) {
             if (
+              keywordOnly ||
               signal.aborted ||
               (error instanceof LibraryClientError &&
                 [
@@ -608,9 +613,13 @@ export class LibraryWorkspace {
               results: matches,
               searchTiming: { started, received: performance.now() },
             });
-            if (exactQuery) return matches;
+            if (exactQuery || keywordOnly) return matches;
           }
         }
+        if (keywordOnly)
+          return matches ?? {
+            version: "search-previews-v1", windows: [], utf8_bytes: 0, omitted_sources: [],
+          };
         const results = this.state.photoDescriptionsEnabled
           ? await this.client.search(query, signal, this.state.searchPreviewsEnabled, false, true)
           : await this.client.search(query, signal, this.state.searchPreviewsEnabled);
@@ -624,17 +633,21 @@ export class LibraryWorkspace {
         this.update({
           results: "items" in results ? null : results,
           annotationResults: "items" in results ? results : null,
-          searching: false,
           searchTiming: this.state.searchTiming ?? {
             started,
             received: performance.now(),
           },
         }),
-      () => this.update({ searching: false }),
+      undefined,
+      true,
     );
   }
   clearSearch(): void {
-    if (this.state.busy) throw new LibraryClientError("busy");
+    if (this.state.busy && !this.state.searching) throw new LibraryClientError("busy");
+    if (this.state.searching && this.request) {
+      this.discardedSearch = this.request;
+      this.request.abort();
+    }
     this.update({
       results: null,
       annotationResults: null,
@@ -653,7 +666,7 @@ export class LibraryWorkspace {
         ...page,
         items: [...previous.items, ...page.items.filter((source) => !seen.has(source.source_id))],
       } });
-    });
+    }, undefined, true);
   }
   closeSource(): void {
     this.update({ opened: null });

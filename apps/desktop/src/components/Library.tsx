@@ -603,7 +603,7 @@ export default function Library() {
       void workspace.loadSources();
     }
   }, [workspace, state.busy, state.imported, state.processing]);
-  function act(work: () => Promise<void>) {
+  const act = useCallback((work: () => Promise<void>) => {
     const started = epoch.current;
     setLocalError(null);
     void work().catch((error) => {
@@ -612,7 +612,7 @@ export default function Library() {
           error instanceof LibraryClientError ? error.code : "operation_failed",
         );
     });
-  }
+  }, []);
   const establishSession = useCallback(
     async (
       token: string,
@@ -840,12 +840,15 @@ export default function Library() {
     !state.nextCursor &&
     state.sources.every((source) => !source.published_version_id);
   const error = localError ?? state.error;
+  const searchText = query.trim();
+  const searchingLibrary = searchText.length > 0;
+  const submittedSearch = searchingLibrary && submitted === searchText;
   const showImportStatus = state.imported && !readyImport && !state.busy &&
     (!state.imported.automatic_processing ||
       !state.sources.some((source) => source.job_id === state.imported?.job_id));
   const notice = (
     <>
-      {state.busy && (
+      {state.busy && (!state.searching || submittedSearch) && (
         <div className="inline-progress request-progress">
           {panel === "import" ? <span className="sr-only" role="status">Saving file</span> : (
             <span className="inline-progress" role="status">
@@ -866,9 +869,6 @@ export default function Library() {
       )}
     </>
   );
-  const searchText = query.trim();
-  const searchingLibrary = searchText.length > 0;
-  const submittedSearch = searchingLibrary && submitted === searchText;
   const grouped = new Map<string, SearchWindow>();
   for (const hit of submittedSearch ? state.results?.windows ?? [] : []) {
     const id = `${hit.source_id}/${hit.version_id}`;
@@ -1042,6 +1042,25 @@ export default function Library() {
   }
   const hasResults = submittedSearch && (localOnlySearch || !!state.results || !!searchPage);
   const visibleCount = searchingLibrary ? matchingHits.size + matchingSources.size : sources.length;
+  const canLookUpAsYouType = state.signedIn && !state.busy && !submittedSearch &&
+    !localOnlySearch && !panel && !previewTarget && !state.opened && !deleting &&
+    queryWords.join("").length >= 2 &&
+    (annotationAcrossPages || (state.keywordSearchEnabled && !knownEmpty &&
+      !searchText.endsWith("?") && matchingSources.size === 0));
+  useEffect(() => {
+    if (!canLookUpAsYouType) return;
+    const started = epoch.current;
+    const timer = window.setTimeout(() => {
+      const state = workspace.getSnapshot();
+      if (started !== epoch.current || !state.signedIn || state.busy ||
+          search.current?.value.trim() !== searchText) return;
+      setSubmitted(searchText);
+      act(() => workspace.search(searchText, annotationAcrossPages
+        ? { query: searchText, format: annotationFormats[filter] } : undefined,
+        contentSearchAllowed, true));
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [act, annotationAcrossPages, canLookUpAsYouType, contentSearchAllowed, filter, searchText, workspace]);
   const previewHit = previewTarget?.search
     ? grouped.get(`${previewTarget.sourceId}/${previewTarget.versionId}`)
     : undefined;
@@ -1219,11 +1238,12 @@ export default function Library() {
                     workspace.clearSearch();
                     setSubmitted(null);
                   }
+                  setLocalError(null);
                   setQuery(value);
                 }}
                 placeholder="Find what’s on your mind…"
                 autoComplete="off"
-                disabled={!state.signedIn || state.busy}
+                disabled={!state.signedIn || (state.busy && !state.searching)}
                 maxLength={2000}
               />
               <button
@@ -1235,11 +1255,11 @@ export default function Library() {
                 <span>Search</span>
               </button>
             </form>
-            {state.searching && (
+            {state.searching && submittedSearch && (
               <p className="library-search-status" role="status">
                 {state.results
                   ? "Showing keyword matches. Looking for related results…"
-                  : "Searching your library. After idle, the search service can take up to a minute to start."}
+                  : "Searching your library…"}
               </p>
             )}
             <div className="library-controls">
@@ -1520,11 +1540,7 @@ export default function Library() {
           <>
             <div className="library-summary">
               <p>{searchingLibrary ? <>Results for <strong>“{searchText}”</strong></> : "Your saved collection"}</p>
-              {searchingLibrary ? (
-                <button className="quiet-button" disabled={state.busy} onClick={everything}>
-                  Back to everything
-                </button>
-              ) : (
+              {!searchingLibrary && (
                 <span>
                   {state.libraryStatus === "ready"
                     ? `${state.sources.length}${state.nextCursor ? "+" : ""} saved ${state.bookmarksEnabled ? "items" : state.sources.length === 1 ? "file" : "files"}`
@@ -1571,7 +1587,7 @@ export default function Library() {
                 </>
               ) : sources.map((source) => savedTile(source))}
             </ul>
-            {state.libraryStatus === "ready" && !state.searching && !visibleCount && (
+            {state.libraryStatus === "ready" && !state.searching && !canLookUpAsYouType && !visibleCount && (
               <div className="library-empty" role="status">
                 <h2>
                   {searchingLibrary ? "Nothing found this time."
@@ -1579,9 +1595,7 @@ export default function Library() {
                 </h2>
                 <p>
                   {searchingLibrary
-                    ? !submittedSearch && canSubmitSearch
-                      ? "Press Search to look through saved content."
-                      : "Try a different description, or check another file type."
+                    ? "Try a different description, or check another file type."
                     : state.sources.length
                       ? "Choose Everything to see your other saved files."
                       : "Add a TXT or Markdown file. It will appear here while it processes."}
