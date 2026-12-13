@@ -5,32 +5,43 @@ Find saved information by meaning, without remembering exact filenames.
 Gather is a Windows knowledge library with a unified collection, cloud-powered
 semantic search and citations back to the exact saved source.
 
-**Status — 4 November 2026:** working, restricted private pilot. Selected
-TXT/Markdown, native-text PDF and DOCX flows have been verified against the
-hosted backend and Windows app. Public signup and production distribution are
-not released. The separate default design preview uses fictional sample data.
+**[Download Gather for Windows x64](https://github.com/kratos1911/gather-desktop/releases/latest).**
+Gather 0.1.12 shows one set of matches as you type. A photo tagged `glasses`
+appears once, and clearing the search brings back the Library immediately.
+Press Enter for a full semantic search. The Windows app also includes a
+compact gallery, searchable item summaries, editable notes, and private tags.
 
 **Current implementation:** [`codex/durable-ingestion-jobs`](https://github.com/kratos1911/gather-desktop/tree/codex/durable-ingestion-jobs).
 The default `main` branch is an earlier baseline; use the implementation branch
 for the current source, setup scripts and linked documentation.
 
+The [release archive](https://github.com/kratos1911/gather-desktop/releases)
+contains the verified Windows installers and their updater signatures where
+available. GitHub Packages also mirrors the installer bundles at
+`ghcr.io/kratos1911/gather-desktop-installer`, tagged by version. Each bundle
+contains the Windows installer and checksums under `/installer`.
+
 ## What works today
 
 | Capability | Implemented and verified scope |
 | --- | --- |
-| One connected Library | Sign in, load owned sources, filter files and restore the saved collection after signing in again. Credentials remain in memory. |
-| TXT and Markdown | Select a UTF-8 file, review it locally, explicitly save it and process it automatically. |
+| One connected Library | Sign in, filter and restore your saved items, and optionally stay signed in using Windows credential storage. |
+| TXT and Markdown | Save a UTF-8 file and process it automatically. |
 | Native-text PDFs | Extract selectable text with page references; preserve the immutable original and exact saved version. |
 | Word documents | Extract supported DOCX main-body text, including table-cell paragraphs, with paragraph citations. |
+| Images | Search supported visual labels and generated descriptions, or find printed English text using OCR with cited regions. |
+| Bookmarks | Save links and search available public page text, summaries, tags and private notes. |
+| Search as you type | Show local matches immediately and add indexed matches after a pause when needed. Clearing the query restores the gallery. |
 | Reliable processing | Durable jobs, idempotent submission, bounded claims/leases/retries, truthful states and explicit failure recovery. |
 | Semantic search | Use matching pinned document/query embeddings, retrieve published passages and assemble bounded source context. |
+| Repeated-query cache | Reuse encrypted, owner/model-scoped embeddings from Upstash while checking current authentication and documents. Selected native miss/hit verified. |
 | Source-grounded reading | Open the exact owned published version; show text offsets, PDF pages or extracted DOCX paragraphs. |
 | Deletion and cleanup | Hide deleted sources immediately, prevent stale publication and report physical cleanup as complete only after confirmation. |
-| Windows delivery | Built the native executable and unsigned installer; verified installation, sign-in, restoration, opening and installer lifecycle on the development PC. |
+| Windows delivery | Download the installer or update inside Gather. The updater verifies the release signature. |
 
 The connected Windows build uses hosted services. End users do not need a local
-API server, Python, Node.js or downloaded model weights. Clean-machine acceptance
-and release signing remain open.
+API server, Python, Node.js or downloaded model weights. Windows Authenticode
+signing and a separate clean-machine install check remain open.
 
 ## How it works
 
@@ -68,6 +79,7 @@ and [security boundaries](https://github.com/kratos1911/gather-desktop/blob/code
 | Desktop | Tauri 2 / Rust shell, React 19, TypeScript, Vite |
 | API and processing | Python, ASGI, bounded background processing and disposable parser helpers |
 | Authentication and storage | Supabase Auth, PostgreSQL and pgvector; private originals/staging |
+| Query cache | Upstash Redis-compatible REST; application-encrypted vectors with expiry |
 | Embeddings | Self-hosted Qwen/Qwen3-Embedding-0.6B, CPU inference, 512 dimensions |
 | Hosting | Google Cloud Run and Artifact Registry |
 | Verification | Vitest / Testing Library, Python unittest, isolated SQL acceptance checks and selected native/cloud flows |
@@ -76,6 +88,10 @@ R2 originals, additional formats and bookmark enrichment are planned rather than
 the current deployed storage/import implementation.
 
 ## Progress and evidence
+
+- **Image OCR:** generated PNG import reached ready automatically, semantic search
+  found its cited text and the exact original opened in the Windows app. Two real
+  embedding requests; approved API memory is now 2 GiB. See [OCR scope/evidence](https://github.com/kratos1911/gather-desktop/blob/codex/durable-ingestion-jobs/docs/IMAGE_OCR.md).
 
 - **Connected Windows/cloud flow:** sign in → select/review/save → automatic
   ready → custom semantic search → exact saved text. Supported deletion/cleanup
@@ -101,21 +117,14 @@ Detailed evidence: [DOCX](https://github.com/kratos1911/gather-desktop/blob/code
 
 ## Current limits and remaining work
 
-- Access is restricted to two existing pilot accounts; this is not a public service.
-- Original files and extracted text are bounded to 64 KiB, with at most three
-  processing passages. Additional parser and request limits apply.
-- PDFs require selectable text on every page, with at most 20 pages. Scanned
-  documents, OCR and image indexing are not implemented.
-- DOCX support covers a bounded subset of main-body text, not Word page layout,
-  images or universal Office compatibility. Legacy DOC, active/ambiguous content
-  and unsupported packages are rejected. Expanded archives are capped at 1 MiB
-  total and 512 KiB per member.
-- Cold starts and broader performance remain limitations. Failed processing
-  requires explicit recovery within existing attempt limits.
-- The installer is unsigned. A clean Windows environment, cross-version upgrades,
-  broader accessibility/security/dependency review and public-release gates remain open.
-- **Next:** safe links/bookmarks in the same Library. PPTX, photo/OCR retrieval
-  and broader quality evaluation remain planned; chat is deferred.
+- The 18+ recruiter trial starts a 24-hour window on the first verified sign-in.
+  Account, storage and processing limits are described in the [trial guide](https://github.com/kratos1911/gather-desktop/blob/codex/durable-ingestion-jobs/docs/PUBLIC_TRIAL.md).
+- PDF extraction requires selectable text. PNG and JPEG support English OCR and
+  visual search, with broader photo search quality still being evaluated.
+- DOCX extraction covers supported main-body text and table-cell paragraphs.
+  Page layouts, embedded images and legacy DOC are outside the current scope.
+- Some sites only support saving the link because public metadata or readable
+  text is unavailable. Search by meaning can be slower after a cloud cold start.
 
 Current scope and release gates: [MEMORY](https://github.com/kratos1911/gather-desktop/blob/codex/durable-ingestion-jobs/docs/MEMORY.md), [TASKS](https://github.com/kratos1911/gather-desktop/blob/codex/durable-ingestion-jobs/TASKS.md)
 and [privacy/release audit](https://github.com/kratos1911/gather-desktop/blob/codex/durable-ingestion-jobs/docs/PRIVACY_RELEASE_AUDIT.md).
