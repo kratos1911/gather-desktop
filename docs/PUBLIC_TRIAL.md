@@ -115,7 +115,7 @@ Passwords and access tokens are never written to that store. The browser
 preview does not offer session persistence.
 
 At launch Gather exchanges the saved token with Supabase and verifies trial
-access before displaying the library. The desktop candidate starts the
+access before displaying the library. Gather 0.1.13 starts the
 independently authorized first-page request during that trial check. It
 discards the page if trial access is denied and defers updater checks during
 restoration. A token nearing expiry can renew before the next request.

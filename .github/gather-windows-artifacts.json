@@ -58,7 +58,13 @@
       "commit": "c3da5610b4b21fb4a69dc2c6dbeae06746ed0c6f",
       "sha256": "27cea2585d02aa86af24bd111209cad99c86902e32391ed48ae7f344c7f8b0d4",
       "signature_sha256": "d5277294e4206fbe4a38bdeaffb6a4f2e796e19d1dba444c4aec086ca36b2a30"
+    },
+    {
+      "version": "0.1.13",
+      "commit": "1d151d7d21bce556f9606e4989c0d6071b95a73d",
+      "sha256": "7199ee591b7d9edbe2fca26d47ad22251bf03dda518faec1e264f82f2ab7951d",
+      "signature_sha256": "d18374b31febb459fed19954f0bc6f27a4a9bd8e1ecf57820fa5a3ca3e552e21"
     }
   ],
-  "latest": "0.1.12"
+  "latest": "0.1.13"
 }

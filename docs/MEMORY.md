@@ -48,7 +48,7 @@ is historical and must not override this file.
 - Gather 0.1.12 shows local and automatic indexed matches in one grid as the
   user types. Clearing restores the gallery even during a lookup.
   [Search behavior](SEARCH_ACCEPTANCE.md#single-results-grid).
-- The local Windows candidate matches every loaded source type from the first
+- Gather 0.1.13 matches every loaded source type from the first
   letter and overlaps the first Library page with the remembered sign-in
   trial check. [Acceptance](SEARCH_ACCEPTANCE.md#first-letter-matches-and-faster-reopening).
 

@@ -20,7 +20,7 @@ release check verified the update signature and installer checksum.
 
 ### First-letter matches and faster reopening
 
-The local candidate searches the same loaded fields from the first letter
+Gather 0.1.13 searches the same loaded fields from the first letter
 across all source types. `g` finds both a photo tagged `Glasses` and a bookmark
 titled `Gather home`. More letters narrow that same grid. Exact tags can
 surface alongside other matching titles, tags, notes and indexed content.

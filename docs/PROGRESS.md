@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 13 December 2026 — Gather 0.1.13 rollout
+
+Revision `gather-library-pilot-trial-8bb2137b` serves all traffic. The live
+updater signature and downloaded installer checksum match the Windows build
+and GitHub Release. The packaged executable passed the synthetic first-letter,
+indexed merge and clear-during-search checks. The release changed the Windows
+bundle. Hosted startup timing remains unmeasured.
+
 ## 13 December 2026 — First-letter matches and startup overlap
 
 All 121 frontend tests, lint and both frontend and connected Windows builds
