@@ -45,8 +45,8 @@ is historical and must not override this file.
 - Gather 0.1.11 includes the minimal Library gallery, searchable summaries
   and private item notes. See [gallery design](FILE_PREVIEWS.md#minimal-library-gallery)
   and [item annotations](FILE_PREVIEWS.md#searchable-summaries-and-notes).
-- The single-grid search candidate shows local and automatic indexed matches
-  as the user types. Clearing restores the gallery even during a lookup.
+- Gather 0.1.12 shows local and automatic indexed matches in one grid as the
+  user types. Clearing restores the gallery even during a lookup.
   [Search behavior](SEARCH_ACCEPTANCE.md#single-results-grid).
 
 The Windows candidate negotiates the live compact search route. Gather's active

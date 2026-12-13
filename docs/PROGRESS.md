@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 13 December 2026 — Gather 0.1.12 rollout
+
+Cloud Run revision `gather-library-pilot-trial-5bba16f9` serves all traffic.
+The public updater signature and downloaded installer checksum match the
+Windows build. GitHub Releases has the same installer and signature. This
+release changed the Windows bundle and used zero hosted model requests. No
+database or Cloud Run runtime settings changed.
+
 ## 13 December 2026 — Live search and gallery restoration
 
 The Windows candidate shows matches as the user types and looks up indexed
@@ -10,8 +18,7 @@ matches after a pause when needed. Clearing the input restores the gallery
 and cancels the old search. The Back to everything button was removed.
 The 120 frontend tests, lint and Windows build passed. A native fixture
 confirmed automatic keyword results, immediate restoration during a pending
-lookup and no late results or automatic semantic requests. Deployment remains
-open.
+lookup and no late results or automatic semantic requests.
 
 ## 13 December 2026 — Single search results grid
 
@@ -19,7 +26,7 @@ The Windows candidate shows only matches during an active query and
 deduplicates them by source ID. The tagged-photo fixture returned one tile
 while typing and after submission, skipped search requests and restored
 both saved tiles after clearing. The 118 frontend tests, lint and the
-connected Windows build passed. Deployment remains open.
+connected Windows build passed.
 
 ## 9 December 2026 — Gather 0.1.11 rollout
 

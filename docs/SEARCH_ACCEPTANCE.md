@@ -6,7 +6,7 @@ accounts.
 
 ## Single results grid
 
-The local Windows candidate displays one results grid while the search field
+Gather 0.1.12 displays one results grid while the search field
 contains text. Matches are deduplicated by source ID across tags, document
 terms, photo metadata, links, summaries and notes. Loaded matches appear
 immediately. After a short typing pause, Gather can add indexed matches to
@@ -14,6 +14,9 @@ the same grid when needed. The explicit Search action retains the existing
 semantic path. An exact loaded tag shows its tagged items locally.
 Clearing the query restores the saved collection and discards any pending
 search reply.
+
+The Windows fixture and frontend suite verified this behavior. The hosted
+release check verified the update signature and installer checksum.
 
 ## Fixed cases
 
