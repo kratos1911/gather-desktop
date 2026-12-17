@@ -113,6 +113,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-052 | First-letter search and parallel startup reads live in 0.1.13 | Photo tags, bookmarks and indexed matches share one grid. The first-page fetch overlaps trial verification on saved sign-in. The signed update and hosted installer passed verification. Live startup timing remains open. [Acceptance](docs/SEARCH_ACCEPTANCE.md#first-letter-matches-and-faster-reopening) |
 | TASK-053 | Image previews during upload verified locally | A Windows fixture displayed one image cover during upload and indexing, then displayed the published thumbnail. Hosted rollout is pending. [Image preview behavior](docs/FILE_PREVIEWS.md#image-previews-during-upload) |
 | TASK-054 | Automatic image tags verified locally | Corroborated tags and single-signal suggestions use the published version. Owner removal persists and custom tags keep priority. Hosted rollout is pending. [Automatic image tags](docs/PHOTO_SEARCH_BENCHMARK.md#automatic-image-tags) |
+| TASK-055 | Encrypted library preview verified locally | Remembered Windows sessions can browse the cached first page after access confirmation. Fresh server data replaces it. Windows encryption and the delayed-refresh flow passed. Release pending. [Encrypted library preview](docs/PUBLIC_TRIAL.md#encrypted-library-preview) |
 
 ## Latest verification
 

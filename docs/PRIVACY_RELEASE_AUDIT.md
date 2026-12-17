@@ -97,6 +97,10 @@ renewal token is saved, in Windows Credential Manager. The checkbox, privacy
 notice and removal control describe this storage. There is no new provider,
 telemetry or change to account eligibility. See [Windows sign-in](PUBLIC_TRIAL.md#keep-me-signed-in).
 
+The current candidate also stores a bounded encrypted library preview for a
+remembered Windows sign-in. It requires fresh account access before display.
+Sign-out clears the file. See [Encrypted library preview](PUBLIC_TRIAL.md#encrypted-library-preview).
+
 The bookmark release discloses optional public-page capture from the
 Windows client. The destination receives an ordinary connection from the
 device. Gather's existing API extracts bounded text and passes it through
@@ -112,7 +116,7 @@ Images use the same direct, policy-checked request pattern as optional
 page capture. Selected text and imported images use the disclosed cloud
 file path. See [browser capture](BOOKMARKS.md#browser-capture-for-windows).
 
-**Found:** No PostHog, Hotjar, FullStory, LogRocket, Clarity, Mixpanel, Sentry Replay, heatmaps or input recording in the app source/dependency manifest. No tracking-cookie or consent-storage code. UI state remains in memory.
+**Found:** No PostHog, Hotjar, FullStory, LogRocket, Clarity, Mixpanel, Sentry Replay, heatmaps or input recording in the app source/dependency manifest. No tracking-cookie or consent-storage code. Live UI state remains in memory.
 
 **Changed:** Kept tracking absent and documented that fact in the in-app notice. No unnecessary cookie banner. Thinking Orbs, Motion and Lenis run locally; no analytics integration added.
 

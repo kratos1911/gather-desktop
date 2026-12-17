@@ -683,7 +683,11 @@ export class LibraryClient {
     const lookup = !annotations ? {} : "sourceId" in annotations
       ? { annotation_source: id(annotations.sourceId) }
       : { annotation_query: annotations.query, annotation_format: annotations.format };
-    const result = record(await this.request("list", { limit: 20, cursor, ...lookup }, signal));
+    return LibraryClient.parseSourcePage(await this.request("list", { limit: 20, cursor, ...lookup }, signal), cursor);
+  }
+
+  static parseSourcePage(value: unknown, cursor: string | null = null): SourcePage {
+    const result = record(value);
     const next = result.next_cursor;
     if (
       next !== null &&

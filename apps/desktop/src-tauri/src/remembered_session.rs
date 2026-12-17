@@ -96,24 +96,43 @@ pub fn write_remembered_session(
     expected: Option<String>,
     token: Option<String>,
 ) -> Result<bool, &'static str> {
-    write(&mut target(&app)?, expected, token)
+    write(&mut target(&app)?, expected, token, Some(&app))
+}
+
+pub(crate) fn with_current_token<T>(
+    app: &AppHandle,
+    expected: &str,
+    operation: impl FnOnce() -> Result<T, &'static str>,
+) -> Result<T, &'static str> {
+    let _lock = MutexGuard::acquire()?;
+    if read(&target(app)?)?.as_deref() != Some(expected) {
+        return Err(UNAVAILABLE);
+    }
+    operation()
 }
 
 fn write(
     name: &mut [u16],
     expected: Option<String>,
     token: Option<String>,
+    app: Option<&AppHandle>,
 ) -> Result<bool, &'static str> {
     let _lock = MutexGuard::acquire()?;
-    if let Some(expected) = expected {
-        if read(name)?.as_deref() != Some(expected.as_str()) {
+    if let Some(expected) = expected.as_deref() {
+        if read(name)?.as_deref() != Some(expected) {
             return Ok(false);
         }
     }
+    let new_sign_in = expected.is_none();
     if let Some(token) = token {
         let mut bytes = token.into_bytes();
         if !valid(&bytes) {
             return Err(UNAVAILABLE);
+        }
+        if new_sign_in {
+            if let Some(app) = app {
+                let _ = crate::library_cache::clear(app);
+            }
         }
         let mut username = wide("Gather");
         let mut credential = CREDENTIALW {
@@ -128,10 +147,15 @@ fn write(
         if unsafe { CredWriteW(&mut credential, 0) } == 0 {
             return Err(UNAVAILABLE);
         }
-    } else if unsafe { CredDeleteW(name.as_ptr(), CRED_TYPE_GENERIC, 0) } == 0
-        && unsafe { GetLastError() } != ERROR_NOT_FOUND
-    {
-        return Err(UNAVAILABLE);
+    } else {
+        if unsafe { CredDeleteW(name.as_ptr(), CRED_TYPE_GENERIC, 0) } == 0
+            && unsafe { GetLastError() } != ERROR_NOT_FOUND
+        {
+            return Err(UNAVAILABLE);
+        }
+        if let Some(app) = app {
+            crate::library_cache::clear(app)?;
+        }
     }
     Ok(true)
 }
@@ -143,14 +167,14 @@ mod tests {
     #[test]
     fn windows_credential_round_trip_and_sign_out_fence() {
         let mut name = wide(&format!("Gather/test/{}", uuid::Uuid::new_v4()));
-        let first = write(&mut name, None, Some("test-first".into()));
+        let first = write(&mut name, None, Some("test-first".into()), None);
         let observed = read(&name);
-        let rotated = write(&mut name, Some("test-first".into()), Some("test-second".into()));
+        let rotated = write(&mut name, Some("test-first".into()), Some("test-second".into()), None);
         let latest = read(&name);
-        let removed = write(&mut name, None, None);
-        let late = write(&mut name, Some("test-second".into()), Some("test-late".into()));
+        let removed = write(&mut name, None, None, None);
+        let late = write(&mut name, Some("test-second".into()), Some("test-late".into()), None);
         let remaining = read(&name);
-        let _ = write(&mut name, None, None);
+        let _ = write(&mut name, None, None, None);
 
         assert_eq!(first, Ok(true));
         assert_eq!(observed, Ok(Some("test-first".into())));

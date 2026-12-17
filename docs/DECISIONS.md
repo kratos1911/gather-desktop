@@ -1,3 +1,8 @@
+17 December. Store one bounded encrypted first-page preview with a remembered
+Windows session. Use the account and current credential to gate cache reads and
+writes. Verify online access before display and reserve file actions for the
+fresh library page.
+
 17 December. Derive automatic image tags from agreement between the published
 caption and visual labels. Use single-source evidence for optional suggestions.
 Reuse the existing tag reads and persist owner dismissals for the source.

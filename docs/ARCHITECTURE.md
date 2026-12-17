@@ -133,6 +133,11 @@ and edits owner notes on the source. Loaded annotations support local
 typeahead. Database full-text indexes handle additional pages and direct item
 details reuse the owned Library list contract.
 
+Remembered Windows sign-ins can show the encrypted first-page preview after
+online authorization while the cloud list refreshes. Its read-only metadata
+supports local filtering and search. Current results replace it atomically in
+the Library. See [encrypted library preview](PUBLIC_TRIAL.md#encrypted-library-preview).
+
 ## Read only when relevant
 
 - [Current flow map](knowledge/Search%20flow.canvas)

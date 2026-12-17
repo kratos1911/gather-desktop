@@ -124,6 +124,20 @@ response cannot restore a cleared sign-in. An unavailable connection leaves the
 saved token in place. **Sign out** clears the app's state and the Windows
 credential for that build.
 
+#### Encrypted library preview
+
+The remembered Windows session keeps one encrypted page of gallery metadata
+and local search terms. It includes filenames, thumbnails, tags, notes and
+short previews. Windows Data Protection API protects the file for the current
+Windows user. Gather checks the verified account and current remembered
+credential before loading it. Preview reads expire after 24 hours.
+
+The saved preview appears after the online account access check. Local
+filtering and search work while the live list refreshes. Opening and editing
+items wait for the current library. A successful refresh replaces the preview.
+Access denial clears it. Sign-out removes both the local preview and the saved
+credential. [Windows Data Protection API](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
+
 ### Windows updates
 
 Gather 0.1.1 is the first build with the updater. Earlier installations

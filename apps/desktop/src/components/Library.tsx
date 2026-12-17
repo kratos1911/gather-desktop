@@ -630,8 +630,10 @@ export default function Library() {
       trialToken.current = publicTrial ? token : null;
       setTrial(access);
       if (!access || access.state === "active" || access.state === "pilot") {
-        workspace.setSession(token, saved?.accessToken);
+        workspace.setSession(token, saved?.accessToken, saved ?? undefined);
         await workspace.loadSources(false, firstPage);
+      } else {
+        saved?.updateLibraryCache(null);
       }
     },
     [workspace],
@@ -783,6 +785,7 @@ export default function Library() {
   useEffect(() => {
     if (trial?.state !== "active") return;
     const timer = window.setTimeout(() => {
+      remembered.current?.updateLibraryCache(null);
       clearLibrary();
       setTrial({ state: "expired" });
     }, trial.remainingMs);
@@ -830,8 +833,10 @@ export default function Library() {
       if (controller.signal.aborted || epoch.current !== started) return;
       setTrial(access);
       if (access.state === "active" || access.state === "pilot") {
-        workspace.setSession(currentToken, remembered.current?.accessToken);
+        workspace.setSession(currentToken, remembered.current?.accessToken, remembered.current ?? undefined);
         await workspace.loadSources();
+      } else {
+        remembered.current?.updateLibraryCache(null);
       }
     } catch (error) {
       if (!controller.signal.aborted && epoch.current === started)
@@ -874,7 +879,7 @@ export default function Library() {
       !state.sources.some((source) => source.job_id === state.imported?.job_id));
   const notice = (
     <>
-      {state.busy && (!state.searching || submittedSearch) && (
+      {state.busy && !state.usingCachedLibrary && (!state.searching || submittedSearch) && (
         <div className="inline-progress request-progress">
           {panel === "import" ? <span className="sr-only" role="status">Saving file</span> : (
             <span className="inline-progress" role="status">
@@ -955,7 +960,7 @@ export default function Library() {
         imageSrc={galleryImage(source, source.published_version_id)}
         status={hasStatus ? statusLabel(source) : undefined}
         active={processingActively(source)}
-        disabled={state.busy && !state.searching && !savingImage}
+        disabled={state.usingCachedLibrary || (state.busy && !state.searching && !savingImage)}
         onOpen={() => showPreview(source.source_id, source.published_version_id, false)}
         onThumbnailLoad={onThumbnailLoad}
       />
@@ -1013,7 +1018,7 @@ export default function Library() {
     localAnnotationSearch || bookmarkOnlySearch || (knownEmpty && localMatches.length > 0);
   const contentSearchAllowed = !knownEmpty &&
     (state.keywordSearchEnabled || state.modelStatus?.state !== "model_budget_exhausted");
-  const canSubmitSearch = state.signedIn && !state.busy && searchingLibrary &&
+  const canSubmitSearch = state.signedIn && !state.usingCachedLibrary && !state.busy && searchingLibrary &&
     (localOnlySearch || annotationAcrossPages || contentSearchAllowed);
   const searchPage = submittedSearch ? state.annotationResults : null;
   const matchingSources = new Map<string, LibrarySource>();
@@ -1034,7 +1039,7 @@ export default function Library() {
     : sources.length + unlistedImages.length + Number(!!visiblePendingImage);
   const keywordTypeahead = state.keywordSearchEnabled && !knownEmpty &&
     queryWords.join("").length >= 2 && !searchText.endsWith("?") && !pairMatches.length;
-  const canLookUpAsYouType = state.signedIn && !state.busy && !submittedSearch &&
+  const canLookUpAsYouType = state.signedIn && !state.usingCachedLibrary && !state.busy && !submittedSearch &&
     !panel && !previewTarget && !state.opened && !deleting && queryWords.length > 0 &&
     (annotationAcrossPages || keywordTypeahead);
   useEffect(() => {
@@ -1169,6 +1174,7 @@ export default function Library() {
                 disabled={
                   !state.signedIn ||
                   state.busy ||
+                  state.usingCachedLibrary ||
                   !!state.pendingImport ||
                   !textFiles
                 }
@@ -1178,7 +1184,7 @@ export default function Library() {
                 Add file
               </button>
               {state.bookmarksEnabled && (
-                <button className="top-link" disabled={state.busy || !!state.pendingImport}
+                <button className="top-link" disabled={state.busy || state.usingCachedLibrary || !!state.pendingImport}
                   onClick={() => setPanel("bookmark")}>
                   Save link
                 </button>
@@ -1237,7 +1243,7 @@ export default function Library() {
                 }}
                 placeholder="Find what’s on your mind…"
                 autoComplete="off"
-                disabled={!state.signedIn || (state.busy && !state.searching)}
+                disabled={!state.signedIn || (state.busy && !state.searching && !state.usingCachedLibrary)}
                 maxLength={2000}
               />
               <button
@@ -1290,7 +1296,7 @@ export default function Library() {
                       }
                       aria-pressed={filter === value}
                       onClick={() => {
-                        if (state.busy && !state.searching) return;
+                        if (state.busy && !state.searching && !state.usingCachedLibrary) return;
                         if (state.searching || state.annotationResults) {
                           workspace.clearSearch();
                           setSubmitted(null);
@@ -1430,15 +1436,19 @@ export default function Library() {
                 </>
               )}
               {canRemember && !registering && !recovering && (
-                <label className="library-remember-sign-in">
-                  <input
-                    type="checkbox"
-                    checked={keepSignedIn}
-                    disabled={signingIn || restoring}
-                    onChange={(event) => setKeepSignedIn(event.target.checked)}
-                  />
-                  Keep me signed in on this device
-                </label>
+                <>
+                  <label className="library-remember-sign-in">
+                    <input
+                      type="checkbox"
+                      checked={keepSignedIn}
+                      disabled={signingIn || restoring}
+                      aria-describedby="library-remember-note"
+                      onChange={(event) => setKeepSignedIn(event.target.checked)}
+                    />
+                    Keep me signed in on this device
+                  </label>
+                  <small id="library-remember-note">Saves an encrypted library preview on this device.</small>
+                </>
               )}
               {publicTrial && registering && (
                 <>
@@ -1536,7 +1546,7 @@ export default function Library() {
               <p>{searchingLibrary ? <>Results for <strong>“{searchText}”</strong></> : "Your saved collection"}</p>
               {!searchingLibrary && (
                 <span>
-                  {state.libraryStatus === "ready"
+                  {state.usingCachedLibrary ? "Saved preview" : state.libraryStatus === "ready"
                     ? `${state.sources.length}${state.nextCursor ? "+" : ""} saved ${state.bookmarksEnabled ? "items" : state.sources.length === 1 ? "file" : "files"}`
                     : state.libraryStatus === "loading"
                       ? "Loading…"
@@ -1544,10 +1554,14 @@ export default function Library() {
                 </span>
               )}
             </div>
-            {state.libraryStatus === "loading" && (
+            {state.usingCachedLibrary ? (
+              <p className="library-search-status" role="status">
+                {state.libraryStatus === "loading" ? "Checking for library updates…" : "Refresh the library to open files."}
+              </p>
+            ) : state.libraryStatus === "loading" && (
               <p className="library-empty" role="status">Loading your saved files…</p>
             )}
-            {state.libraryStatus === "error" && (
+            {state.libraryStatus === "error" && !state.usingCachedLibrary && (
               <p className="library-empty" role="status">
                 Your library could not load. Use Refresh library to try again.
               </p>

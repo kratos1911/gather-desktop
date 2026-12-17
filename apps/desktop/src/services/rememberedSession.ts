@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { LibraryClientError } from "./libraryClient";
+import { LibraryClient, LibraryClientError, type SourcePage } from "./libraryClient";
 import { refreshRenewable, type RenewableSession } from "./publicAuth";
 
 export function supportsRememberedSession(): boolean {
@@ -54,6 +54,7 @@ async function rotate(
 export class RememberedSession {
   private readonly lifetime = new AbortController();
   private renewing?: Promise<string>;
+  private cacheWrites = Promise.resolve();
 
   private constructor(
     private session: RenewableSession,
@@ -88,6 +89,50 @@ export class RememberedSession {
   stop() {
     this.lifetime.abort();
   }
+
+  readLibraryCache = async (): Promise<SourcePage | null> => {
+    if (this.lifetime.signal.aborted) return null;
+    try {
+      const page = await invoke<string | null>("library_cache", {
+        account: this.session.userId, expected: this.session.refreshToken, operation: { action: "read" },
+      });
+      return page && !this.lifetime.signal.aborted
+        ? LibraryClient.parseSourcePage(JSON.parse(page)) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  updateLibraryCache = (page: SourcePage | null): void => {
+    this.cacheWrites = this.cacheWrites.then(async () => {
+      if (this.lifetime.signal.aborted) return;
+      const operation = page ? { action: "write", page: JSON.stringify({
+        next_cursor: null,
+        bookmarks_enabled: page.bookmarks_enabled,
+        image_enabled: page.image_enabled,
+        pdf_enabled: page.pdf_enabled,
+        docx_enabled: page.docx_enabled,
+        items: page.items.map((item) => ({
+          source_id: item.source_id,
+          title: item.title,
+          kind: item.kind,
+          created_at: item.created_at,
+          published_version_id: item.published_version_id,
+          tags: item.tags,
+          notes: item.notes,
+          summary: item.summary,
+          preview: item.preview,
+          photo: item.photo,
+          bookmark: item.bookmark,
+          document_terms: item.document_terms,
+          job_id: null, processing_version_id: null, state: null, attempts: null, error_code: null,
+        })),
+      }) } : { action: "clear" };
+      await invoke("library_cache", {
+        account: this.session.userId, expected: this.session.refreshToken, operation,
+      });
+    }).catch(() => undefined);
+  };
 
   accessToken = async (): Promise<string> => {
     if (this.lifetime.signal.aborted)

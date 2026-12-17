@@ -5,6 +5,8 @@ mod bookmark_page;
 #[cfg(windows)]
 mod remembered_session;
 #[cfg(windows)]
+mod library_cache;
+#[cfg(windows)]
 pub mod browser_capture;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -21,6 +23,7 @@ pub fn run() {
         browser_capture::finish_browser_capture,
         remembered_session::read_remembered_session,
         remembered_session::write_remembered_session,
+        library_cache::library_cache,
     ]);
     #[cfg(windows)]
     let builder = builder.setup(|app| {

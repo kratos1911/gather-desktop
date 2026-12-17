@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 17 December 2026 — Encrypted library preview
+
+The Windows encryption test checked unreadable ciphertext, account isolation,
+replacement, expiry and a damaged file. The desktop suite passed all 125
+tests. It checked that cached cards stay hidden until online approval, appear
+while the first page is pending, support local search, and disappear on access
+denial or a fresh empty page. The Windows build and lint passed.
+
 ## 17 December 2026 — Automatic image tags
 
 The isolated PostgreSQL check verified tags and suggestions after publication,

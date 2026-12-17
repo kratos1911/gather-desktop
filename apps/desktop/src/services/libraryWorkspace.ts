@@ -25,6 +25,11 @@ type LocalImagePreview = {
   src: string;
 };
 
+type LibraryCache = {
+  readLibraryCache: () => Promise<SourcePage | null>;
+  updateLibraryCache: (page: SourcePage | null) => void;
+};
+
 export type LibraryState = Readonly<{
   signedIn: boolean;
   busy: boolean;
@@ -52,6 +57,7 @@ export type LibraryState = Readonly<{
   sources: LibrarySource[];
   nextCursor: string | null;
   libraryStatus: "idle" | "loading" | "ready" | "error";
+  usingCachedLibrary: boolean;
   pdfEnabled: boolean;
   docxEnabled: boolean;
   imageEnabled: boolean;
@@ -89,6 +95,7 @@ const initial = (): LibraryState => ({
   sources: [],
   nextCursor: null,
   libraryStatus: "idle",
+  usingCachedLibrary: false,
   pdfEnabled: false,
   docxEnabled: false,
   imageEnabled: false,
@@ -111,6 +118,7 @@ export class LibraryWorkspace {
   private request: AbortController | null = null;
   private discardedSearch: AbortController | null = null;
   private importUncertain = false;
+  private cache?: LibraryCache;
   constructor(private readonly client: LibraryClient) {}
   getSnapshot = (): LibraryState => this.state;
   subscribe = (listener: () => void): (() => void) => {
@@ -123,12 +131,13 @@ export class LibraryWorkspace {
     this.state = Object.freeze({ ...this.state, ...value });
     this.listeners.forEach((listener) => listener());
   }
-  setSession(token: string | null, resolveToken?: () => Promise<string>) {
+  setSession(token: string | null, resolveToken?: () => Promise<string>, cache?: LibraryCache) {
     this.client.setSession(token, resolveToken);
     this.request?.abort();
     this.discardedSearch = null;
     this.generation++;
     this.importUncertain = false;
+    this.cache = token ? cache : undefined;
     this.state = initial();
     this.update({ signedIn: token !== null });
   }
@@ -450,9 +459,12 @@ export class LibraryWorkspace {
     if (!this.state.signedIn) throw new LibraryClientError("session_required");
     const cursor = append ? this.state.nextCursor : null;
     if (append && cursor === null) return;
+    const cache = this.cache;
+    const restorePreview = this.state.libraryStatus === "idle";
+    const generation = this.generation;
     this.update({
       libraryStatus: "loading",
-      ...(append
+      ...(append || this.state.usingCachedLibrary
         ? {}
         : {
             sources: [],
@@ -464,7 +476,24 @@ export class LibraryWorkspace {
           }),
     });
     await this.perform(
-      (signal) => firstPage ? firstPage(signal) : this.client.listSources(cursor, signal),
+      (signal) => {
+        const live = firstPage ? firstPage(signal) : this.client.listSources(cursor, signal);
+        if (restorePreview && cache) {
+          void cache.readLibraryCache().then((page) => {
+            if (!page?.items.length || signal.aborted || generation !== this.generation || this.request?.signal !== signal ||
+                this.state.libraryStatus !== "loading") return;
+            this.update({
+              sources: page.items,
+              usingCachedLibrary: true,
+              bookmarksEnabled: page.bookmarks_enabled === true,
+              pdfEnabled: page.pdf_enabled === true,
+              docxEnabled: page.docx_enabled === true,
+              imageEnabled: page.image_enabled === true,
+            });
+          });
+        }
+        return live;
+      },
       (page) => {
         const existing = append ? this.state.sources : [];
         const known = new Set(existing.map((source) => source.source_id));
@@ -488,6 +517,7 @@ export class LibraryWorkspace {
           ],
           nextCursor: page.next_cursor,
           libraryStatus: "ready",
+          usingCachedLibrary: false,
           cleanupSources: page.cleanup_source_ids ?? [],
           cleanupEnabled: page.cleanup_source_ids !== undefined,
           pdfEnabled: page.pdf_enabled === true,
@@ -517,8 +547,18 @@ export class LibraryWorkspace {
               }
             : {}),
         });
+        if (!append) cache?.updateLibraryCache(page);
       },
-      () => this.update({ libraryStatus: "error" }),
+      () => {
+        const denied = ["access_denied", "authentication_required", "session_required",
+          "session_changed", "remembered_session_expired", "trial_access_denied"]
+          .includes(this.state.error ?? "");
+        if (denied) cache?.updateLibraryCache(null);
+        this.update({
+          libraryStatus: "error",
+          ...(denied ? { sources: [], usingCachedLibrary: false } : {}),
+        });
+      },
     );
   }
   async saveBookmark(requestId: string, title: string, url: string, notes: string) {
@@ -538,6 +578,7 @@ export class LibraryWorkspace {
     return updated;
   }
   private updateItem(sourceId: string, change: (source: LibrarySource) => LibrarySource) {
+    this.cache?.updateLibraryCache(null);
     const update = (source: LibrarySource) => source.source_id === sourceId ? change(source) : source;
     const page = this.state.annotationResults;
     this.update({
@@ -751,6 +792,7 @@ export class LibraryWorkspace {
           this.update({ error: "source_unavailable" });
           return;
         }
+        this.cache?.updateLibraryCache(null);
         // Discard affected result set (byte/citation totals cannot be left stale).
         hidden = true;
         const annotationPage = this.state.annotationResults;

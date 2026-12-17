@@ -120,7 +120,8 @@
     {
       "id": "saved-library",
       "type": "file",
-      "file": "docs/SAVED_LIBRARY.md",
+      "file": "docs/PUBLIC_TRIAL.md",
+      "subpath": "#Encrypted library preview",
       "x": 600,
       "y": 700,
       "width": 440,
