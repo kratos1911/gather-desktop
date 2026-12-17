@@ -34,6 +34,20 @@ and available actions. The detail stays open during recovery metadata refresh.
 Opening item details uses the existing list or search data. Full originals
 and snapshots still open on request.
 
+## Image previews during upload
+
+After **Save**, the Gallery renders a cover from the validated PNG or JPEG
+already in memory. It shows the upload state while the request is pending.
+Once the server confirms the save, the cover stays visible during indexing.
+The published thumbnail takes over when the Library lists the matching version.
+The existing upload validation, authorization and search publication checks
+still determine what can be saved and searched.
+
+An unconfirmed save keeps the existing retry action and request ID. The local
+cover carries a source and version after acceptance and is dropped on deletion,
+session change or when the source leaves the refreshed Library. At most eight
+accepted image covers are retained in memory.
+
 ## Searchable summaries and notes
 
 Gather 0.1.11 places a summary and an editable private note in item

@@ -120,9 +120,10 @@ and tag suggestions from this snapshot and returns them with the same owned
 metadata. See [bookmarks](BOOKMARKS.md). R2 originals, PPTX and chat
 remain planned.
 
-The compact Library preview uses bounded excerpts and saved thumbnails.
-Each image preview must match the selected published version. Opening the
-original or saved snapshot uses the existing exact-version read.
+The compact Library preview uses bounded excerpts and saved thumbnails. A
+new image can show a temporary in-memory cover while its upload and indexing
+finish. Published thumbnails match the selected version. Opening the original
+or saved snapshot uses the existing exact-version read.
 See [file previews](FILE_PREVIEWS.md).
 Item annotation storage keeps bounded summaries with published versions
 and edits owner notes on the source. Loaded annotations support local

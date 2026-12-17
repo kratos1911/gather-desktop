@@ -51,6 +51,8 @@ is historical and must not override this file.
 - Gather 0.1.13 matches every loaded source type from the first
   letter and overlaps the first Library page with the remembered sign-in
   trial check. [Acceptance](SEARCH_ACCEPTANCE.md#first-letter-matches-and-faster-reopening).
+- The local Windows candidate shows a Gallery cover as soon as a selected
+  image is saved. [Image previews during upload](FILE_PREVIEWS.md#image-previews-during-upload).
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing

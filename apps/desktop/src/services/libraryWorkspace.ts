@@ -2,6 +2,7 @@
 import {
   LibraryClient,
   LibraryClientError,
+  isImageMedia,
   type ImportReceipt,
   type PreparedImport,
   type ProcessingStatus,
@@ -15,12 +16,22 @@ import {
 import type { ModelStatus } from "./modelAvailability";
 import { captureBookmarkPage } from "./bookmarks";
 
+const MAX_LOCAL_IMAGE_PREVIEWS = 8;
+
+type LocalImagePreview = {
+  sourceId: string;
+  versionId: string;
+  title: string;
+  src: string;
+};
+
 export type LibraryState = Readonly<{
   signedIn: boolean;
   busy: boolean;
   searching: boolean;
   error: string | null;
   pendingImport: PreparedImport | null;
+  localImagePreviews: LocalImagePreview[];
   imported: ImportReceipt | null;
   processing: ProcessingStatus | null;
   results: SearchResult | null;
@@ -61,6 +72,7 @@ const initial = (): LibraryState => ({
   searching: false,
   error: null,
   pendingImport: null,
+  localImagePreviews: [],
   imported: null,
   processing: null,
   results: null,
@@ -193,8 +205,20 @@ export class LibraryWorkspace {
       (signal) => this.client.importText(prepared, signal),
       (receipt) => {
         this.importUncertain = false;
+        const previews = this.state.localImagePreviews.filter(
+          (preview) => preview.sourceId !== receipt.source_id,
+        );
+        if (isImageMedia(prepared.media)) {
+          previews.unshift({
+            sourceId: receipt.source_id,
+            versionId: receipt.version_id,
+            title: prepared.title,
+            src: `data:${prepared.media};base64,${prepared.content_base64}`,
+          });
+        }
         this.update({
           pendingImport: null,
+          localImagePreviews: previews.slice(0, MAX_LOCAL_IMAGE_PREVIEWS),
           imported: receipt,
           processing: null,
           importTiming: { started, accepted: performance.now() },
@@ -444,6 +468,7 @@ export class LibraryWorkspace {
       (page) => {
         const existing = append ? this.state.sources : [];
         const known = new Set(existing.map((source) => source.source_id));
+        const pageById = new Map(page.items.map((source) => [source.source_id, source]));
         const pending = page.items.find(
           (source) =>
             source.job_id &&
@@ -451,6 +476,12 @@ export class LibraryWorkspace {
             ["active", "scheduled"].includes(source.processing_health ?? ""),
         );
         this.update({
+          localImagePreviews: this.state.localImagePreviews.filter((preview) => {
+            const source = pageById.get(preview.sourceId);
+            if (!source) return append;
+            if (source.published_version_id === preview.versionId) return !source.photo;
+            return source.processing_version_id === preview.versionId;
+          }),
           sources: [
             ...existing,
             ...page.items.filter((source) => !known.has(source.source_id)),
@@ -731,6 +762,9 @@ export class LibraryWorkspace {
           ],
           sources: this.state.sources.filter(
             (source) => source.source_id !== sourceId,
+          ),
+          localImagePreviews: this.state.localImagePreviews.filter(
+            (preview) => preview.sourceId !== sourceId,
           ),
           annotationResults: annotationPage && {
             ...annotationPage, items: annotationPage.items.filter((source) => source.source_id !== sourceId),

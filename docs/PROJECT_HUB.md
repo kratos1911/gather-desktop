@@ -37,7 +37,7 @@ reload the full conversation or historical snapshots for routine coding.
 - [[docs/LIBRARY_API]], [[docs/LIBRARY_SESSION]], [[docs/SERVICE_CLIENTS]]
 - [[docs/SEARCH_AUTH_SCOPE]]: single Auth verification per search, request boundaries and observed timing
 - [[docs/SEARCH_PREVIEWS]]: compact result contract, deferred reader and rollout
-- [[docs/FILE_PREVIEWS]]: compact cards and cached thumbnails, exact originals and snapshots
+- [[docs/FILE_PREVIEWS]]: local image covers during upload, published thumbnails, exact originals and snapshots
 - [[docs/FILE_PREVIEWS#Searchable summaries and notes]]: item metadata, local matches and private note editing
 - [[docs/SEARCH_LATENCY]]: per-stage timings, bounded reuse and comparison
 - [[docs/SEARCH_ACCEPTANCE]]: first-letter matches, search and reopening acceptance, hosted relevance checks

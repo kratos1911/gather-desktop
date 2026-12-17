@@ -99,8 +99,9 @@ const document = {
   dimensions: 2,
   passages: [{ id: "p1", start: 0, end: body.length }],
 };
-const reply = (value: unknown) =>
+const reply = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), {
+    status,
     headers: { "Content-Type": "application/json" },
   });
 const page = () =>
@@ -186,6 +187,52 @@ describe("image OCR contracts (synthetic HTTP fixtures)", () => {
       ).disabled,
     ).toBe(false);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+  it("shows one local cover during upload and indexing, then uses the published thumbnail", async () => {
+    let acceptUpload!: (response: Response) => void;
+    let listAcceptedImage!: (response: Response) => void;
+    const upload = new Promise<Response>((resolve) => { acceptUpload = resolve; });
+    const acceptedList = new Promise<Response>((resolve) => { listAcceptedImage = resolve; });
+    const publishedCover = "/9j/AA==";
+    const imagePage = (items: unknown[]) => reply({ items, next_cursor: null, image_enabled: true });
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(imagePage([]))
+      .mockReturnValueOnce(upload)
+      .mockReturnValueOnce(acceptedList)
+      .mockImplementation(async () => imagePage([{
+        ...source,
+        photo: { thumbnail_base64: publishedCover, labels: [], has_text: true },
+      }]));
+    setup(send);
+    render(<Library />);
+    await login();
+    fireEvent.click(screen.getByRole("button", { name: "Add file" }));
+    await userEvent.upload(
+      screen.getByLabelText("Choose an image or supported document"),
+      new File([raw], source.title, { type: "image/png" }),
+    );
+    const save = await screen.findByRole("button", { name: "Save selected file" });
+    await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(save);
+    const tile = () => screen.getByRole("button", { name: `Preview ${source.title}` });
+    const imageSrc = () => tile().querySelector("img")?.getAttribute("src");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(tile().getAttribute("aria-describedby")).toBeTruthy();
+    expect(screen.getByText("Uploading image…")).toBeTruthy();
+    expect(imageSrc()).toBe(pngData);
+
+    acceptUpload(reply({ source_id: ID, version_id: ID, job_id: ID }, 202));
+    await screen.findByText("Waiting for library status…");
+    expect(imageSrc()).toBe(pngData);
+    listAcceptedImage(imagePage([{ ...source, published_version_id: null, state: "queued", attempts: 0 }]));
+    await waitFor(() => expect((tile() as HTMLButtonElement).disabled).toBe(false));
+    expect(imageSrc()).toBe(pngData);
+    expect(screen.getAllByRole("button", { name: `Preview ${source.title}` })).toHaveLength(1);
+    fireEvent.click(tile());
+    expect(within(screen.getByRole("dialog")).getByRole("img").getAttribute("src")).toBe(pngData);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: `Close ${source.title}` }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh library" }));
+    await waitFor(() => expect(imageSrc()).toBe(`data:image/jpeg;base64,${publishedCover}`));
   });
   it("searches and opens the exact image with OCR-region citations and plain text", async () => {
     const send = vi.fn<typeof fetch>().mockImplementation(async (input) => {

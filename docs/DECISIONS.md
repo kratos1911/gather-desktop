@@ -1,3 +1,7 @@
+17 December. Use the validated image already prepared for upload as a temporary
+Gallery cover. Bind the preview to the returned source and version on acceptance.
+Remove it when the published thumbnail arrives or the session ends.
+
 13 December: use one local prefix index over the loaded catalogue. Merge
 indexed lookup results into the same set even when local matches exist. Overlap
 startup reads after remembered-session renewal and release the first page to

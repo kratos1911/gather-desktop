@@ -358,7 +358,7 @@ function photoForVersion(
 function GalleryTile({
   title,
   kind,
-  photo,
+  imageSrc,
   status,
   active,
   disabled,
@@ -367,11 +367,11 @@ function GalleryTile({
 }: {
   title: string;
   kind: "file" | "link" | "image";
-  photo?: LibrarySource["photo"];
+  imageSrc?: string;
   status?: string;
   active?: boolean;
   disabled: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
   onThumbnailLoad?: () => void;
 }) {
   const statusId = useId();
@@ -381,9 +381,9 @@ function GalleryTile({
         aria-label={`Preview ${title}`} aria-describedby={status ? statusId : undefined}
         onClick={onOpen}>
         <span className={`gallery-cover gallery-cover-${kind}`} aria-hidden="true">
-          {photo ? (
+          {imageSrc ? (
             <img className="gallery-image" alt="" loading={onThumbnailLoad ? "eager" : "lazy"}
-              decoding="async" src={`data:image/jpeg;base64,${photo.thumbnail_base64}`}
+              decoding="async" src={imageSrc}
               onLoad={onThumbnailLoad} />
           ) : <Icon kind={kind} />}
           {status && (
@@ -863,6 +863,9 @@ export default function Library() {
     !state.nextCursor &&
     state.sources.every((source) => !source.published_version_id);
   const error = localError ?? state.error;
+  const pendingImage = state.pendingImport && isImageMedia(state.pendingImport.media)
+    ? state.pendingImport : null;
+  const savingImage = pendingImage !== null && state.busy;
   const searchText = query.trim();
   const searchingLibrary = searchText.length > 0;
   const submittedSearch = searchingLibrary && submitted === searchText;
@@ -911,6 +914,19 @@ export default function Library() {
     ? filter === "Everything" || filter === "Links"
       : matches(source.title, filter),
   );
+  const localImages = new Map(state.localImagePreviews.map((preview) => [preview.sourceId, preview]));
+  const unlistedImages = state.localImagePreviews.filter((preview) =>
+    matches(preview.title, filter) && !sourceById.has(preview.sourceId),
+  );
+  const visiblePendingImage = pendingImage && matches(pendingImage.title, filter) ? pendingImage : null;
+  function galleryImage(source: LibrarySource | undefined, versionId: string | null) {
+    const photo = photoForVersion(source, versionId);
+    if (photo) return `data:image/jpeg;base64,${photo.thumbnail_base64}`;
+    if (!source) return undefined;
+    const local = localImages.get(source.source_id);
+    return local?.versionId === (versionId ?? source.processing_version_id)
+      ? local.src : undefined;
+  }
   const canIndexBookmark = state.bookmarkIndexingEnabled && supportsBookmarkCapture();
   const bookmarkOnlySearch =
     (filter === "Links" && !sources.some((source) => source.published_version_id) && !state.nextCursor)
@@ -936,10 +952,10 @@ export default function Library() {
     return (
       <GalleryTile key={source.source_id} title={source.title}
         kind={source.kind === "bookmark" ? "link" : fileType(source.title) === "Images" ? "image" : "file"}
-        photo={photoForVersion(source, source.published_version_id)}
+        imageSrc={galleryImage(source, source.published_version_id)}
         status={hasStatus ? statusLabel(source) : undefined}
         active={processingActively(source)}
-        disabled={state.busy && !state.searching}
+        disabled={state.busy && !state.searching && !savingImage}
         onOpen={() => showPreview(source.source_id, source.published_version_id, false)}
         onThumbnailLoad={onThumbnailLoad}
       />
@@ -1014,7 +1030,8 @@ export default function Library() {
     matchingSources.delete(hit.source_id);
   }
   const hasResults = submittedSearch && (localOnlySearch || !!state.results || !!searchPage);
-  const visibleCount = searchingLibrary ? matchingHits.size + matchingSources.size : sources.length;
+  const visibleCount = searchingLibrary ? matchingHits.size + matchingSources.size
+    : sources.length + unlistedImages.length + Number(!!visiblePendingImage);
   const keywordTypeahead = state.keywordSearchEnabled && !knownEmpty &&
     queryWords.join("").length >= 2 && !searchText.endsWith("?") && !pairMatches.length;
   const canLookUpAsYouType = state.signedIn && !state.busy && !submittedSearch &&
@@ -1061,6 +1078,7 @@ export default function Library() {
   const bookmarkSummary = resultExcerpt(bookmarkVersion?.insights?.summary ?? "");
   const itemSummary = detailSource?.published_version_id === previewVersion ? detailSource?.summary : undefined;
   const previewPhoto = photoForVersion(detailSource, previewVersion);
+  const previewImage = galleryImage(detailSource, previewVersion);
   const previewExcerpt = previewHit && !previewHit.photo_description
     ? resultExcerpt(previewHit.text, submitted ?? "")
     : bookmarkSummary || itemSummary ? ""
@@ -1545,7 +1563,7 @@ export default function Library() {
                         key={hit.source_id}
                         title={hit.title}
                         kind={source?.kind === "bookmark" ? "link" : fileType(hit.title) === "Images" ? "image" : "file"}
-                        photo={photoForVersion(source, hit.version_id)}
+                        imageSrc={galleryImage(source, hit.version_id)}
                         disabled={state.busy}
                         onOpen={() => showPreview(hit.source_id, hit.version_id, true)}
                       />
@@ -1561,7 +1579,23 @@ export default function Library() {
                     } : undefined,
                   ))}
                 </>
-              ) : sources.map((source) => savedTile(source))}
+              ) : (
+                <>
+                  {visiblePendingImage && (
+                    <GalleryTile key={visiblePendingImage.request_id}
+                      title={visiblePendingImage.title} kind="image" disabled
+                      imageSrc={`data:${visiblePendingImage.media};base64,${visiblePendingImage.content_base64}`}
+                      status={savingImage ? "Uploading image…" : "Save unconfirmed"}
+                      active={savingImage}
+                    />
+                  )}
+                  {unlistedImages.map((image) => (
+                    <GalleryTile key={image.sourceId} title={image.title} kind="image" disabled
+                      imageSrc={image.src} status="Waiting for library status…" />
+                  ))}
+                  {sources.map((source) => savedTile(source))}
+                </>
+              )}
             </ul>
             {state.libraryStatus === "ready" && !state.searching && !canLookUpAsYouType && !visibleCount && (
               <div className="library-empty" role="status">
@@ -1700,12 +1734,19 @@ export default function Library() {
               onSave={async (file) => {
                 const started = epoch.current;
                 setLocalError(null);
-                await workspace.importText(
+                const upload = workspace.importText(
                   file.title,
                   file.bytes,
                   file.media,
                   true,
                 );
+                if (isImageMedia(file.media) && workspace.getSnapshot().pendingImport) {
+                  setQuery("");
+                  setSubmitted(null);
+                  setFilter("Everything");
+                  setPanel(null);
+                }
+                await upload;
                 if (started !== epoch.current) return false;
                 if (workspace.getSnapshot().pendingImport) {
                   setPanel(null);
@@ -1841,14 +1882,14 @@ export default function Library() {
               </time></>
             )}
           </p>
-          {previewPhoto && (
+          {previewImage && (
             <img
               className="photo-preview"
               alt={previewFile.title}
               width="128"
               height="128"
               decoding="async"
-              src={`data:image/jpeg;base64,${previewPhoto.thumbnail_base64}`}
+              src={previewImage}
             />
           )}
           {photoDescription && photoDescription !== itemSummary?.text && (
@@ -1887,7 +1928,7 @@ export default function Library() {
               {previewExcerpt}
             </p>
           )}
-          {!state.itemAnnotationsEnabled && !previewBookmark && !previewPhoto && !photoDescription && !previewExcerpt && (
+          {!state.itemAnnotationsEnabled && !previewBookmark && !previewImage && !photoDescription && !previewExcerpt && (
             <p className="file-preview-excerpt">A short preview isn’t available for this file.</p>
           )}
           {previewHit && !previewHit.photo_description && (

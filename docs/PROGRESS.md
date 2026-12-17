@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 17 December 2026 — Image previews during upload
+
+The Windows fixture decoded the local Gallery cover 18 ms after Save in one
+run with a delayed upload response. The cover stayed visible during simulated
+indexing and the published thumbnail took over on the same card. The fixture
+made zero cloud requests. All 122 frontend tests, lint, the frontend build
+and the Windows rebuild passed.
+
 ## 13 December 2026 — Gather 0.1.13 rollout
 
 Revision `gather-library-pilot-trial-8bb2137b` serves all traffic. The live

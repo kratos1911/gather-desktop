@@ -111,6 +111,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-050 | Searchable summaries and private notes live in 0.1.11 | Published-version summaries, editable owner notes, on-device search and indexed lookup for later pages. The live Windows app displayed a saved item’s summary and note editor. Notes editing and owner isolation passed synthetic checks. [Item annotations](docs/FILE_PREVIEWS.md#searchable-summaries-and-notes) |
 | TASK-051 | Single results grid and live search released in 0.1.12 | Local matches appear immediately, with an indexed lookup after a pause when needed. Clearing the query restores the gallery and discards pending search results. The hosted updater signature and installer checksum passed. [Search behavior](docs/SEARCH_ACCEPTANCE.md#single-results-grid) |
 | TASK-052 | First-letter search and parallel startup reads live in 0.1.13 | Photo tags, bookmarks and indexed matches share one grid. The first-page fetch overlaps trial verification on saved sign-in. The signed update and hosted installer passed verification. Live startup timing remains open. [Acceptance](docs/SEARCH_ACCEPTANCE.md#first-letter-matches-and-faster-reopening) |
+| TASK-053 | Image previews during upload verified locally | A Windows fixture displayed one image cover during upload and indexing, then displayed the published thumbnail. Hosted rollout is pending. [Image preview behavior](docs/FILE_PREVIEWS.md#image-previews-during-upload) |
 
 ## Latest verification
 
