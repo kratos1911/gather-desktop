@@ -16,6 +16,7 @@ function suggestions(source: LibrarySource): string[] {
     return [...suggested, video, video === "Instagram" ? "Reel" : "Video",
       ...(source.bookmark?.social?.tags ?? [])];
   if (suggested.length) return suggested;
+  if (source.photo?.suggested_tags !== undefined) return source.photo.suggested_tags;
   if (source.photo?.labels.length) return source.photo.labels;
   const format = /\.(pdf|docx|md|markdown|txt|png|jpe?g)$/i.exec(source.title)?.[1]?.toUpperCase();
   const terms = (source.document_terms ?? []).filter((word) => word.length >= 4 && !common.has(word) && /\p{L}/u.test(word));

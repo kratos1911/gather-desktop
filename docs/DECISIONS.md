@@ -1,3 +1,7 @@
+17 December. Derive automatic image tags from agreement between the published
+caption and visual labels. Use single-source evidence for optional suggestions.
+Reuse the existing tag reads and persist owner dismissals for the source.
+
 17 December. Use the validated image already prepared for upload as a temporary
 Gallery cover. Bind the preview to the returned source and version on acceptance.
 Remove it when the published thumbnail arrives or the session ends.

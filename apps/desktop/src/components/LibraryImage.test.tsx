@@ -234,6 +234,41 @@ describe("image OCR contracts (synthetic HTTP fixtures)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh library" }));
     await waitFor(() => expect(imageSrc()).toBe(`data:image/jpeg;base64,${publishedCover}`));
   });
+  it("shows automatic tags and caption suggestions while honoring a removal", async () => {
+    let tags = ["Dog", "Personal"];
+    const send = vi.fn<typeof fetch>().mockImplementation(async (input, options) => {
+      const route = new URL(String(input)).pathname;
+      if (route === "/v1/tag") {
+        const { label, add } = JSON.parse(String(options?.body));
+        tags = add ? [...tags, label] : tags.filter((tag) => tag !== label);
+        return reply({ tags });
+      }
+      expect(route).toBe("/v1/list");
+      return reply({
+        items: [{ ...source, tags, photo: {
+          labels: ["dog"], thumbnail_base64: "/9j/AA==", has_text: false,
+          description: "A cartoon of a dog.", suggested_tags: ["Cartoon"],
+        } }], next_cursor: null, image_enabled: true, source_tags_enabled: true,
+      });
+    });
+    setup(send);
+    render(<Library />);
+    await login();
+    const open = () => fireEvent.click(screen.getByRole("button", { name: `Preview ${source.title}` }));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Remove tag Dog" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove tag Dog" })).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Add suggested tag Cartoon" }));
+    await screen.findByRole("button", { name: "Remove tag Cartoon" });
+    fireEvent.click(screen.getByRole("button", { name: `Close ${source.title}` }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh library" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: `Preview ${source.title}` }) as HTMLButtonElement).disabled).toBe(false));
+    open();
+    expect(screen.getByRole("button", { name: "Remove tag Personal" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove tag Cartoon" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /tag Dog/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add suggested tag PNG" })).toBeNull();
+  });
   it("searches and opens the exact image with OCR-region citations and plain text", async () => {
     const send = vi.fn<typeof fetch>().mockImplementation(async (input) => {
       const path = new URL(String(input)).pathname;

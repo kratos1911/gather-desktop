@@ -11,6 +11,27 @@ SOURCE = '00000000-0000-0000-0000-000000000002'
 
 
 class LibraryTests(unittest.TestCase):
+    def test_photo_tags_use_existing_owned_list_reads(self):
+        session = LibrarySession(self.api, self.factory, self.provider, item_annotations=True,
+                                 source_tags=True, photo_indexer=object(), photo_descriptions=True)
+        version = '00000000-0000-0000-0000-000000000003'
+        source = dict(source_id=SOURCE, title='illustration.png', kind='file',
+                      created_at='2026-12-17T00:00:00.000000Z', published_version_id=version,
+                      processing_version_id=version, job_id=version, state='ready', attempts=1,
+                      error_code=None)
+        self.api.side_effect = [
+            {'id': OWNER}, [source],
+            [dict(source_id=SOURCE, version_id=version, notes='', summary=None, tags=['Dog'])],
+            [dict(version_id=version, labels=['dog'], thumbnail_base64='/9j/AA==',
+                  has_text=False, suggested_tags=['Cartoon'])],
+            [dict(version_id=version, description='A cartoon of a dog.')],
+        ]
+        item = session.list_sources()['items'][0]
+        self.assertEqual(item['tags'], ['Dog'])
+        self.assertEqual(item['photo']['suggested_tags'], ['Cartoon'])
+        self.assertEqual(self.api.call_count, 5)
+        self.provider.infer.assert_not_called()
+
     def test_annotation_search_returns_owned_metadata_without_inference(self):
         session = LibrarySession(self.api, self.factory, self.provider, item_annotations=True)
         timestamp = '2026-12-09T00:00:00.000000Z'

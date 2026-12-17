@@ -53,6 +53,8 @@ is historical and must not override this file.
   trial check. [Acceptance](SEARCH_ACCEPTANCE.md#first-letter-matches-and-faster-reopening).
 - The local Windows candidate shows a Gallery cover as soon as a selected
   image is saved. [Image previews during upload](FILE_PREVIEWS.md#image-previews-during-upload).
+- The image-tag candidate reuses saved labels and captions to produce tags
+  and suggestions. [Automatic image tags](PHOTO_SEARCH_BENCHMARK.md#automatic-image-tags).
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing

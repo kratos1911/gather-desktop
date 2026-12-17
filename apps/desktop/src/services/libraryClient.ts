@@ -58,7 +58,13 @@ export type LibrarySource = {
   kind: "file" | "bookmark";
   created_at: string;
   published_version_id: string | null;
-  photo?: { labels: string[]; thumbnail_base64: string; has_text: boolean; description?: string };
+  photo?: {
+    labels: string[];
+    thumbnail_base64: string;
+    has_text: boolean;
+    description?: string;
+    suggested_tags?: string[];
+  };
   document_terms?: string[];
   tags?: string[];
   notes?: string;
@@ -816,6 +822,8 @@ export class LibraryClient {
           thumbnail_base64: thumbnail,
           has_text: photo.has_text,
         };
+        if (photo.suggested_tags !== undefined)
+          source.photo.suggested_tags = tagLabels(photo.suggested_tags, 6);
         if (photo.description !== undefined) {
           const description = text(photo.description);
           if (!description.trim() || Array.from(description).length > 240)

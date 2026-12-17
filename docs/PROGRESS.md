@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 17 December 2026 — Automatic image tags
+
+The isolated PostgreSQL check verified tags and suggestions after publication,
+owner-only reads and changes, persistent removal, the tag limit and cleanup.
+All 123 desktop tests and 18 focused worker tests passed. The rebuilt Windows
+app displayed tags and suggestions and preserved a removal after refresh with
+synthetic responses. No live data or model requests were used.
+
 ## 17 December 2026 — Image previews during upload
 
 The Windows fixture decoded the local Gallery cover 18 ms after Save in one

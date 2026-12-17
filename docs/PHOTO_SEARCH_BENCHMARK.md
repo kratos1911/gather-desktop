@@ -101,6 +101,20 @@ model passed the public pair, single-person and red-car examples. The
 Windows fixture matched “2 men” with zero text search requests. No hosted
 reprocessing was performed.
 
+## Automatic image tags
+
+The local candidate derives tags from the currently published visual labels and
+caption. When both support a term, the Library includes it alongside manually
+saved tags. A single signal can produce a suggestion. For example, a caption
+mentioning a cartoon can suggest **Cartoon** even when the visual model has no
+cartoon label. The rules use a bounded vocabulary and make no extra model call.
+
+Existing published images use their saved outputs. Up to four automatic tags
+fit within the existing 16-tag limit, with manual tags taking priority. Removing
+an automatic tag records an owner-controlled dismissal for that source. Adding
+it again makes it a manual tag. The same authorization and source cleanup
+apply to generated tags and dismissals.
+
 ## Generated descriptions
 
 Gather 0.1.9 generates a short caption once per new PNG or JPEG

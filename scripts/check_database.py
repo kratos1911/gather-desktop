@@ -58,7 +58,7 @@ def main():
                  ROOT / 'tests/database/lifecycle.sql',
                  ROOT / 'tests/database/ingestion_jobs.sql'])
         if args.docx_only: files.append(ROOT/'tests/database/pdf_publication.sql')
-        if args.image_only: files += [ROOT/'tests/database/docx_publication.sql',ROOT/'tests/database/pdf_publication.sql']
+        if args.image_only: files += [ROOT/'tests/database/image_tags.sql',ROOT/'tests/database/docx_publication.sql',ROOT/'tests/database/pdf_publication.sql']
         result = run('exec', '-i', name, 'psql', '-X', '-U', 'postgres',
                      '-v', 'ON_ERROR_STOP=1', input='\n'.join(
                          path.read_text(encoding='utf-8') for path in files))

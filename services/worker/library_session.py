@@ -373,7 +373,10 @@ class LibrarySession:
                     item = items[photo['version_id']]
                     if 'photo' in item:
                         raise ValueError('invalid_photo_listing')
-                    item['photo'] = {key: photo[key] for key in ('labels','thumbnail_base64','has_text')}
+                    metadata = {key: photo[key] for key in ('labels','thumbnail_base64','has_text')}
+                    if self._source_tags and 'suggested_tags' in photo:
+                        metadata['suggested_tags'] = photo['suggested_tags']
+                    item['photo'] = metadata
                 if photos and self._photo_descriptions:
                     owned = {item['version_id'] for item in photos}
                     descriptions = self._api('POST','/rest/v1/rpc/list_published_photo_descriptions',
