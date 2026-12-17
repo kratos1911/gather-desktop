@@ -3,6 +3,14 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 17 December 2026 — Gather 0.1.14 reopening comparison
+
+The signed Windows candidate ran three WebView reopen trials per mode with
+the same simulated 1.4-second library response. Median time to a visible
+image was 353 ms with the saved preview and 1,576 ms without it. The cached
+run reached the current library at 1,564 ms. Network and credential responses
+were simulated. This measures when the gallery becomes visible in the fixture.
+
 ## 17 December 2026 — Encrypted library preview
 
 The Windows encryption test checked unreadable ciphertext, account isolation,
