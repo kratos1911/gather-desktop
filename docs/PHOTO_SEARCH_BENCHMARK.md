@@ -103,7 +103,7 @@ reprocessing was performed.
 
 ## Automatic image tags
 
-The local candidate derives tags from the currently published visual labels and
+Gather 0.1.14 derives tags from the currently published visual labels and
 caption. When both support a term, the Library includes it alongside manually
 saved tags. A single signal can produce a suggestion. For example, a caption
 mentioning a cartoon can suggest **Cartoon** even when the visual model has no

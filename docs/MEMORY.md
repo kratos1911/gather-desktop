@@ -51,12 +51,10 @@ is historical and must not override this file.
 - Gather 0.1.13 matches every loaded source type from the first
   letter and overlaps the first Library page with the remembered sign-in
   trial check. [Acceptance](SEARCH_ACCEPTANCE.md#first-letter-matches-and-faster-reopening).
-- The local Windows candidate shows a Gallery cover as soon as a selected
-  image is saved. [Image previews during upload](FILE_PREVIEWS.md#image-previews-during-upload).
-- The image-tag candidate reuses saved labels and captions to produce tags
-  and suggestions. [Automatic image tags](PHOTO_SEARCH_BENCHMARK.md#automatic-image-tags).
-- The Windows candidate can show an encrypted first-page preview after online
-  access confirmation. [Encrypted library preview](PUBLIC_TRIAL.md#encrypted-library-preview).
+- Gather 0.1.14 shows a [Gallery cover during upload](FILE_PREVIEWS.md#image-previews-during-upload),
+  reuses photo evidence for [automatic image tags](PHOTO_SEARCH_BENCHMARK.md#automatic-image-tags),
+  and can show an [encrypted first-page preview](PUBLIC_TRIAL.md#encrypted-library-preview)
+  after online access confirmation.
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing

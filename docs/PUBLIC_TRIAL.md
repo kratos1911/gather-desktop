@@ -172,7 +172,8 @@ and worker-performance flags remain required. Supabase must keep email
 confirmation enabled, use the configured SMTP sender and allow the Gather
 `/confirmed` URL as its signup destination. The live [Windows download page](https://gather-library-pilot-119730530113.asia-south1.run.app/)
 serves the release with installer SHA-256
-`E4F8825474D0EBE1873A60D45C2D31781729132A222D38591D9B043ABF9BB36F`.
+`A42D290DC7D071A40764C179D84FA16E6E1B210C5903B20ACA25DA7E61AA6B05` for 0.1.14.
+This release uses `202612170001_image_tags.sql` for automatic image tags.
 
 Rollback closes registration in both Auth and trial policy before routing to
 the previous API revision. Preserve memberships, counters and saved data.

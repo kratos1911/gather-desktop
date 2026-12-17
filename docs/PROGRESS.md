@@ -3,6 +3,15 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 17 December 2026 — Gather 0.1.14 rollout
+
+Applied the approved image-tag migration and checked its private grants,
+row-level security, the authenticated tag route and the published photo
+response. A synthetic caption and label produced one corroborated tag and one
+suggestion. Revision `gather-library-pilot-trial-736b80f9` serves all traffic.
+The live updater signature and downloaded Windows installer checksum match
+the staged build.
+
 ## 17 December 2026 — Gather 0.1.14 reopening comparison
 
 The signed Windows candidate ran three WebView reopen trials per mode with
