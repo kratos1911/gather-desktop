@@ -197,8 +197,11 @@ it("loads the first page during the trial check and reveals it only after approv
 
 it.each([200, 403])("shows an authorized preview, then uses the current library response (%s)", async (status) => {
   stored = "renewal-0";
-  cached = { account: user.id, page: JSON.stringify({ next_cursor: null, items: [{
-    source_id: "00000000-0000-0000-0000-000000000802",
+  const sourceId = "00000000-0000-0000-0000-000000000802";
+  const revision = "a".repeat(64);
+  cached = { account: user.id, page: JSON.stringify({ next_cursor: null,
+    sync_keys: [{ source_id: sourceId, revision }], items: [{
+    source_id: sourceId,
     title: "Cached illustration.png", kind: "file", created_at: "2026-12-17T00:00:00.000000Z",
     published_version_id: "00000000-0000-0000-0000-000000000803",
     photo: { thumbnail_base64: "/9j/AA==", labels: [], has_text: false }, tags: ["Cartoon"],
@@ -208,11 +211,14 @@ it.each([200, 403])("shows an authorized preview, then uses the current library 
   let finishList!: (response: Response) => void;
   const trial = new Promise<Response>((resolve) => { approve = resolve; });
   const list = new Promise<Response>((resolve) => { finishList = resolve; });
-  const send = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+  const send = vi.fn<typeof fetch>().mockImplementation(async (input, options) => {
     const route = new URL(String(input)).pathname;
     if (route === "/auth/v1/token") return reply(session(1));
     if (route.endsWith("/gather_trial_access")) return trial;
-    if (route === "/v1/list") return list;
+    if (route === "/v1/list") {
+      expect(JSON.parse(String(options?.body)).known_items).toEqual({ [sourceId]: revision });
+      return list;
+    }
     throw new Error(route);
   });
   vi.stubGlobal("fetch", send);
@@ -228,7 +234,7 @@ it.each([200, 403])("shows an authorized preview, then uses the current library 
   expect(screen.getByRole("button", { name: "Preview Cached illustration.png" })).toBeTruthy();
   expect(send).toHaveBeenCalledTimes(3);
   finishList(status === 200
-    ? reply({ items: [], next_cursor: null })
+    ? reply({ items: [], sync_keys: [], next_cursor: null })
     : reply({ error: "trial_access_denied" }, 403));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Preview Cached illustration.png" })).toBeNull());
   await waitFor(() => expect(cached ? JSON.parse(cached.page).items : null).toEqual(status === 200 ? [] : null));

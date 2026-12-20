@@ -92,8 +92,10 @@ class PilotSession(LibrarySession):
 
     def list_sources(self, **values):
         enabled = self.dispatcher is not None and self.dispatcher.auto_retry is True
-        result=super().list_sources(**values,include_health=enabled)
-        if enabled:
+        incremental = values.get('known_items') is not None
+        result=super().list_sources(**values,include_health=enabled,
+                                    **({'sync_health':self._retry_health} if enabled and incremental else {}))
+        if enabled and not incremental:
             self._retry_health(result['items'])
         if self.pdf_files: result=dict(result,pdf_enabled=True)
         if getattr(self,'docx_files',False): result=dict(result,docx_enabled=True)

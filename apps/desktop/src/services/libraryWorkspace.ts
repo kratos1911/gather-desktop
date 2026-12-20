@@ -119,6 +119,7 @@ export class LibraryWorkspace {
   private discardedSearch: AbortController | null = null;
   private importUncertain = false;
   private cache?: LibraryCache;
+  private firstPage: SourcePage | null = null;
   constructor(private readonly client: LibraryClient) {}
   getSnapshot = (): LibraryState => this.state;
   subscribe = (listener: () => void): (() => void) => {
@@ -138,6 +139,7 @@ export class LibraryWorkspace {
     this.generation++;
     this.importUncertain = false;
     this.cache = token ? cache : undefined;
+    this.firstPage = null;
     this.state = initial();
     this.update({ signedIn: token !== null });
   }
@@ -454,7 +456,8 @@ export class LibraryWorkspace {
       (modelStatus) => this.update({ modelStatus }),
     );
   }
-  async loadSources(append = false, firstPage?: (signal: AbortSignal) => Promise<SourcePage>): Promise<void> {
+  async loadSources(append = false, preloaded?: (signal: AbortSignal) => Promise<SourcePage>,
+    cachedPage?: Promise<SourcePage | null>): Promise<void> {
     if (this.state.busy) throw new LibraryClientError("busy");
     if (!this.state.signedIn) throw new LibraryClientError("session_required");
     const cursor = append ? this.state.nextCursor : null;
@@ -462,12 +465,13 @@ export class LibraryWorkspace {
     const cache = this.cache;
     const restorePreview = this.state.libraryStatus === "idle";
     const generation = this.generation;
+    const preview = restorePreview ? cachedPage ?? cache?.readLibraryCache() : undefined;
+    const previous = this.firstPage;
     this.update({
       libraryStatus: "loading",
       ...(append || this.state.usingCachedLibrary
         ? {}
         : {
-            sources: [],
             nextCursor: null,
             opened: null,
             results: null,
@@ -477,9 +481,8 @@ export class LibraryWorkspace {
     });
     await this.perform(
       (signal) => {
-        const live = firstPage ? firstPage(signal) : this.client.listSources(cursor, signal);
-        if (restorePreview && cache) {
-          void cache.readLibraryCache().then((page) => {
+        if (preview) {
+          void preview.then((page) => {
             if (!page?.items.length || signal.aborted || generation !== this.generation || this.request?.signal !== signal ||
                 this.state.libraryStatus !== "loading") return;
             this.update({
@@ -492,7 +495,11 @@ export class LibraryWorkspace {
             });
           });
         }
-        return live;
+        if (preloaded) return preloaded(signal);
+        if (append) return this.client.listSources(cursor, signal);
+        return preview
+          ? preview.then((page) => this.client.syncSources(page, signal))
+          : this.client.syncSources(previous, signal);
       },
       (page) => {
         const existing = append ? this.state.sources : [];
@@ -547,16 +554,23 @@ export class LibraryWorkspace {
               }
             : {}),
         });
-        if (!append) cache?.updateLibraryCache(page);
+        if (!append) {
+          this.firstPage = page;
+          cache?.updateLibraryCache(page);
+        }
       },
       () => {
         const denied = ["access_denied", "authentication_required", "session_required",
           "session_changed", "remembered_session_expired", "trial_access_denied"]
           .includes(this.state.error ?? "");
-        if (denied) cache?.updateLibraryCache(null);
+        if (denied) {
+          this.firstPage = null;
+          cache?.updateLibraryCache(null);
+        }
         this.update({
           libraryStatus: "error",
-          ...(denied ? { sources: [], usingCachedLibrary: false } : {}),
+          ...(denied || (!append && !this.state.usingCachedLibrary)
+            ? { sources: [], usingCachedLibrary: false } : {}),
         });
       },
     );

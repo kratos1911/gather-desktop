@@ -55,6 +55,8 @@ is historical and must not override this file.
   reuses photo evidence for [automatic image tags](PHOTO_SEARCH_BENCHMARK.md#automatic-image-tags),
   and can show an [encrypted first-page preview](PUBLIC_TRIAL.md#encrypted-library-preview)
   after online access confirmation.
+- The incremental-sync candidate refreshes the first page using revision hashes.
+  [Incremental first-page sync](PUBLIC_TRIAL.md#incremental-first-page-sync).
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing

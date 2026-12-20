@@ -3,6 +3,16 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 20 December 2026 — Incremental library sync
+
+The isolated PostgreSQL suite verified stable revisions, change detection and
+owner-scoped manifests that omit deleted sources. Backend checks verified that
+an unchanged refresh skips enrichment and an edited source alone is hydrated.
+The Windows fixture received three items initially, zero on an unchanged
+refresh and one after an edit plus deletion. The removed item disappeared from
+the Gallery and search. All 126 desktop and 36 focused backend tests, native
+build and lint passed. Hosted migration and rollout are pending.
+
 ## 17 December 2026 — Gather 0.1.14 rollout
 
 Applied the approved image-tag migration and checked its private grants,

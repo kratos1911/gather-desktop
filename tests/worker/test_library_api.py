@@ -65,6 +65,24 @@ class APITests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('cancel', self.session.search_previews.call_args.kwargs)
         self.session.search.assert_not_called()
 
+    async def test_incremental_first_page_validates_revisions_and_preserves_conflict(self):
+        current = {ID:'a'*64}
+        for value in ({'known_items':{ID:'bad'}}, {'known_items':[]},
+                      {'known_items':current,'annotation_query':'photo'}):
+            self.assertEqual((await self.request('/v1/list',value))[0]['status'],400)
+        self.factory.assert_not_called()
+        self.session.list_sources.return_value = {
+            'items':[], 'next_cursor':None, 'sync_keys':[{'source_id':ID,'revision':'a'*64}],
+        }
+        output = await self.request('/v1/list',{'known_items':current})
+        self.assertEqual(output[0]['status'],200)
+        self.assertEqual(json.loads(output[1]['body'])['items'],[])
+        self.session.list_sources.assert_called_once_with(known_items=current)
+        self.session.list_sources.side_effect = LibraryError('sync_changed')
+        output = await self.request('/v1/list',{'known_items':current})
+        self.assertEqual(output[0]['status'],409)
+        self.assertEqual(json.loads(output[1]['body']),{'error':'sync_changed'})
+
     async def test_owned_reads_can_finish_while_another_account_waits_for_search(self):
         started, finish = threading.Event(), threading.Event()
         self.session.search.side_effect = lambda **kwargs: (

@@ -1,3 +1,8 @@
+20 December. Use an ordered, owner-scoped first-page manifest and stable
+metadata hashes for sync. Recheck the manifest after enriching changed rows
+and fall back to a full read on a concurrent change. This covers deletions
+and page membership without maintaining an unbounded history of changes.
+
 17 December. Store one bounded encrypted first-page preview with a remembered
 Windows session. Use the account and current credential to gate cache reads and
 writes. Verify online access before display and reserve file actions for the

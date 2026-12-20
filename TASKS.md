@@ -114,6 +114,7 @@ model retries, no larger limits and no broad automation authorization from this 
 | TASK-053 | Image previews during upload released in 0.1.14 | A Windows fixture displayed one image cover during upload and indexing, then displayed the published thumbnail. [Image preview behavior](docs/FILE_PREVIEWS.md#image-previews-during-upload) |
 | TASK-054 | Automatic image tags released in 0.1.14 | The hosted migration passed validation of tag rules and owner-scoped access. Existing published photo evidence supplies tags and suggestions. [Automatic image tags](docs/PHOTO_SEARCH_BENCHMARK.md#automatic-image-tags) |
 | TASK-055 | Encrypted library preview released in 0.1.14 | Remembered Windows sessions can browse the cached first page after access confirmation. The current library replaces it. Windows encryption and the delayed-refresh flow passed. [Encrypted library preview](docs/PUBLIC_TRIAL.md#encrypted-library-preview) |
+| TASK-056 | Incremental first-page sync verified locally | The server skips enrichment for unchanged items. Changed metadata and remote deletions update the Gallery and search. Hosted rollout is pending. [Incremental first-page sync](docs/PUBLIC_TRIAL.md#incremental-first-page-sync) |
 
 ## Latest verification
 

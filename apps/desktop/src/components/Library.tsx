@@ -624,6 +624,7 @@ export default function Library() {
       access: TrialAccess | null,
       saved: RememberedSession | null,
       firstPage?: (signal: AbortSignal) => Promise<SourcePage>,
+      cachedPage?: Promise<SourcePage | null>,
     ) => {
       remembered.current?.stop();
       remembered.current = saved;
@@ -631,7 +632,7 @@ export default function Library() {
       setTrial(access);
       if (!access || access.state === "active" || access.state === "pilot") {
         workspace.setSession(token, saved?.accessToken, saved ?? undefined);
-        await workspace.loadSources(false, firstPage);
+        await workspace.loadSources(false, firstPage, cachedPage);
       } else {
         saved?.updateLibraryCache(null);
       }
@@ -665,7 +666,9 @@ export default function Library() {
       // authorized by the API and stays private until the access check passes.
       preload = publicTrial ? libraryClient() : undefined;
       preload?.setSession(token);
-      const firstPage = preload?.listSources(null, controller.signal);
+      const cachedPage = saved.readLibraryCache();
+      const preloadingClient = preload;
+      const firstPage = preloadingClient && cachedPage.then((page) => preloadingClient.syncSources(page, controller.signal));
       void firstPage?.catch(() => undefined);
       const access = publicTrial
         ? await checkTrialAccess(token, key, controller.signal)
@@ -681,7 +684,7 @@ export default function Library() {
         } finally {
           signal.removeEventListener("abort", cancel);
         }
-      }));
+      }), cachedPage);
     } catch (error) {
       if (current())
         setLocalError(
@@ -958,7 +961,7 @@ export default function Library() {
       <GalleryTile key={source.source_id} title={source.title}
         kind={source.kind === "bookmark" ? "link" : fileType(source.title) === "Images" ? "image" : "file"}
         imageSrc={galleryImage(source, source.published_version_id)}
-        status={hasStatus ? statusLabel(source) : undefined}
+        status={hasStatus && !state.usingCachedLibrary ? statusLabel(source) : undefined}
         active={processingActively(source)}
         disabled={state.usingCachedLibrary || (state.busy && !state.searching && !savingImage)}
         onOpen={() => showPreview(source.source_id, source.published_version_id, false)}

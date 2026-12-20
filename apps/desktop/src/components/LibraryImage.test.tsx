@@ -234,6 +234,46 @@ describe("image OCR contracts (synthetic HTTP fixtures)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh library" }));
     await waitFor(() => expect(imageSrc()).toBe(`data:image/jpeg;base64,${publishedCover}`));
   });
+  it("merges only changed images and removes deleted images from the gallery and search", async () => {
+    const ids = [ID, "00000000-0000-0000-0000-000000000002", "00000000-0000-0000-0000-000000000003"];
+    const names = ["Unchanged.png", "Edited.png", "Deleted.png"];
+    const items = ids.map((id, index) => ({
+      ...source, source_id: id, title: names[index], published_version_id: id,
+      processing_version_id: id, job_id: id, tags: ["keep", "old tag", "removed subject"].slice(index, index + 1),
+      photo: { labels: [], thumbnail_base64: "/9j/AA==", has_text: false },
+    }));
+    const firstKeys = ids.map((id, index) => ({ source_id: id, revision: "abc"[index].repeat(64) }));
+    const finalKeys = [firstKeys[0], { source_id: ids[1], revision: "d".repeat(64) }];
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({ items, sync_keys: firstKeys, next_cursor: null, image_enabled: true }))
+      .mockResolvedValueOnce(reply({ items: [], sync_keys: firstKeys, next_cursor: null, image_enabled: true }))
+      .mockResolvedValueOnce(reply({ items: [{ ...items[1], tags: ["updated topic"] }],
+        sync_keys: finalKeys, next_cursor: null, image_enabled: true }));
+    setup(send);
+    render(<Library />);
+    await login();
+    const search = screen.getByLabelText("Search your library");
+    const refresh = screen.getByRole("button", { name: "Refresh library" }) as HTMLButtonElement;
+    const tile = (index: number) => screen.queryByRole("button", { name: `Preview ${names[index]}` });
+    fireEvent.click(refresh);
+    await waitFor(() => expect(refresh.disabled).toBe(false));
+    expect(tile(0)?.querySelector("img")?.getAttribute("src")).toBe("data:image/jpeg;base64,/9j/AA==");
+
+    fireEvent.change(search, { target: { value: "removed subject" } });
+    expect(tile(2)).toBeTruthy();
+    fireEvent.click(refresh);
+    await waitFor(() => expect(refresh.disabled).toBe(false));
+    expect(tile(2)).toBeNull();
+    fireEvent.change(search, { target: { value: "updated topic" } });
+    expect(tile(1)).toBeTruthy();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(tile(0)).toBeTruthy();
+    expect(tile(1)).toBeTruthy();
+    expect(tile(2)).toBeNull();
+    const sent = send.mock.calls.map(([, options]) => JSON.parse(String(options?.body)).known_items);
+    expect(sent).toEqual([{}, Object.fromEntries(firstKeys.map((key) => [key.source_id, key.revision])),
+      Object.fromEntries(firstKeys.map((key) => [key.source_id, key.revision]))]);
+  });
   it("shows automatic tags and caption suggestions while honoring a removal", async () => {
     let tags = ["Dog", "Personal"];
     const send = vi.fn<typeof fetch>().mockImplementation(async (input, options) => {

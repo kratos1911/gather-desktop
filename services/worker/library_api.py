@@ -16,7 +16,7 @@ from services.worker.library_session import LibrarySession, LibraryError, identi
 from services.worker.service_transport import strict_json, credential
 from services.worker.ingestion import parse
 from services.worker.text_processing import MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES
-from services.worker.source_listing import parameters
+from services.worker.source_listing import known_revisions, parameters
 from services.worker.model_availability import MODEL_HTTP
 from services.worker.pdf_processing import validate_bytes as validate_pdf_bytes
 from services.worker.docx_processing import MEDIA as DOCX_MEDIA, validate_bytes as validate_docx_bytes, ERRORS as DOCX_ERRORS
@@ -38,7 +38,7 @@ ROUTES = {
     '/v1/open': ({'source_id', 'version_id'}, set()),
     '/v1/open-original': ({'source_id', 'version_id'}, {'known_sha256'}),
     '/v1/delete': ({'source_id'}, set()),
-    '/v1/list': (set(), {'limit','cursor','annotation_query','annotation_format','annotation_source'}),
+    '/v1/list': (set(), {'limit','cursor','annotation_query','annotation_format','annotation_source','known_items'}),
     '/v1/model-status': (set(), set()),
     '/v1/process': ({'source_id','job_id','expected_attempts'}, set()),
     '/v1/cleanup': ({'source_id'}, set()),
@@ -59,6 +59,10 @@ def validate(path, value):
         raise ValueError()
     if path == '/v1/list':
         parameters(value.get('limit',20),value.get('cursor'))
+        if 'known_items' in value:
+            if value.get('cursor') is not None or any(key in value for key in ('annotation_source','annotation_query','annotation_format')):
+                raise ValueError()
+            known_revisions(value['known_items'])
         if 'annotation_source' in value:
             identifier(value['annotation_source'])
             if 'annotation_query' in value or value.get('cursor') is not None:
@@ -310,6 +314,7 @@ class LibraryAPI:
                 if code in MODEL_HTTP: status = MODEL_HTTP[code]
                 elif code == 'library_unavailable': status = 503
                 elif code == 'busy': status = 429
+                elif code == 'sync_changed': status = 409
                 elif code in ('file_import_disabled','file_confirmation_required'): status = 403
                 elif code in ('file_invalid','file_exceeds_pilot_budget'): status = 400
                 elif code == 'bookmark_invalid': status = 400
@@ -328,7 +333,7 @@ class LibraryAPI:
                 print('Operator request failed: '+(code if code in safe_codes else 'operation_failed'),file=sys.stderr,flush=True)
                 pdf_codes={'pdf_size','pdf_invalid','pdf_invalid_output','pdf_encrypted','pdf_active_content','pdf_page_limit',
                     'pdf_text_required','pdf_stream_limit','pdf_text_limit','pdf_parser_unavailable','pdf_busy','pdf_timeout','pdf_cancelled'}
-                return await reply(status, {'error': code if code in MODEL_HTTP or code in pdf_codes or code in DOCX_ERRORS or code in IMAGE_ERRORS or code in ('session_unavailable','busy','trial_access_denied','upload_size','trial_storage_exhausted','source_quota_exceeded','bookmark_invalid','bookmark_disabled','bookmark_page_unavailable','bookmark_index_failed','source_unavailable','tag_disabled','tag_invalid','tag_limit') else 'operation_failed'})
+                return await reply(status, {'error': code if code in MODEL_HTTP or code in pdf_codes or code in DOCX_ERRORS or code in IMAGE_ERRORS or code in ('session_unavailable','busy','trial_access_denied','upload_size','trial_storage_exhausted','source_quota_exceeded','bookmark_invalid','bookmark_disabled','bookmark_page_unavailable','bookmark_index_failed','source_unavailable','tag_disabled','tag_invalid','tag_limit','sync_changed') else 'operation_failed'})
             except Exception:
                 return await reply(503, {'error':'operation_failed'})
             if path == '/v1/list' and self.search_previews:

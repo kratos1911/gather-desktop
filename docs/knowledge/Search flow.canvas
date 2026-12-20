@@ -121,7 +121,7 @@
       "id": "saved-library",
       "type": "file",
       "file": "docs/PUBLIC_TRIAL.md",
-      "subpath": "#Encrypted library preview",
+      "subpath": "#Incremental first-page sync",
       "x": 600,
       "y": 700,
       "width": 440,

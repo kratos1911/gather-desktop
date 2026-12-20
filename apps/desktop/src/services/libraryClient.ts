@@ -84,6 +84,7 @@ export type AnnotationSearch = { query: string; format: AnnotationFormat };
 export type SourcePage = {
   items: LibrarySource[];
   next_cursor: string | null;
+  sync_keys?: { source_id: string; revision: string }[];
   cleanup_source_ids?: string[];
   pdf_enabled?: boolean;
   docx_enabled?: boolean;
@@ -166,6 +167,7 @@ const ERROR_HTTP: Record<string, number> = {
   trial_storage_exhausted: 429,
   source_quota_exceeded: 429,
   trial_access_denied: 403,
+  sync_changed: 409,
   upload_size: 400,
   ...MODEL_HTTP,
   image_size: 400,
@@ -432,6 +434,7 @@ export class LibraryClient {
   private token: string | null = null;
   private resolveToken?: () => Promise<string>;
   private generation = 0;
+  private syncAvailable = true;
   private cachedOriginal: {
     key: string;
     digest: string;
@@ -686,6 +689,49 @@ export class LibraryClient {
     return LibraryClient.parseSourcePage(await this.request("list", { limit: 20, cursor, ...lookup }, signal), cursor);
   }
 
+  async syncSources(previous: SourcePage | null, signal?: AbortSignal): Promise<SourcePage> {
+    if (!this.syncAvailable) return this.listSources(null, signal);
+    const known = new Map(previous?.sync_keys?.map((key, index) => [
+      key.source_id, { revision: key.revision, source: previous.items[index] },
+    ]));
+    const knownItems = Object.fromEntries([...known].map(([source, entry]) => [source, entry.revision]));
+    let result: Record<string, unknown>;
+    try {
+      result = record(await this.request("list", { limit: 20, known_items: knownItems }, signal));
+    } catch (error) {
+      if (!(error instanceof LibraryClientError)) throw error;
+      if (error.code === "invalid_request") this.syncAvailable = false;
+      else if (error.code !== "sync_changed") throw error;
+      return this.listSources(null, signal);
+    }
+    if (result.sync_keys === undefined) {
+      this.syncAvailable = false;
+      return LibraryClient.parseSourcePage(result);
+    }
+    const changed = new Map<string, Record<string, unknown>>();
+    for (const item of array(result.items, 20).map(record)) {
+      const sourceId = id(item.source_id);
+      if (changed.has(sourceId)) throw new LibraryClientError("invalid_response");
+      changed.set(sourceId, item);
+    }
+    const items = array(result.sync_keys, 20).map((entry) => {
+      const key = record(entry);
+      const sourceId = id(key.source_id);
+      const revision = hash(key.revision);
+      const update = changed.get(sourceId);
+      if (update) {
+        changed.delete(sourceId);
+        return update;
+      }
+      const cached = known.get(sourceId);
+      if (cached?.revision !== revision || !cached.source)
+        throw new LibraryClientError("invalid_response");
+      return cached.source;
+    });
+    if (changed.size) throw new LibraryClientError("invalid_response");
+    return LibraryClient.parseSourcePage({ ...result, items });
+  }
+
   static parseSourcePage(value: unknown, cursor: string | null = null): SourcePage {
     const result = record(value);
     const next = result.next_cursor;
@@ -880,6 +926,14 @@ export class LibraryClient {
       (next !== null && items.length !== 20)
     )
       throw new LibraryClientError("invalid_response");
+    const syncKeys = result.sync_keys === undefined ? undefined : array(result.sync_keys, 20).map((entry, index) => {
+      const key = record(entry);
+      const sourceId = id(key.source_id);
+      if (items[index]?.source_id !== sourceId) throw new LibraryClientError("invalid_response");
+      return { source_id: sourceId, revision: hash(key.revision) };
+    });
+    if (syncKeys && (cursor !== null || syncKeys.length !== items.length))
+      throw new LibraryClientError("invalid_response");
     const cleanup =
       result.cleanup_source_ids === undefined
         ? undefined
@@ -916,6 +970,7 @@ export class LibraryClient {
     return {
       items,
       next_cursor: next,
+      ...(syncKeys === undefined ? {} : { sync_keys: syncKeys }),
       ...(result.photo_descriptions_enabled === undefined
         ? {}
         : { photo_descriptions_enabled: result.photo_descriptions_enabled }),

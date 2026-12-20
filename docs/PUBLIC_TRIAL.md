@@ -138,6 +138,21 @@ items wait for the current library. A successful refresh replaces the preview.
 Access denial clears it. Sign-out removes both the local preview and the saved
 credential. [Windows Data Protection API](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
 
+#### Incremental first-page sync
+
+The local candidate sends the current first-page item IDs and revision hashes
+on reopening and refreshing. The server recomputes the ordered manifest for
+the authorized owner. It loads full metadata, thumbnails and search terms
+only for new or changed items. Unchanged items reuse their verified local
+copies. Items absent from the current page are removed from the Gallery and
+the local search index. The same manifest and page are saved in the encrypted
+preview to support the next remembered sign-in.
+
+The first page remains bounded to 20 items. Further pages use the existing
+pagination contract. A missing cache requests all current first-page items.
+Older servers and concurrent edits during metadata hydration can fall back to
+a full first-page read. Every sync checks account access.
+
 ### Windows updates
 
 Gather 0.1.1 is the first build with the updater. Earlier installations

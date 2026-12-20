@@ -5,6 +5,7 @@ The factory binds a restricted admission repository to the verified Auth user;
 it must never be supplied by a desktop request. Hosted DB composition is separate.
 """
 from datetime import datetime
+from hashlib import sha256
 from uuid import UUID, NAMESPACE_URL, uuid5
 from urllib.parse import urlsplit
 
@@ -13,7 +14,7 @@ from services.inference.chunking import chunk_document
 from services.worker.search import keyword_previews, search, SearchError
 from services.worker.service_clients import SessionClient
 from services.worker.service_transport import TransportError
-from services.worker.source_listing import parameters, page
+from services.worker.source_listing import known_revisions, parameters, page
 from services.worker.model_availability import MODEL_HTTP, status_reply
 from services.worker.document_metadata import checked_original, enrich_published
 from services.worker.ingestion_repository import RepositoryError
@@ -266,8 +267,17 @@ class LibrarySession:
         except Exception:
             raise LibraryError('operation_failed') from None
 
+    def _sync_base(self, limit, include_previews, include_health):
+        rows = self._api('POST', '/rest/v1/rpc/list_library_sync_page', {
+            'p_limit':limit, 'p_include_previews':include_previews, 'p_include_health':include_health,
+        })
+        if type(rows) is not list or len(rows)>limit+1:
+            raise ValueError('invalid_sync_page')
+        return rows
+
     def list_sources(self, *, limit=20, cursor=None, include_previews=False, include_health=False,
-                     annotation_query=None, annotation_format='all', annotation_source=None):
+                     annotation_query=None, annotation_format='all', annotation_source=None,
+                     known_items=None, sync_health=None):
         self._owner()
         try:
             name = 'list_library_file_previews' if include_previews else 'list_library_sources_with_recovery'
@@ -281,8 +291,32 @@ class LibrarySession:
                 name = 'find_library_annotation_sources'
                 payload.pop('p_include_previews',None)
                 payload.update(p_query=annotation_query,p_format=annotation_format,p_source=annotation_source)
-            rows = self._api('POST','/rest/v1/rpc/'+name,payload)
-            result = page(rows,limit,cursor)
+            if known_items is None:
+                rows = self._api('POST','/rest/v1/rpc/'+name,payload)
+                result = page(rows,limit,cursor)
+            else:
+                known_revisions(known_items)
+                if cursor is not None or annotation_query is not None or annotation_source is not None:
+                    raise ValueError('invalid_sync_page')
+                manifest = self._sync_base(limit,include_previews,include_health)
+                revisions = known_revisions({row['source_id']:row['revision'] for row in manifest[:limit]})
+                result = page([{key:value for key,value in row.items() if key!='revision'}
+                               for row in manifest],limit)
+                if sync_health is not None:
+                    sync_health(result['items'])
+                # Include the active presentation options and any worker capacity
+                # signal the operator wrapper added to its base rows.
+                options = (1, self._source_tags,self._item_annotations,self._bookmarks_enabled,
+                           self._bookmark_indexing,self._bookmark_enrichment,self._document_typeahead,
+                           self._photo_indexer is not None,self._photo_descriptions)
+                revisions = {
+                    row['source_id']:sha256(repr((options,revisions[row['source_id']],
+                                                 row.get('processing_health'),row.get('can_resume'))).encode()).hexdigest()
+                    for row in result['items']
+                }
+                result['sync_keys'] = [{'source_id':source,'revision':revision} for source,revision in revisions.items()]
+                result['items'] = [row for row in result['items']
+                                   if known_items.get(row['source_id'])!=revisions[row['source_id']]]
             if self._photo_descriptions:
                 result['photo_descriptions_enabled'] = True
             if self._source_tags:
@@ -403,7 +437,13 @@ class LibrarySession:
                             item['bookmark']['terms'] = document['terms']
                     else:
                         item['document_terms'] = document['terms']
+            if known_items is not None and result['items'] and self._sync_base(limit,include_previews,include_health)!=manifest:
+                # Enrichment and the manifest use separate reads. Never cache
+                # metadata under a revision captured before a concurrent edit.
+                raise LibraryError('sync_changed')
             return result
+        except LibraryError:
+            raise
         except Exception:
             raise LibraryError('library_unavailable') from None
 

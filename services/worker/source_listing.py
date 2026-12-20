@@ -13,6 +13,16 @@ FIELDS = frozenset(('source_id','title','kind','created_at','published_version_i
 ERRORS = frozenset(('timeout','temporarily_unavailable','invalid_input','lease_expired','superseded','deleted'))
 
 
+def known_revisions(value):
+    if type(value) is not dict or len(value)>MAX_PAGE:
+        raise ValueError('invalid_sync_revisions')
+    for source, revision in value.items():
+        _id(source)
+        if type(revision) is not str or not re.fullmatch(r'[0-9a-f]{64}',revision):
+            raise ValueError('invalid_sync_revisions')
+    return value
+
+
 def _id(value):
     if not isinstance(value,str) or str(UUID(value)) != value:
         raise ValueError('invalid_cursor')

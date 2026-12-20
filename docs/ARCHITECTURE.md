@@ -137,6 +137,10 @@ Remembered Windows sign-ins can show the encrypted first-page preview after
 online authorization while the cloud list refreshes. Its read-only metadata
 supports local filtering and search. Current results replace it atomically in
 the Library. See [encrypted library preview](PUBLIC_TRIAL.md#encrypted-library-preview).
+An ordered first-page manifest contains item IDs and hashes of the current
+published and mutable metadata. The server enriches changed rows only, and
+the client replaces the first page using the complete current manifest. See
+[incremental sync](PUBLIC_TRIAL.md#incremental-first-page-sync).
 
 ## Read only when relevant
 

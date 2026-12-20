@@ -11,6 +11,49 @@ SOURCE = '00000000-0000-0000-0000-000000000002'
 
 
 class LibraryTests(unittest.TestCase):
+    def test_library_sync_hydrates_only_changed_sources(self):
+        session = LibrarySession(self.api, self.factory, self.provider, item_annotations=True,
+                                 source_tags=True, photo_indexer=object())
+        def row(index, revision):
+            source_id = f'00000000-0000-0000-0000-00000000080{index}'
+            return dict(source_id=source_id, title=f'photo-{index}.png', kind='file',
+                        created_at=f'2026-12-17T00:00:0{index}.000000Z', published_version_id=source_id,
+                        processing_version_id=source_id, job_id=source_id, state='ready', attempts=1,
+                        error_code=None, revision=revision*64)
+
+        def projections(rows):
+            return ([dict(source_id=item['source_id'], version_id=item['published_version_id'],
+                          notes='', summary=None, tags=['Cartoon']) for item in rows],
+                    [dict(version_id=item['published_version_id'], labels=[], thumbnail_base64='/9j/AA==',
+                          has_text=False) for item in rows])
+
+        first = [row(3,'a'),row(2,'b'),row(1,'c')]
+        self.api.side_effect = [{'id':OWNER},first,*projections(first),first]
+        initial = session.list_sources(known_items={})
+        known = {entry['source_id']:entry['revision'] for entry in initial['sync_keys']}
+        self.api.reset_mock()
+        self.api.side_effect = [{'id':OWNER},first]
+        unchanged = session.list_sources(known_items=known)
+        self.assertEqual(unchanged['items'], [])
+        self.assertEqual(unchanged['sync_keys'],initial['sync_keys'])
+        self.assertEqual(self.api.call_count,2)
+
+        self.api.reset_mock()
+        edited = row(2,'d')
+        updated = [first[0],edited]
+        self.api.side_effect = [{'id':OWNER},updated,*projections([edited]),updated]
+        delta = session.list_sources(known_items=known)
+        self.assertEqual([item['source_id'] for item in delta['items']],[edited['source_id']])
+        self.assertEqual([key['source_id'] for key in delta['sync_keys']],
+                         [item['source_id'] for item in updated])
+        self.assertEqual(self.api.call_args_list[2].args[2],{'p_sources':[edited['source_id']]})
+        self.assertEqual(self.api.call_args_list[3].args[2],{'p_versions':[edited['published_version_id']]})
+        self.provider.infer.assert_not_called()
+
+        self.api.side_effect = [{'id':OWNER},updated,*projections([edited]),first]
+        with self.assertRaisesRegex(LibraryError,'^sync_changed$'):
+            session.list_sources(known_items=known)
+
     def test_photo_tags_use_existing_owned_list_reads(self):
         session = LibrarySession(self.api, self.factory, self.provider, item_annotations=True,
                                  source_tags=True, photo_indexer=object(), photo_descriptions=True)

@@ -106,28 +106,8 @@ export class RememberedSession {
   updateLibraryCache = (page: SourcePage | null): void => {
     this.cacheWrites = this.cacheWrites.then(async () => {
       if (this.lifetime.signal.aborted) return;
-      const operation = page ? { action: "write", page: JSON.stringify({
-        next_cursor: null,
-        bookmarks_enabled: page.bookmarks_enabled,
-        image_enabled: page.image_enabled,
-        pdf_enabled: page.pdf_enabled,
-        docx_enabled: page.docx_enabled,
-        items: page.items.map((item) => ({
-          source_id: item.source_id,
-          title: item.title,
-          kind: item.kind,
-          created_at: item.created_at,
-          published_version_id: item.published_version_id,
-          tags: item.tags,
-          notes: item.notes,
-          summary: item.summary,
-          preview: item.preview,
-          photo: item.photo,
-          bookmark: item.bookmark,
-          document_terms: item.document_terms,
-          job_id: null, processing_version_id: null, state: null, attempts: null, error_code: null,
-        })),
-      }) } : { action: "clear" };
+      const operation = page ? { action: "write", page: JSON.stringify({ ...page, cleanup_source_ids: undefined }) }
+        : { action: "clear" };
       await invoke("library_cache", {
         account: this.session.userId, expected: this.session.refreshToken, operation,
       });
