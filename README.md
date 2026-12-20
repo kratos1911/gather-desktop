@@ -6,11 +6,11 @@ Gather is a Windows knowledge library with a unified collection, cloud-powered
 semantic search and citations back to the exact saved source.
 
 **[Download Gather for Windows x64](https://github.com/kratos1911/gather-desktop/releases/latest).**
-Gather 0.1.13 shows matches from the first letter. Typing `g` can find both a
-photo tagged `glasses` and a bookmark titled `Gather home`. Clearing the query
-restores the Library. On a remembered sign-in, Gather starts loading your
-Library while checking account access. The app also includes semantic search,
-searchable item summaries, editable notes, and private tags.
+Gather 0.1.15 synchronizes changes to the first library page and reuses its
+encrypted preview on remembered Windows sign-ins. Images show a local cover
+during upload. Florence-2 produces new photo descriptions, which feed search
+and tag suggestions alongside the existing visual labels and OCR. The app also
+includes first-letter search, editable notes and private custom tags.
 
 **Current implementation:** [`codex/durable-ingestion-jobs`](https://github.com/kratos1911/gather-desktop/tree/codex/durable-ingestion-jobs).
 The default `main` branch is an earlier baseline; use the implementation branch
