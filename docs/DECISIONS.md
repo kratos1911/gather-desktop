@@ -1,3 +1,8 @@
+20 December. Select quantized Florence-2 at its native 768 input for the
+optional caption upgrade. Smaller inputs produced missing or incorrect
+concepts in the fixture comparison. Use optimized CPU sessions, a 12-second
+Florence caption deadline, deferred loading and model-version provenance.
+
 20 December. Use an ordered, owner-scoped first-page manifest and stable
 metadata hashes for sync. Recheck the manifest after enriching changed rows
 and fall back to a full read on a concurrent change. This covers deletions

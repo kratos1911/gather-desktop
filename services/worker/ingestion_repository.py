@@ -27,6 +27,7 @@ FUNCTIONS = {
     'stage_pdf': 6, 'stage_docx': 6, 'stage_image': 6,
     'stage_photo_visual': 4,
     'read_photo_description': 2, 'stage_photo_description': 3,
+    'stage_photo_description_versioned': 4,
     'stage_photo_description_embedding': 3,
     'submit_bookmark_snapshot': 8,
     'submit_social_snapshot': 9,

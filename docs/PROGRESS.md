@@ -3,6 +3,17 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 20 December 2026 — Florence-2 caption upgrade
+
+Compared quantized Florence-2 with ViT-GPT2 on eleven public/synthetic
+images. Native-resolution Florence recognized 18 of 18 expected concepts
+against 12 of 18 for the existing model on the local PC. In the optimized
+1-CPU/2-GiB Linux runtime, median caption time was 8.48 s and peak memory was
+1,154 MiB. A targeted 12 s deadline retest recovered the timed-out invoice.
+The lazy constructor and first cartoon caption passed. All 41 focused
+worker tests, the image publication checks and frontend build passed.
+The optional candidate and model migration await hosted rollout.
+
 ## 20 December 2026 — Incremental library sync
 
 The isolated PostgreSQL suite verified stable revisions, change detection and

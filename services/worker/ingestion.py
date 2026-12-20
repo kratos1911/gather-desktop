@@ -198,7 +198,11 @@ def index_photo_description(repository, provider, captioner, raw, args, lease, s
         except (CaptionUnavailable, ImageError):
             description = None
         lease.check()
-        saved = repository.call('stage_photo_description', *args, description)
+        revision = getattr(captioner, 'model_revision', None)
+        if isinstance(revision, str):
+            saved = repository.call('stage_photo_description_versioned', *args, description, revision)
+        else:
+            saved = repository.call('stage_photo_description', *args, description)
     description = saved['description']
     if not description or saved['embedded'] or token_budget <= 0:
         return

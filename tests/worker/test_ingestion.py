@@ -40,6 +40,20 @@ class MemoryRepository:
 
 
 class IngestionTests(unittest.TestCase):
+    def test_versioned_captioner_records_the_pinned_model_revision(self):
+        from services.worker.florence_caption import MODEL_REVISION
+        from services.worker.ingestion import index_photo_description
+
+        repository = Mock()
+        repository.call.side_effect = [None, {'description':'Two cartoon cats.', 'embedded':False}]
+        captioner = Mock(model_revision=MODEL_REVISION)
+        captioner.describe.return_value = 'Two cartoon cats.'
+        lease, provider, stage = Mock(), Mock(), Mock()
+        index_photo_description(repository,provider,captioner,b'fixture',('job','token'),lease,stage,0)
+        self.assertEqual(repository.call.call_args.args,
+                         ('stage_photo_description_versioned','job','token','Two cartoon cats.',MODEL_REVISION))
+        provider.infer.assert_not_called()
+
     def test_photo_description_is_staged_once_before_publication(self):
         from services.worker.image_processing import ImageError
         repository = MemoryRepository()

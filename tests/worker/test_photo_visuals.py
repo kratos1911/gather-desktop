@@ -1,9 +1,20 @@
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from services.worker.photo_visuals import VOCABULARY, visual_result
 
 
 class PhotoVisualTests(unittest.TestCase):
+    def test_florence_can_defer_loading_until_the_first_photo(self):
+        from services.worker.florence_caption import FlorencePhotoCaptioner
+
+        with patch.object(Path, 'is_file', return_value=True), \
+             patch.object(FlorencePhotoCaptioner, '_ensure_loaded') as load:
+            captioner = FlorencePhotoCaptioner(Path('synthetic'), lazy=True)
+        load.assert_not_called()
+        self.assertFalse(captioner._loaded)
+
     @staticmethod
     def labels(**scores):
         return visual_result(

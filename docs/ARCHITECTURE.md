@@ -108,6 +108,9 @@ exact-version opening retrieves original image bytes. See [OCR contract](IMAGE_O
 The hosted photo worker stores generated captions and optional
 vectors separately from OCR passages. It can add owned caption evidence to
 compact search when the caption capability is negotiated.
+The optional Florence-2 candidate uses quantized graphs, defers session loading
+until image processing and stores an explicit model revision with each new
+caption. See [Florence-2 caption upgrade](PHOTO_SEARCH_BENCHMARK.md#florence-2-caption-upgrade).
 The image-tag migration combines the published visual labels and captions
 through the existing owned tag and preview reads. Removing a derived tag
 stores a per-source dismissal. See [image tags](PHOTO_SEARCH_BENCHMARK.md#automatic-image-tags).

@@ -4,6 +4,7 @@ declare
   owner_id uuid:=gen_random_uuid(); foreign_owner uuid:=gen_random_uuid();
   receipt jsonb; sid uuid; vid uuid; jid uuid; token uuid;
   tags jsonb; visuals jsonb; index integer;
+  refused boolean:=false;
 begin
   if has_table_privilege('authenticated','gather_private.dismissed_image_tags','select')
     or has_function_privilege('authenticated','gather_private.effective_library_tags(uuid)','execute') then
@@ -11,6 +12,16 @@ begin
   end if;
   if exists(select 1 from gather_private.image_tag_candidates('["dog"]','A painting without a dog.') c
     where c.corroborated or c.tag_key='painting') then raise exception 'Negated caption promoted'; end if;
+  if not exists(select 1 from gather_private.image_tag_candidates('["cats"]','Two cartoon cats with eyes and noses on a yellow background.') c
+    where c.tag_key='cats' and c.corroborated) or not exists(
+      select 1 from gather_private.image_tag_candidates('["cats"]','Two cartoon cats with eyes and noses on a yellow background.') c
+      where c.tag_key='cartoon' and not c.corroborated) then
+    raise exception 'Florence cartoon caption does not feed the current image tags';
+  end if;
+  if (select count(*) from gather_private.image_tag_candidates('["cats"]','Two cartoon faces with eyes and noses on a yellow background.') c
+      where c.tag_key in ('cats','cartoon') and not c.corroborated)<>2 then
+    raise exception 'Optimized Florence caption and classifier suggestions missing';
+  end if;
   insert into auth.users values(owner_id),(foreign_owner);
   insert into gather_private.source_quotas values(owner_id,2,0);
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
@@ -26,7 +37,24 @@ begin
   token:=(gather_private.claim_target_text_job(jid)->>'lease_token')::uuid;
   perform gather_private.stage_photo_visual(jid,token,
     '{"revision":"75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2","labels":["dog","beach"],"thumbnail_base64":"/9j/AA=="}',true);
-  perform gather_private.stage_photo_description(jid,token,'A cartoon showing two dogs beside a bus.');
+  begin
+    perform gather_private.stage_photo_description_versioned(jid,token,'Unknown model','unverified');
+  exception when sqlstate '22023' then refused:=true;
+  end;
+  if not refused then raise exception 'Unpinned caption revision accepted'; end if;
+  perform gather_private.stage_photo_description_versioned(jid,token,'A cartoon showing two dogs beside a bus.',
+    'e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f');
+  reset role;
+  if (select model_revision from gather_private.photo_descriptions where version_id=vid)
+    is distinct from 'e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f' then
+    raise exception 'New caption model provenance incorrect';
+  end if;
+  set local role gather_ingestion_worker;
+  if gather_private.stage_photo_description(jid,token,'Stale legacy retry')->>'description'
+    is distinct from 'A cartoon showing two dogs beside a bus.' then
+    raise exception 'Legacy retry overwrote the new caption';
+  end if;
+  raise notice 'PASS: a new caption records its pinned model and a legacy retry preserves it';
   set local role authenticated;
   if exists(select 1 from public.list_library_tags(array[sid])) or
     public.list_published_photo_visuals(array[vid])<>'[]'::jsonb then

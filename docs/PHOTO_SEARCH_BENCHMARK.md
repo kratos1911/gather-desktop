@@ -156,3 +156,55 @@ test photo saved through Chrome. The hosted version held a generated caption
 and its vector. The Windows Library found it for “men having a conversation
 in suits?” and labeled the evidence as a generated photo description.
 The test source and its versions were removed after the check.
+
+## Florence-2 caption upgrade
+
+The local candidate uses [Florence-2 Base FT](https://huggingface.co/microsoft/Florence-2-base-ft)
+through the pinned [MIT-licensed ONNX export](https://huggingface.co/onnx-community/Florence-2-base-ft/tree/e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f).
+The four quantized graphs and tokenizer total approximately 277 MB. Gather
+checks their digests before loading the inference sessions.
+
+The comparison uses eleven public-reference images and synthetic Gather images.
+The score counts 18 predefined visual concepts found in the actual generated
+captions. Four fixtures also check explicit incorrect counts. These are
+small-sample concept checks with one CPU thread on the development PC.
+
+| Model and input side | Concepts | Median caption time | Explicit count errors |
+| --- | ---: | ---: | ---: |
+| Current ViT-GPT2 | 12/18 | 1.95 s | 0 |
+| Florence-2 384 | 16/18 | 2.24 s | 4 |
+| Florence-2 512 | 6/18 | 4.00 s | 0 |
+| Florence-2 576 | 9/18 | 4.97 s | 0 |
+| Florence-2 768 | 18/18 | 8.75 s | 0 |
+
+The native 768 input is selected for its recognition quality. The optimized
+Linux comparison used the existing pinned SigLIP runtime, disposable parser,
+one CPU and 2 GiB. It measured 8.48 s median caption time and 1,154 MiB peak
+container memory. Ten of eleven captions completed under the original 10 s
+limit. A targeted retest with Florence's new 12 s limit recognized the invoice
+in 10.25 s. Combined coverage was 17 of 18 concepts, with no observed count
+errors. The optimized cartoon caption identified cartoon faces, while SigLIP
+identified cats. Both are suggested tags in that case. A separate lazy-load
+check measured a 9 ms captioner constructor and a 16.98 s first caption,
+including model loading. Peak container memory was 1,132 MiB.
+These results are local and hosted cold-start and throughput remain unmeasured.
+
+The candidate is enabled with `GATHER_FLORENCE_CAPTION_MODEL_PATH` and lazy
+initialization at the first image. New captions record the pinned model
+revision through `202612200001_florence_photo_captions.sql`. Existing published
+caption versions retain their recorded provenance. The worker continues to
+use its bounded best-effort caption path and existing embedding model.
+
+The evaluation script is `scripts/benchmark_vision_upgrade.py`. Download the
+selected pinned files listed in `services/worker/florence_caption.py` into
+`output/vision-upgrade/florence-model`. Model files are kept on D: outside Git.
+Run the baseline and selected candidate in separate Python processes using the
+existing benchmark environment. For example:
+
+```powershell
+& ./output/model-benchmark/venv/Scripts/python.exe -B -m scripts.benchmark_vision_upgrade --mode florence --model output/vision-upgrade/florence-model --side 768 --optimize
+```
+
+Raw captions, comparison scores and capped-container logs are stored in
+`output/vision-upgrade`. The candidate is implemented locally. Deployment
+and reprocessing of previous image versions remain separate actions.

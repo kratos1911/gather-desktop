@@ -57,6 +57,8 @@ is historical and must not override this file.
   after online access confirmation.
 - The incremental-sync candidate refreshes the first page using revision hashes.
   [Incremental first-page sync](PUBLIC_TRIAL.md#incremental-first-page-sync).
+- A Florence-2 image caption candidate improved concept coverage in the local
+  comparison and fits the tested CPU and memory limits. [Florence-2 caption upgrade](PHOTO_SEARCH_BENCHMARK.md#florence-2-caption-upgrade).
 
 The Windows candidate negotiates the live compact search route. Gather's active
 Mumbai API uses Supabase connection reuse per search, fresh Auth and the existing

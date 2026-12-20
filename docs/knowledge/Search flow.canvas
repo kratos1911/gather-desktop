@@ -84,7 +84,7 @@
     {
       "id": "chunk",
       "type": "text",
-      "text": "Versioned passages + provenance\nLease renewal -> cloud CPU embedding -> atomic publication\nPublished photo labels and captions supply image tags\nSee AUTOMATIC_PROCESSING.md and PHOTO_SEARCH_BENCHMARK.md",
+      "text": "Versioned passages + provenance\nLease renewal -> cloud CPU embedding -> atomic publication\nPublished captions record the pinned vision model and supply image tags\nSee AUTOMATIC_PROCESSING.md and PHOTO_SEARCH_BENCHMARK.md",
       "x": 760,
       "y": 0,
       "width": 330,

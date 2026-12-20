@@ -79,7 +79,10 @@ def main():
             from services.worker.photo_visuals import OnnxPhotoIndexer
             photo_indexer = OnnxPhotoIndexer(Path(photo_model))
         photo_captioner = None
-        if caption_model := os.environ.get('GATHER_PHOTO_CAPTION_MODEL_PATH'):
+        if florence_model := os.environ.get('GATHER_FLORENCE_CAPTION_MODEL_PATH'):
+            from services.worker.florence_caption import FlorencePhotoCaptioner
+            photo_captioner = FlorencePhotoCaptioner(Path(florence_model), lazy=True)
+        elif caption_model := os.environ.get('GATHER_PHOTO_CAPTION_MODEL_PATH'):
             from services.worker.photo_caption import OnnxPhotoCaptioner
             photo_captioner = OnnxPhotoCaptioner(Path(caption_model))
         app=compose_pilot(admission,worker,provider,identity,key,text_files=True,automatic=True,record=record,
