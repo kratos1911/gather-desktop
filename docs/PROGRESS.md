@@ -3,6 +3,24 @@
 Current state is in [MEMORY](MEMORY.md); current tasks are in [TASKS](../TASKS.md).
 This journal records concise dated evidence once, not replicated status prefixes.
 
+## 24 December 2026 — Gather 0.1.15 hosted acceptance
+
+Gather 0.1.15 serves all traffic through
+`gather-library-pilot-trial-b5bfa760`. Both schema migrations are applied and
+their ownership and worker grants were verified. The update feed and the
+downloaded installer matched the signed candidate. GitHub Releases and
+Packages published versions 0.1.14 and 0.1.15.
+
+The approved synthetic pilot test received zero item payloads on an unchanged
+refresh and one after adding or editing the fixture. Deletion removed it from
+the manifest and keyword search with zero other item downloads. Supabase
+confirmed the Florence model revision, caption, embedding and publication.
+The test image was removed and the original pilot limit restored to two.
+An earlier assertion expected the exact word `cartoon`. The retest verified
+the generated description of two faces and the Cats suggestion. The disposable
+signup attempt encountered a confirmation-email delivery error, so hosted
+verification used the approved existing pilot account.
+
 ## 20 December 2026 — Florence-2 caption upgrade
 
 Compared quantized Florence-2 with ViT-GPT2 on eleven public/synthetic

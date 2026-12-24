@@ -189,7 +189,7 @@ check measured a 9 ms captioner constructor and a 16.98 s first caption,
 including model loading. Peak container memory was 1,132 MiB.
 These results are local and hosted cold-start and throughput remain unmeasured.
 
-The candidate is enabled with `GATHER_FLORENCE_CAPTION_MODEL_PATH` and lazy
+Gather 0.1.15 enables Florence-2 with `GATHER_FLORENCE_CAPTION_MODEL_PATH` and lazy
 initialization at the first image. New captions record the pinned model
 revision through `202612200001_florence_photo_captions.sql`. Existing published
 caption versions retain their recorded provenance. The worker continues to
@@ -206,5 +206,11 @@ existing benchmark environment. For example:
 ```
 
 Raw captions, comparison scores and capped-container logs are stored in
-`output/vision-upgrade`. The candidate is implemented locally. Deployment
-and reprocessing of previous image versions remain separate actions.
+`output/vision-upgrade`. The hosted rollout applies to new image processing.
+Refreshing captions on previously published images requires reprocessing.
+
+The 0.1.15 hosted check published the synthetic image on its first attempt
+in 74 seconds end to end. Supabase confirmed the pinned Florence revision,
+the saved caption and its embedding. Florence described two faces with eyes
+and noses, while the visual classifier supplied the Cats suggestion. The
+caption matched the keyword query `faces`. This result is one hosted trial.

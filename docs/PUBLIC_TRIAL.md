@@ -140,7 +140,7 @@ credential. [Windows Data Protection API](https://learn.microsoft.com/en-us/wind
 
 #### Incremental first-page sync
 
-The local candidate sends the current first-page item IDs and revision hashes
+Gather 0.1.15 sends the current first-page item IDs and revision hashes
 on reopening and refreshing. The server recomputes the ordered manifest for
 the authorized owner. It loads full metadata, thumbnails and search terms
 only for new or changed items. Unchanged items reuse their verified local
@@ -187,8 +187,9 @@ and worker-performance flags remain required. Supabase must keep email
 confirmation enabled, use the configured SMTP sender and allow the Gather
 `/confirmed` URL as its signup destination. The live [Windows download page](https://gather-library-pilot-119730530113.asia-south1.run.app/)
 serves the release with installer SHA-256
-`A42D290DC7D071A40764C179D84FA16E6E1B210C5903B20ACA25DA7E61AA6B05` for 0.1.14.
-This release uses `202612170001_image_tags.sql` for automatic image tags.
+`F71AAA19321FB8B65CC6C994E4FE0471B996D5A11485B3DE1249E7C4AAA4BC30` for 0.1.15.
+This release uses `202612170002_library_sync.sql` and
+`202612200001_florence_photo_captions.sql` for incremental sync and Florence-2.
 
 Rollback closes registration in both Auth and trial policy before routing to
 the previous API revision. Preserve memberships, counters and saved data.
